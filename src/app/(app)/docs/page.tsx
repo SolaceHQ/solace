@@ -43,6 +43,18 @@ export default function DocsPage() {
           <H>4. Explain</H>
           <P>Net balance changes are computed per address. The sender (or the called contract, when the sender&apos;s balances do not move) is treated as the actor. Interpretations are produced with rationale and evidence. Steps are ordered by log index, which is the order events were emitted.</P>
         </Panel>
+        <Panel title="Transaction finality">
+          <P>Solace reports Robinhood&apos;s three documented finality stages for the block containing a transaction:</P>
+          <ul className="mt-3 list-disc space-y-2 pl-4 text-[13.5px] text-ink-2">
+            <li><b className="text-ink">Soft confirmation:</b> the sequencer executed and ordered the transaction. Reversible only if the sequencer posts a batch with a different order.</li>
+            <li><b className="text-ink">Posted to Ethereum:</b> the batch containing the block is on Ethereum. Ordering is fixed unless Ethereum reorganizes. Marked &quot;L1 safe&quot; once the L1 block is safe.</li>
+            <li><b className="text-ink">Ethereum finality:</b> the L1 block carrying the batch is finalized. Irreversible.</li>
+          </ul>
+          <P>
+            Stages come from the RPC&apos;s safe and finalized block tags and Arbitrum&apos;s NodeInterface batch lookup, never from block or confirmation counts. If signals
+            disagree, the lower stage is shown. Finality is distinct from the 7-day withdrawal challenge period for bridging to Ethereum.
+          </P>
+        </Panel>
         <Panel title="Verified token identity">
           <P>
             Whether a token is official is decided only by its contract address. Robinhood&apos;s Token Contracts page states that a token with a matching name or ticker at a
@@ -64,6 +76,7 @@ export default function DocsPage() {
             <li>The public Robinhood Chain RPC does not expose debug_* or trace_* methods. Internal calls, internal ETH transfers and revert reasons are not visible.</li>
             <li>eth_getLogs is limited to {m.maxLogBlockSpan.toLocaleString("en-US")} blocks per query without an address filter (about one hour on mainnet). Wallet scans therefore cover an explicit block range and can be paged backwards.</li>
             <li>The public RPC is not an archive node for state: historical balances are not available.</li>
+            <li>Finality is read from the Robinhood Chain RPC, not from an Ethereum node. It reflects what that RPC reports at the time of the check.</li>
             <li>The public RPC is rate limited. Solace caches immutable data, bounds concurrency and retries with backoff, and reports a rate-limit error rather than partial fabricated output.</li>
             <li>Token metadata is self-reported by contracts and is not proof of identity.</li>
           </ul>

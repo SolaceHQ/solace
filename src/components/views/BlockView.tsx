@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { explorerLink } from "@/config/chains";
+import { FinalityPanel } from "@/components/investigation/FinalityPanel";
 import { SaveInvestigation } from "@/components/investigation/SaveInvestigation";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { BlockTxList } from "@/components/investigation/BlockTxList";
@@ -47,6 +48,7 @@ export function BlockView() {
           <Panel title="Transactions" description={`${b.transactions.length} included${b.receiptsAvailable ? "" : ". Receipts unavailable, status not shown."}`}>
             <BlockTxList block={b} network={network} />
           </Panel>
+          <div className="space-y-5">
           <Panel title="Block facts" actions={<ProvenanceBadge value="verified" />}>
             <dl className="grid grid-cols-2 gap-4 xl:grid-cols-1">
               <KV label="Timestamp">{formatUtc(b.timestamp)}</KV>
@@ -62,11 +64,14 @@ export function BlockView() {
               </KV>
               <KV label="Base fee">{b.baseFeePerGas ? <span className="tabular">{formatAmount(b.baseFeePerGas, 9, 4)} gwei</span> : "n/a"}</KV>
               <KV label="L1 block reference">{b.l1BlockNumber !== null ? <span className="tabular">{b.l1BlockNumber.toLocaleString("en-US")}</span> : "n/a"}</KV>
-              <KV label="Confirmations">
+              <KV label="Blocks since">
                 <span className="tabular">{(b.head - b.number).toLocaleString("en-US")}</span>
+                <span className="block text-[12px] text-ink-3">L2 blocks, not a finality measure</span>
               </KV>
             </dl>
           </Panel>
+          <FinalityPanel block={b.number} network={network} subject="block" />
+          </div>
         </div>
       )}
     </>

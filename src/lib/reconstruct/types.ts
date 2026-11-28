@@ -196,5 +196,6 @@ export interface TxReconstruction {
   interpretations: Interpretation[];
   limitations: string[];
   tokenRegistry: TokenRegistryInfo | null;
+  /** confirmations = L2 blocks produced since inclusion. Not a finality measure; see /api/v1/finality. */
   source: { rpcHost: string; fetchedAt: string; confirmations: number };
 }

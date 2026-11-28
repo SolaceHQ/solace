@@ -13,6 +13,8 @@ import { walletReport } from "./wallet";
 import { blockReport } from "./block";
 import { networkStatus } from "./network";
 import { resolveOfficial, tokenReport } from "./token";
+import { finalityFor } from "./finality";
+import { getHead } from "@/lib/chain/reads";
 import { resetRegistry } from "@/lib/tokens/registry";
 
 const dir = join(__dirname, "__cassettes__");
@@ -147,6 +149,38 @@ describe("token service (recorded mainnet)", () => {
     expect((await resolveOfficial("mainnet", "USDG")).matches[0].kind).toBe("core");
     expect((await resolveOfficial("mainnet", "notarealtoken")).matches).toEqual([]);
     expect(session.calls.length).toBe(0);
+  });
+});
+
+describe("finality service (recorded mainnet)", () => {
+  it("classifies an old block as finalized, the safe-tag block as posted, and the head consistently", async () => {
+    session = useCassette(join(dir, "finality.json"), "Finality of old, safe-tag and head blocks");
+    const old = await finalityFor("mainnet", 124_901_239);
+    expect(old.stage).toBe("finalized");
+    expect(old.evidence.tags.finalized).toBeGreaterThanOrEqual(124_901_239);
+    expect(old.evidence.batch.status).toBe("ok");
+
+    const safeBlock = old.evidence.tags.safe!;
+    const atSafe = await finalityFor("mainnet", safeBlock);
+    expect(atSafe.stage === "posted" || atSafe.stage === "finalized").toBe(true);
+    expect(atSafe.l1Safe).toBe(true);
+    expect(atSafe.evidence.batch.status).toBe("ok");
+    expect(Number(atSafe.evidence.batch.l1Confirmations)).toBeGreaterThan(0);
+
+    const tip = await getHead("mainnet"); // pinned head, ~100 blocks (~12 s) behind the live tip at recording
+    const head = await finalityFor("mainnet", tip);
+    expect(tip).toBeGreaterThan(old.evidence.tags.safe!);
+    // Above the safe and finalized tags: never finalized; soft only when NodeInterface reports no batch.
+    expect(head.stage).not.toBe("finalized");
+    if (head.stage === "soft") expect(head.evidence.batch.status).toBe("no-batch");
+    if (head.stage === "posted") expect(head.evidence.batch.status).toBe("ok");
+  });
+  it("finalized results are cached; earlier stages are re-checked", async () => {
+    session = useCassette(join(dir, "finality-cache.json"), "Finality cache behaviour");
+    await finalityFor("mainnet", 124_901_239);
+    const n = session.calls.length;
+    await finalityFor("mainnet", 124_901_239);
+    expect(session.calls.length).toBe(n);
   });
 });
 

@@ -8,6 +8,7 @@ import { PageHeader } from "@/components/layout/PageHeader";
 import { AddressLink, Mono, ProvenanceBadge, StatusBadge, TimeAgo, TokenAmount } from "@/components/ui/data";
 import { Button, CopyButton, ErrorState, ExternalLink, KV, LoadingBlock, Menu, Panel, Skeleton, TabPanel, Tabs } from "@/components/ui/primitives";
 import { AssetFlow, CallData, Entities, Events, Interpretations, Timeline } from "@/components/investigation/TxSections";
+import { FinalityPanel } from "@/components/investigation/FinalityPanel";
 import { SaveInvestigation } from "@/components/investigation/SaveInvestigation";
 import { hrefBlock, useNetwork } from "@/lib/client/network";
 import { useApi } from "@/lib/client/useApi";
@@ -190,6 +191,8 @@ export function TxView() {
               </dl>
             </Panel>
 
+            <FinalityPanel block={r.block.number} network={network} />
+
             <Panel title="Limitations" description="What this reconstruction cannot see.">
               <ul className="list-disc space-y-2 pl-4 text-[13px] text-ink-2">
                 {r.limitations.map((l) => (
@@ -205,9 +208,6 @@ export function TxView() {
                 </KV>
                 <KV label="Chain ID">
                   {r.chainId} ({n.name})
-                </KV>
-                <KV label="Confirmations at fetch">
-                  <span className="tabular">{r.source.confirmations.toLocaleString("en-US")}</span>
                 </KV>
                 <KV label="Fetched">{new Date(r.source.fetchedAt).toLocaleString()}</KV>
                 {r.tokenRegistry && (

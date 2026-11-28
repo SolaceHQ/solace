@@ -8,7 +8,8 @@ export type DataErrorCode =
   | "RANGE_TOO_LARGE"
   | "UNAVAILABLE"
   | "REQUEST_TOO_EXPENSIVE"
-  | "UPSTREAM_BUSY";
+  | "UPSTREAM_BUSY"
+  | "EXECUTION_REVERTED";
 
 export class DataSourceError extends Error {
   constructor(

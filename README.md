@@ -42,6 +42,8 @@ Reconstruction is a pure function of chain data, which keeps it deterministic, t
 
 | `api.robinhood.com/rhj/assets` | Official stock token registry (free, documented, 60 req/s) for verified token identity | Docs table uses the same endpoint; on-chain `uid()` matches registry ids |
 
+Finality: Robinhood's three stages (soft, posted to Ethereum, Ethereum finality) from the RPC's `safe`/`finalized` tags and NodeInterface `findBatchContainingBlock` (`src/lib/finality`, `GET /api/v1/finality/{block}`).
+
 Token identity: official status is decided by contract address against Robinhood's docs and asset registry, cross-checked on-chain (`uid()`, `symbol()`); look-alikes are flagged (`src/lib/tokens`).
 
 Public RPC constraints (measured): no `debug_*`/`trace_*`, `eth_getLogs` max 30,000 blocks without an address filter (10,000,000 with one), max 10,000 results, rate limited, no historical state.

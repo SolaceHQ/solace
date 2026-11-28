@@ -13,6 +13,7 @@ import { GET as txGET } from "@/app/api/v1/tx/[hash]/route";
 import { GET as addrGET } from "@/app/api/v1/address/[address]/route";
 import { GET as resolveGET } from "@/app/api/v1/tokens/resolve/route";
 import { GET as tokenGET } from "@/app/api/v1/token/[address]/route";
+import { GET as finalityGET } from "@/app/api/v1/finality/[block]/route";
 
 const ENV = { ...process.env };
 const req = (url: string, headers: Record<string, string> = {}) => new Request(`http://localhost${url}`, { headers });
@@ -121,6 +122,20 @@ describe("token API validation", () => {
   it("rejects malformed token addresses", async () => {
     const res = await tokenGET(req("/api/v1/token/0x123"), { params: Promise.resolve({ address: "0x123" }) });
     expect(res.status).toBe(400);
+  });
+});
+
+describe("finality API", () => {
+  it("rejects non-numeric blocks", async () => {
+    const res = await finalityGET(req("/api/v1/finality/latest"), { params: Promise.resolve({ block: "latest" }) });
+    expect(res.status).toBe(400);
+  });
+  it("contract reverts are a distinct, quiet error code (NodeInterface 'no batch yet')", async () => {
+    fakeRpc(() => ({ error: { code: 3, message: "execution reverted" } }));
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const items = await rpcBatch("mainnet", [{ method: "eth_call", params: [] }]);
+    expect(items[0]).toEqual({ ok: false, error: "EXECUTION_REVERTED" });
+    expect(warn).not.toHaveBeenCalled();
   });
 });
 

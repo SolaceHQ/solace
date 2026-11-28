@@ -110,6 +110,8 @@ async function post<T>(network: NetworkId, body: unknown, calls: number): Promis
 /** Map an upstream JSON-RPC error to a typed error with a fixed, safe public message. */
 export function mapRpcError(method: string, err: { code: number; message: string }): DataSourceError {
   if (err.code === 429) return RATE_LIMITED();
+  // A contract revert is an answer, not an infrastructure failure (e.g. NodeInterface "no batch yet").
+  if (/execution reverted/i.test(err.message ?? "")) return new DataSourceError("EXECUTION_REVERTED", `The call to ${method} reverted.`, "rpc", 422);
   logUpstream(method, err.message ?? "");
   if (/query spans|exceeds limit/i.test(err.message)) {
     return new DataSourceError("RANGE_TOO_LARGE", "The requested block range exceeds what the RPC allows in one query.", "rpc", 422);
