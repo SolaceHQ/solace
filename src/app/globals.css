@@ -12,7 +12,7 @@
   --border-strong: #d3d8d4;
   --text: #121513;
   --text-2: #464d48;
-  --text-3: #737b75;
+  --text-3: #646b66; /* >= 4.85:1 on every surface token (WCAG AA) */
   --accent: #1c6b3e;
   --accent-hover: #175a34;
   --accent-text: #1a7340;

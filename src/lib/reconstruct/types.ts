@@ -40,6 +40,8 @@ export interface DecodedLog {
   data: Hex;
   event: { key: string; label: string; name: string; family: string } | null;
   args: DecodedArg[];
+  /** Name-only identification from the signature database when the log is not fully decoded. */
+  identified: string | null;
 }
 
 export type AssetKind = "native" | "erc20" | "erc721" | "erc1155";
@@ -57,6 +59,11 @@ export interface AssetTransfer {
   logIndex: number | null;
   /** mint: from zero address; burn: to zero address. */
   flag: "mint" | "burn" | null;
+  /**
+   * ERC-8056 scaled UI amount (Robinhood stock tokens): the share-denominated amount
+   * reported by a TransferWithScaledUI event paired with this Transfer.
+   */
+  scaled: { amount: string; logIndex: number } | null;
   provenance: "verified";
 }
 
@@ -70,7 +77,8 @@ export interface NetChange {
   provenance: "derived";
 }
 
-export type EntityKind = "eoa" | "contract" | "unknown";
+/** delegated = EOA with an EIP-7702 delegation designator. */
+export type EntityKind = "eoa" | "delegated" | "contract" | "unknown";
 
 export interface Entity {
   address: Hex;

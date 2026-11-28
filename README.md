@@ -44,8 +44,23 @@ Public RPC constraints (measured): no `debug_*`/`trace_*`, `eth_getLogs` max 30,
 
 ## Testing
 
-- `npm test`: engine tests against transactions recorded verbatim from mainnet (`npm run record-fixtures` refreshes them).
-- End-to-end UI checks were run with Playwright against a production build.
+All tests run offline and deterministically from recorded Robinhood Chain data.
+
+| Command | What it runs |
+|---|---|
+| `npm test` | Vitest: engine, decoding coverage, security, and service tests replayed from JSON-RPC cassettes |
+| `npm run e2e` | Playwright (desktop + mobile) against a production build and a mock RPC replaying `e2e/cassettes/e2e.json` (run `npm run build` first) |
+| `npm run check` | typecheck, lint, unit, build, e2e |
+| `npm run test:record` / `npm run e2e:record` | Re-record cassettes from the live public RPC (needs network) |
+
+Cassettes pin the chain head, so every derived query is identical between record and replay (`test-support/cassette.ts`).
+
+## Security model
+
+- Rate limiting identifies clients only by a header the operator declares (`SOLACE_CLIENT_IP_HEADER`); see `.env.example`.
+- Each API request has a hard cap on upstream RPC calls, is post-charged for the calls it caused, and draws from a global upstream budget.
+- Upstream error text is never returned to clients; logs strip URLs and long tokens.
+- Documents carry a nonce-based CSP; API responses carry `default-src 'none'`. HSTS is set.
 
 ## API
 

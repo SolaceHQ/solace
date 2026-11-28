@@ -19,6 +19,11 @@ export interface ExplorerTx {
   method: string | null;
 }
 
+/** Server-side override (tests, self-hosted explorer). Defaults to the official explorer API. */
+function explorerApiBase(network: NetworkId): string {
+  return process.env[`SOLACE_EXPLORER_API_URL_${network.toUpperCase()}`] || NETWORKS[network].explorerApiUrl;
+}
+
 export type ExplorerResult =
   | { available: true; source: string; items: ExplorerTx[]; nextPageParams: Record<string, string> | null }
   | { available: false; source: string; reason: string };
@@ -28,8 +33,8 @@ export async function explorerAddressTxs(
   address: Hex,
   page: Record<string, string> | null,
 ): Promise<ExplorerResult> {
-  const base = NETWORKS[network].explorerApiUrl;
-  const source = new URL(base).host;
+  const base = explorerApiBase(network);
+  const source = new URL(NETWORKS[network].explorerApiUrl).host;
   const qs = page ? `?${new URLSearchParams(page).toString()}` : "";
   const key = `explorer:${network}:${address}:${qs}`;
   return cache.wrap(key, 15_000, async (): Promise<ExplorerResult> => {
@@ -94,7 +99,7 @@ export async function explorerAddressTxs(
 export async function explorerHealth(network: NetworkId): Promise<{ ok: boolean; status: number | null; reason: string | null }> {
   return cache.wrap(`explorerhealth:${network}`, 60_000, async () => {
     try {
-      const res = await fetch(`${NETWORKS[network].explorerApiUrl}/stats`, {
+      const res = await fetch(`${explorerApiBase(network)}/stats`, {
         signal: AbortSignal.timeout(8_000),
         cache: "no-store",
       });

@@ -1,74 +1,16 @@
-"use client";
-import Link from "next/link";
-import { useParams } from "next/navigation";
-import { ChevronLeft, ChevronRight } from "lucide-react";
-import { explorerLink } from "@/config/chains";
-import { SaveInvestigation } from "@/components/investigation/SaveInvestigation";
-import { PageHeader } from "@/components/layout/PageHeader";
-import { BlockTxList } from "@/components/investigation/BlockTxList";
-import { Mono, ProvenanceBadge, TimeAgo } from "@/components/ui/data";
-import { CopyButton, ErrorState, ExternalLink, KV, LoadingBlock, Panel } from "@/components/ui/primitives";
-import { hrefBlock, useNetwork } from "@/lib/client/network";
-import { useApi } from "@/lib/client/useApi";
-import { formatAmount, formatUtc } from "@/lib/format/units";
-import type { BlockReport } from "@/lib/services/block";
+import type { Metadata } from "next";
+import { BlockView } from "@/components/views/BlockView";
+import { brand } from "@/config/brand";
+import { metaNetwork } from "@/lib/server/meta";
 
-export default function BlockPage() {
-  const { id } = useParams<{ id: string }>();
-  const network = useNetwork();
-  const valid = id === "latest" || /^\d{1,12}$/.test(id ?? "");
-  const { data: b, error, loading, reload } = useApi<BlockReport>(valid ? `/api/v1/block/${id}?network=${network}` : null);
-  const num = id === "latest" ? (b?.number ?? 0) : Number(id);
-  const nav = (
-    <div className="flex flex-wrap gap-2">
-      {b && <SaveInvestigation kind="block" refId={String(b.number)} network={network} defaultTitle={`Block #${b.number.toLocaleString("en-US")}`} summary={`${b.transactions.length} transactions`} />}
-      <Link
-        href={hrefBlock(Math.max(0, num - 1), network)}
-        aria-disabled={num <= 0}
-        className="inline-flex h-8 items-center gap-1 rounded-lg border border-line-strong bg-surface px-2.5 text-[13px] font-medium hover:bg-surface-2"
-      >
-        <ChevronLeft className="size-3.5" strokeWidth={1.75} /> Previous
-      </Link>
-      {b && num < b.head && (
-        <Link href={hrefBlock(num + 1, network)} className="inline-flex h-8 items-center gap-1 rounded-lg border border-line-strong bg-surface px-2.5 text-[13px] font-medium hover:bg-surface-2">
-          Next <ChevronRight className="size-3.5" strokeWidth={1.75} />
-        </Link>
-      )}
-    </div>
-  );
-  if (!valid) return <ErrorState title="Invalid block number" message="Enter a non-negative block number." />;
-  return (
-    <>
-      <PageHeader eyebrow="Block" title={<span className="tabular">#{num.toLocaleString("en-US")}</span>} actions={nav} description={b && <TimeAgo ts={b.timestamp} />} />
-      {error && <ErrorState message={error.message} code={error.code} onRetry={error.code === "NOT_FOUND" ? undefined : reload} />}
-      {loading && !b && <LoadingBlock rows={8} />}
-      {b && (
-        <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_340px]">
-          <Panel title="Transactions" description={`${b.transactions.length} included${b.receiptsAvailable ? "" : ". Receipts unavailable, status not shown."}`}>
-            <BlockTxList block={b} network={network} />
-          </Panel>
-          <Panel title="Block facts" actions={<ProvenanceBadge value="verified" />}>
-            <dl className="grid grid-cols-2 gap-4 xl:grid-cols-1">
-              <KV label="Timestamp">{formatUtc(b.timestamp)}</KV>
-              <KV label="Hash" className="col-span-2 xl:col-span-1">
-                <span className="flex items-center gap-1">
-                  <Mono className="min-w-0 break-all">{b.hash}</Mono>
-                  <CopyButton value={b.hash} />
-                  <ExternalLink href={explorerLink(network, "block", String(b.number))} className="size-7 justify-center" />
-                </span>
-              </KV>
-              <KV label="Gas used">
-                <span className="tabular">{Number(b.gasUsed).toLocaleString("en-US")}</span>
-              </KV>
-              <KV label="Base fee">{b.baseFeePerGas ? <span className="tabular">{formatAmount(b.baseFeePerGas, 9, 4)} gwei</span> : "n/a"}</KV>
-              <KV label="L1 block reference">{b.l1BlockNumber !== null ? <span className="tabular">{b.l1BlockNumber.toLocaleString("en-US")}</span> : "n/a"}</KV>
-              <KV label="Confirmations">
-                <span className="tabular">{(b.head - b.number).toLocaleString("en-US")}</span>
-              </KV>
-            </dl>
-          </Panel>
-        </div>
-      )}
-    </>
-  );
+export async function generateMetadata(props: PageProps<"/block/[id]">): Promise<Metadata> {
+  const { id } = await props.params;
+  const n = metaNetwork(await props.searchParams);
+  const label = id === "latest" ? "Latest block" : /^\d{1,12}$/.test(id) ? `Block #${Number(id).toLocaleString("en-US")}` : "Invalid block";
+  const description = `${label} on ${n.name}: transactions, status and block facts.`;
+  return { title: label, description, openGraph: { title: `${label} · ${brand.name}`, description } };
+}
+
+export default function Page() {
+  return <BlockView />;
 }

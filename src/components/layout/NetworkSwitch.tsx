@@ -14,8 +14,7 @@ export function NetworkSwitch({ className }: { className?: string }) {
   const change = (n: NetworkId) => {
     setPrefs({ network: n });
     const next = new URLSearchParams(sp.toString());
-    if (n === "mainnet") next.delete("network");
-    else next.set("network", n);
+    next.set("network", n);
     // Entity pages are network-specific; return to the section root when switching.
     const root = /^\/(tx|address|block)\//.test(pathname) ? "/" : pathname;
     const qs = next.toString();

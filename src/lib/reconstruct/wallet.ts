@@ -137,12 +137,27 @@ export function aggregateTokenFlows(transfers: WalletTransfer[]): TokenFlow[] {
     .sort((a, b) => b.transfers - a.transfers);
 }
 
+/**
+ * Summaries are computed over ALL transfers in the scanned range; only the
+ * displayed list is truncated. (Regression: aggregates previously used the truncated list.)
+ */
+export function summarizeTransfers(all: WalletTransfer[], maxDisplayed: number) {
+  const counterparties = aggregateCounterparties(all);
+  const tokenFlows = aggregateTokenFlows(all);
+  return {
+    transfers: all.slice(0, maxDisplayed),
+    counterparties,
+    tokenFlows,
+    totals: { transfers: all.length, displayed: Math.min(all.length, maxDisplayed) },
+  };
+}
+
 export interface WalletReport {
   schema: "solace.wallet.v1";
   network: string;
   chainId: number;
   address: Hex;
-  kind: "eoa" | "contract" | "unknown";
+  kind: "eoa" | "delegated" | "contract" | "unknown";
   balanceWei: string | null;
   nonce: number | null;
   token: TokenMeta | null;
@@ -162,7 +177,9 @@ export interface WalletReport {
   counterparties: Counterparty[];
   tokenFlows: TokenFlow[];
   tokens: Record<string, TokenMeta>;
-  counterpartyKinds: Record<string, "eoa" | "contract" | "unknown">;
+  counterpartyKinds: Record<string, "eoa" | "delegated" | "contract" | "unknown">;
+  /** Totals over all transfers in range (counterparties and token flows are computed from these). */
+  totals: { transfers: number; displayed: number };
   limitations: string[];
   source: { rpcHost: string; fetchedAt: string };
 }

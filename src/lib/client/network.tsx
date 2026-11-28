@@ -1,23 +1,17 @@
 "use client";
-import { useSearchParams } from "next/navigation";
-import { DEFAULT_NETWORK, isNetworkId, type NetworkId } from "@/config/chains";
+import { usePathname, useSearchParams } from "next/navigation";
+import type { NetworkId } from "@/config/chains";
 import { usePrefs } from "./storage";
+import { resolveNetwork, withNetwork } from "@/lib/networkResolve";
 
-/**
- * Effective network: an explicit ?network= in the URL wins (so shared links are
- * exact), otherwise the user's saved preference.
- */
+export { withNetwork };
+
+/** Effective network for the current page. See resolveNetwork for the rules. */
 export function useNetwork(): NetworkId {
   const sp = useSearchParams();
+  const pathname = usePathname();
   const prefs = usePrefs();
-  const q = sp.get("network");
-  if (isNetworkId(q)) return q;
-  return isNetworkId(prefs.network) ? prefs.network : DEFAULT_NETWORK;
-}
-
-export function withNetwork(path: string, network: NetworkId): string {
-  if (network === DEFAULT_NETWORK) return path;
-  return `${path}${path.includes("?") ? "&" : "?"}network=${network}`;
+  return resolveNetwork(pathname, sp.get("network"), prefs.network);
 }
 
 export const hrefTx = (h: string, n: NetworkId) => withNetwork(`/tx/${h}`, n);

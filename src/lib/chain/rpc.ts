@@ -3,13 +3,16 @@ import type { NetworkId } from "@/config/chains";
 import { RPC_ENDPOINTS } from "@/config/rpc.server";
 import { DataSourceError } from "./errors";
 import { Semaphore, sleep } from "@/lib/server/concurrency";
+import { chargeRequest } from "@/lib/server/requestContext";
+import { acquireUpstream } from "@/lib/server/upstreamBudget";
 
 /**
  * Minimal JSON-RPC client for Robinhood Chain.
  * - Endpoint is resolved server-side (env override, else verified public RPC).
- * - Concurrency is bounded per network to stay inside public rate limits.
- * - 429 responses are retried with exponential backoff, then surfaced as
- *   RATE_LIMITED. Nothing is ever substituted for a failed call.
+ * - Every call is charged to the current API request and to a global upstream budget.
+ * - Concurrency is bounded per network; 429s are retried with backoff, then surfaced.
+ * - Upstream error text never reaches clients: it is mapped to fixed messages and
+ *   logged server-side with URLs stripped (provider URLs can embed API keys).
  */
 const TIMEOUT_MS = 15_000;
 const MAX_RETRIES = 3;
@@ -42,7 +45,23 @@ function sem(network: NetworkId) {
 
 let idCounter = 1;
 
-async function post<T>(network: NetworkId, body: unknown): Promise<T> {
+const RATE_LIMITED = () => new DataSourceError("RATE_LIMITED", "Robinhood Chain RPC rate limit reached. Retry shortly.", "rpc", 429);
+
+/** Strip URLs and long tokens before logging upstream text. */
+export function sanitizeForLog(msg: string): string {
+  return msg
+    .replace(/https?:\/\/\S+/gi, "[url]")
+    .replace(/[A-Za-z0-9_-]{32,}/g, "[redacted]")
+    .slice(0, 200);
+}
+
+function logUpstream(method: string, msg: string) {
+  console.warn(`[rpc] ${method}: ${sanitizeForLog(msg)}`);
+}
+
+async function post<T>(network: NetworkId, body: unknown, calls: number): Promise<T> {
+  chargeRequest(calls);
+  await acquireUpstream(network, calls);
   const url = rpcUrl(network);
   const s = sem(network);
   for (let attempt = 0; ; attempt++) {
@@ -51,7 +70,7 @@ async function post<T>(network: NetworkId, body: unknown): Promise<T> {
     try {
       res = await fetch(url, {
         method: "POST",
-        headers: { "content-type": "application/json" },
+        headers: { "content-type": "application/json", "user-agent": "solace/0.1" },
         body: JSON.stringify(body),
         signal: AbortSignal.timeout(TIMEOUT_MS),
         cache: "no-store",
@@ -74,70 +93,74 @@ async function post<T>(network: NetworkId, body: unknown): Promise<T> {
         await sleep(400 * 2 ** attempt + Math.random() * 200);
         continue;
       }
-      throw new DataSourceError("RATE_LIMITED", "Robinhood Chain RPC rate limit reached. Retry shortly.", "rpc", 429);
+      throw RATE_LIMITED();
     }
     if (!res.ok) {
-      throw new DataSourceError("UPSTREAM_ERROR", `RPC responded with HTTP ${res.status}.`, "rpc");
+      logUpstream("http", `HTTP ${res.status}`);
+      throw new DataSourceError("UPSTREAM_ERROR", `Robinhood Chain RPC responded with HTTP ${res.status}.`, "rpc");
     }
     try {
       return JSON.parse(text) as T;
     } catch {
-      throw new DataSourceError("UPSTREAM_ERROR", "RPC returned a malformed response.", "rpc");
+      throw new DataSourceError("UPSTREAM_ERROR", "Robinhood Chain RPC returned a malformed response.", "rpc");
     }
   }
 }
 
-function unwrap<T>(r: RpcResponse<T>, method: string): T {
-  if (r.error) {
-    if (r.error.code === 429) {
-      throw new DataSourceError("RATE_LIMITED", "Robinhood Chain RPC rate limit reached. Retry shortly.", "rpc", 429);
-    }
-    if (/query spans|exceeds limit/i.test(r.error.message)) {
-      throw new DataSourceError("RANGE_TOO_LARGE", r.error.message, "rpc", 422);
-    }
-    if (/historical state|not available/i.test(r.error.message)) {
-      throw new DataSourceError("UNAVAILABLE", `${method}: ${r.error.message}`, "rpc", 422);
-    }
-    throw new DataSourceError("UPSTREAM_ERROR", `${method} failed: ${r.error.message}`, "rpc");
+/** Map an upstream JSON-RPC error to a typed error with a fixed, safe public message. */
+export function mapRpcError(method: string, err: { code: number; message: string }): DataSourceError {
+  if (err.code === 429) return RATE_LIMITED();
+  logUpstream(method, err.message ?? "");
+  if (/query spans|exceeds limit/i.test(err.message)) {
+    return new DataSourceError("RANGE_TOO_LARGE", "The requested block range exceeds what the RPC allows in one query.", "rpc", 422);
   }
+  if (/historical state|not available|missing trie node/i.test(err.message)) {
+    return new DataSourceError("UNAVAILABLE", "The RPC does not have the historical state needed for this query.", "rpc", 422);
+  }
+  return new DataSourceError("UPSTREAM_ERROR", `The RPC rejected ${method}.`, "rpc");
+}
+
+function unwrap<T>(r: RpcResponse<T>, method: string): T {
+  if (r.error) throw mapRpcError(method, r.error);
   return r.result as T;
 }
 
 export async function rpc<T>(network: NetworkId, method: string, params: unknown[] = []): Promise<T> {
-  const r = await post<RpcResponse<T>>(network, { jsonrpc: "2.0", id: idCounter++, method, params });
+  const r = await post<RpcResponse<T>>(network, { jsonrpc: "2.0", id: idCounter++, method, params }, 1);
   return unwrap(r, method);
 }
 
+export type BatchItem<T> = { ok: true; value: T } | { ok: false; error: string };
+
 /**
  * Batched calls. Each element resolves independently so one failing call
- * (e.g. a token without symbol()) does not poison the batch.
+ * (e.g. a token without symbol()) does not poison the batch. Per-item errors
+ * carry only the mapped error code, never upstream text.
  */
 export async function rpcBatch<T = unknown>(
   network: NetworkId,
   calls: { method: string; params: unknown[] }[],
   chunkSize = 20,
-): Promise<({ ok: true; value: T } | { ok: false; error: string })[]> {
-  const out: ({ ok: true; value: T } | { ok: false; error: string })[] = [];
+): Promise<BatchItem<T>[]> {
+  const out: BatchItem<T>[] = [];
   for (let i = 0; i < calls.length; i += chunkSize) {
     const chunk = calls.slice(i, i + chunkSize);
     const base = idCounter;
     idCounter += chunk.length;
     const body = chunk.map((c, j) => ({ jsonrpc: "2.0", id: base + j, method: c.method, params: c.params }));
-    const res = await post<RpcResponse<T>[] | RpcResponse<T>>(network, body);
+    const res = await post<RpcResponse<T>[] | RpcResponse<T>>(network, body, chunk.length);
     if (!Array.isArray(res)) {
-      // Some providers reply with a single error object for the whole batch.
       unwrap(res, "batch");
-      throw new DataSourceError("UPSTREAM_ERROR", "Unexpected batch response.", "rpc");
+      throw new DataSourceError("UPSTREAM_ERROR", "Robinhood Chain RPC returned an unexpected batch response.", "rpc");
     }
     const byId = new Map(res.map((r) => [r.id, r]));
     chunk.forEach((c, j) => {
       const r = byId.get(base + j);
-      if (!r) return out.push({ ok: false, error: "missing response" });
+      if (!r) return out.push({ ok: false, error: "MISSING_RESPONSE" });
       if (r.error) {
-        if (r.error.code === 429) {
-          throw new DataSourceError("RATE_LIMITED", "Robinhood Chain RPC rate limit reached. Retry shortly.", "rpc", 429);
-        }
-        return out.push({ ok: false, error: r.error.message });
+        const mapped = mapRpcError(c.method, r.error);
+        if (mapped.code === "RATE_LIMITED") throw mapped;
+        return out.push({ ok: false, error: mapped.code });
       }
       out.push({ ok: true, value: r.result as T });
     });

@@ -1,0 +1,47 @@
+import { defineConfig, devices } from "@playwright/test";
+
+/**
+ * Browser tests run against a production build backed by a deterministic mock RPC
+ * (e2e/mock-rpc.ts replaying e2e/cassettes/e2e.json). No live network is needed.
+ * Re-record the cassette with: npm run e2e:record
+ */
+const PORT = 3200;
+const RPC = Number(process.env.MOCK_RPC_PORT) || 8545;
+
+export default defineConfig({
+  testDir: "e2e",
+  fullyParallel: false,
+  workers: 1,
+  retries: 0,
+  timeout: 60_000,
+  reporter: [["list"]],
+  use: { baseURL: `http://127.0.0.1:${PORT}`, trace: "off" },
+  projects: [
+    { name: "desktop", use: { viewport: { width: 1440, height: 900 } }, testIgnore: /mobile\.spec/ },
+    { name: "mobile", use: { ...devices["iPhone 13"], browserName: "chromium" }, testMatch: /mobile\.spec/ },
+  ],
+  webServer: [
+    {
+      command: "npx tsx e2e/mock-rpc.ts",
+      url: `http://127.0.0.1:${RPC}/__misses`,
+      reuseExistingServer: false,
+      env: { MOCK_RPC_PORT: String(RPC), E2E_RECORD: process.env.E2E_RECORD ?? "", NODE_USE_ENV_PROXY: process.env.E2E_RECORD === "1" ? "1" : "" },
+    },
+    {
+      command: `npx next start -p ${PORT} -H 127.0.0.1`,
+      url: `http://127.0.0.1:${PORT}/settings`,
+      reuseExistingServer: false,
+      timeout: 120_000,
+      env: {
+        SOLACE_RPC_URL_MAINNET: `http://127.0.0.1:${RPC}/mainnet`,
+        SOLACE_RPC_URL_TESTNET: `http://127.0.0.1:${RPC}/testnet`,
+        SOLACE_EXPLORER_API_URL_MAINNET: `http://127.0.0.1:${RPC}/explorer/mainnet`,
+        SOLACE_EXPLORER_API_URL_TESTNET: `http://127.0.0.1:${RPC}/explorer/testnet`,
+        SOLACE_RATE_CAPACITY: "100000",
+        SOLACE_RATE_REFILL: "1000",
+        SOLACE_UPSTREAM_RPS: "100000",
+        SOLACE_UPSTREAM_BURST: "100000",
+      },
+    },
+  ],
+});

@@ -9,8 +9,11 @@
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "check": "npm run typecheck && npm run lint && npm run test && npm run build",
-    "record-fixtures": "tsx --conditions=react-server scripts/record-fixtures.ts"
+    "check": "npm run typecheck && npm run lint && npm run test && npm run build && npm run e2e",
+    "record-fixtures": "tsx --conditions=react-server scripts/record-fixtures.ts",
+    "test:record": "SOLACE_RECORD=1 vitest run src/lib/services",
+    "e2e": "playwright test",
+    "e2e:record": "E2E_RECORD=1 playwright test"
   },
   "dependencies": {
     "geist": "1.9.2",
@@ -23,6 +26,7 @@
     "zod": "4.6.7"
   },
   "devDependencies": {
+    "@playwright/test": "1.63.0",
     "@tailwindcss/postcss": "4.3.3",
     "@types/node": "22.20.7",
     "@types/react": "^19",

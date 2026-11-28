@@ -13,7 +13,7 @@ export async function GET(req: Request, ctx: RouteContext<"/api/v1/address/[addr
     const v = sp.get(k);
     if (v && /^[0-9a-zA-Z:._\-TZ+]{1,80}$/.test(v)) page[k] = v;
   }
-  return handle(req, 1, (network) =>
+  return handle(req, { cost: 1, maxUpstreamCalls: 1 }, (network) =>
     explorerAddressTxs(network, addressSchema.parse(address), Object.keys(page).length ? page : null),
   );
 }

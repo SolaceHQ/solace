@@ -1,7 +1,8 @@
 import "server-only";
 import { z } from "zod";
 import { isDataSourceError } from "@/lib/chain/errors";
-import { clientKeyFrom, takeToken } from "./rateLimit";
+import { chargeExtra, clientKeyFrom, takeToken } from "./rateLimit";
+import { runWithBudget } from "./requestContext";
 import { networkSchema } from "@/lib/validation";
 import type { NetworkId } from "@/config/chains";
 
@@ -15,30 +16,46 @@ const json = (body: unknown, status = 200, extra: Record<string, string> = {}) =
     headers: { "cache-control": "no-store", "x-content-type-options": "nosniff", ...extra },
   });
 
+export interface HandleOptions {
+  /** Tokens charged up front (covers cheap/invalid requests). */
+  cost: number;
+  /** Hard cap on upstream JSON-RPC calls this request may make. */
+  maxUpstreamCalls: number;
+}
+
 /**
- * Shared handler: per-client rate limit, input validation, typed error mapping.
- * Upstream error details are reduced to safe messages; stack traces never leave the server.
+ * Shared handler:
+ * - per-client rate limit, charged up front and post-charged for actual upstream calls
+ * - per-request cap on upstream calls (amplification guard)
+ * - input validation and typed error mapping; stack traces and upstream text never leave the server
  */
-export async function handle(req: Request, cost: number, fn: (network: NetworkId) => Promise<unknown>): Promise<Response> {
-  const rl = takeToken(clientKeyFrom(req), cost);
+export async function handle(req: Request, opts: HandleOptions, fn: (network: NetworkId) => Promise<unknown>): Promise<Response> {
+  const client = clientKeyFrom(req);
+  const rl = takeToken(client, opts.cost);
   if (!rl.ok) {
     return json({ error: { code: "RATE_LIMITED", message: "Too many requests. Slow down and retry." } }, 429, {
       "retry-after": String(rl.retryAfter),
     });
   }
-  try {
+  const { budget, result } = runWithBudget(opts.maxUpstreamCalls, async () => {
     const url = new URL(req.url);
     const network = networkSchema.parse(url.searchParams.get("network") ?? undefined);
-    return json(await fn(network));
+    return fn(network);
+  });
+  try {
+    return json(await result, 200, { "x-solace-upstream-calls": String(budget.calls) });
   } catch (e) {
     if (e instanceof z.ZodError) {
       return json({ error: { code: "INVALID_INPUT", message: e.issues[0]?.message ?? "Invalid input." } }, 400);
     }
     if (isDataSourceError(e)) {
       if (e.status >= 500) console.warn(`[api] ${new URL(req.url).pathname.split("/").slice(0, 4).join("/")} ${e.code}`);
-      return json({ error: { code: e.code, message: e.message } }, e.status);
+      return json({ error: { code: e.code, message: e.message } }, e.status, e.status === 503 ? { "retry-after": "3" } : {});
     }
-    console.error("[api] unexpected error", e instanceof Error ? e.message : "unknown");
+    console.error("[api] unexpected error", e instanceof Error ? e.name : "unknown");
     return json({ error: { code: "INTERNAL", message: "Unexpected server error." } }, 500);
+  } finally {
+    // Post-charge: one token per upstream call beyond what the up-front cost covered.
+    chargeExtra(client, budget.calls - opts.cost);
   }
 }

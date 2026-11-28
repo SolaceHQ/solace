@@ -13,5 +13,5 @@ export async function GET(req: Request, ctx: RouteContext<"/api/v1/address/[addr
   const sp = new URL(req.url).searchParams;
   const parsed = optsSchema.safeParse({ windows: sp.get("windows") ?? undefined, before: sp.get("before") ?? null });
   const cost = parsed.success ? 2 + parsed.data.windows * 2 : 1;
-  return handle(req, cost, (network) => walletReport(network, addressSchema.parse(address), optsSchema.parse({ windows: sp.get("windows") ?? undefined, before: sp.get("before") ?? null })));
+  return handle(req, { cost, maxUpstreamCalls: 320 }, (network) => walletReport(network, addressSchema.parse(address), optsSchema.parse({ windows: sp.get("windows") ?? undefined, before: sp.get("before") ?? null })));
 }

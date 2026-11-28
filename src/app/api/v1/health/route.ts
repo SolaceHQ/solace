@@ -5,7 +5,7 @@ import { explorerHealth } from "@/lib/services/explorer";
 
 /** Live integration checks. Each source is probed; nothing is assumed healthy. */
 export async function GET(req: Request) {
-  return handle(req, 1, async (network) => {
+  return handle(req, { cost: 1, maxUpstreamCalls: 2 }, async (network) => {
     const t0 = Date.now();
     let rpcOk = false;
     let chainId: number | null = null;

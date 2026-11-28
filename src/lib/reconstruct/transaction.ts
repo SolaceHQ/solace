@@ -25,7 +25,7 @@ import type {
 import type { NetworkId } from "@/config/chains";
 
 export const ZERO: Hex = "0x0000000000000000000000000000000000000000";
-const MAX_ENTITY_LOOKUPS = 80;
+const MAX_ENTITY_LOOKUPS = 40;
 
 export interface RawTx {
   hash: string;
@@ -62,6 +62,8 @@ export interface Analysis {
   v4: { poolManager: Hex; ids: Hex[] }[];
   entityAddresses: Hex[];
   entitiesTruncated: boolean;
+  /** Log indexes of TransferWithScaledUI events merged into a transfer. */
+  scaledLogs: number[];
 }
 
 export function analyze(tx: RawTx, receipt: RawReceipt): Analysis {
@@ -82,6 +84,7 @@ export function analyze(tx: RawTx, receipt: RawReceipt): Analysis {
       tokenId: null,
       logIndex: null,
       flag: null,
+      scaled: null,
       provenance: "verified",
     });
   }
@@ -106,6 +109,7 @@ export function analyze(tx: RawTx, receipt: RawReceipt): Analysis {
       tokenId,
       logIndex: log.index,
       flag: lc(f) === ZERO ? "mint" : lc(t) === ZERO ? "burn" : null,
+      scaled: null,
       provenance: "verified",
     });
     switch (log.event.key) {
@@ -124,6 +128,31 @@ export function analyze(tx: RawTx, receipt: RawReceipt): Analysis {
         ids.forEach((id, i) => transfers.push(mk("erc1155", a.from, a.to, vals[i] ?? "0", id, `.${i}`)));
         break;
       }
+    }
+  }
+
+  // Pair ERC-8056 TransferWithScaledUI events with the standard Transfer they annotate:
+  // same token contract, same from/to, same raw value, emitted earlier in the same transaction.
+  const scaledLogs = new Set<number>();
+  for (const log of logs) {
+    if (log.event?.key !== "stock.transferScaledUI") continue;
+    const a = argMap(log);
+    const match = [...transfers]
+      .reverse()
+      .find(
+        (t) =>
+          t.kind === "erc20" &&
+          t.scaled === null &&
+          t.token === log.address &&
+          t.logIndex !== null &&
+          t.logIndex < log.index &&
+          t.from === lc(a.from) &&
+          t.to === lc(a.to) &&
+          t.amount === a.value,
+      );
+    if (match) {
+      match.scaled = { amount: a.scaledValue, logIndex: log.index };
+      scaledLogs.add(log.index);
     }
   }
 
@@ -173,6 +202,7 @@ export function analyze(tx: RawTx, receipt: RawReceipt): Analysis {
     v4: [...v4.entries()].map(([poolManager, ids]) => ({ poolManager, ids: [...ids] })),
     entityAddresses: ordered.slice(0, MAX_ENTITY_LOOKUPS),
     entitiesTruncated: ordered.length > MAX_ENTITY_LOOKUPS,
+    scaledLogs: [...scaledLogs],
   };
 }
 
@@ -232,25 +262,62 @@ function netChanges(transfers: AssetTransfer[]): NetChange[] {
 
 const abs = (s: string) => (s.startsWith("-") ? s.slice(1) : s);
 
-function buildPools(input: ReconstructInput, logs: DecodedLog[], transfers: AssetTransfer[]): PoolInteraction[] {
-  const pools: PoolInteraction[] = [];
-  const lastSwapAt = new Map<string, number>();
-  const erc20 = transfers.filter((t) => t.kind === "erc20");
+type Leg = { token: Hex | null; amount: string };
 
-  for (const log of logs) {
-    const key = log.event?.key;
-    if (key !== "v2.swap" && key !== "v3.swap" && key !== "v4.swap") continue;
+/**
+ * Direction of a V2-style swap from its event amounts. Only the unambiguous
+ * one-token-in, other-token-out shape is resolved; flash swaps and dual-sided
+ * amounts are left unresolved instead of guessed.
+ */
+export function v2Legs(a: Record<string, string>, token0: Hex, token1: Hex): { in: Leg; out: Leg } | null {
+  const in0 = BigInt(a.amount0In), in1 = BigInt(a.amount1In), out0 = BigInt(a.amount0Out), out1 = BigInt(a.amount1Out);
+  if (in0 > 0n && in1 === 0n && out0 === 0n && out1 > 0n) return { in: { token: token0, amount: in0.toString() }, out: { token: token1, amount: out1.toString() } };
+  if (in1 > 0n && in0 === 0n && out1 === 0n && out0 > 0n) return { in: { token: token1, amount: in1.toString() }, out: { token: token0, amount: out0.toString() } };
+  return null;
+}
+
+/** V3 amounts are pool deltas: positive = received by the pool. */
+export function v3Legs(a: Record<string, string>, token0: Hex, token1: Hex): { in: Leg; out: Leg } | null {
+  const n0 = a.amount0.startsWith("-"), n1 = a.amount1.startsWith("-");
+  if (!n0 && n1 && a.amount0 !== "0") return { in: { token: token0, amount: a.amount0 }, out: { token: token1, amount: abs(a.amount1) } };
+  if (!n1 && n0 && a.amount1 !== "0") return { in: { token: token1, amount: a.amount1 }, out: { token: token0, amount: abs(a.amount0) } };
+  return null;
+}
+
+/**
+ * V4 amounts are from the swapper's perspective: negative = paid into the pool.
+ * Verified on mainnet tx 0x2ca9cf54…: the negative leg matches the transfer into the PoolManager.
+ * address(0) currency is native ETH.
+ */
+export function v4Legs(a: Record<string, string>, currency0: Hex, currency1: Hex): { in: Leg; out: Leg } | null {
+  const c0 = currency0 === ZERO ? null : currency0;
+  const c1 = currency1 === ZERO ? null : currency1;
+  const n0 = a.amount0.startsWith("-"), n1 = a.amount1.startsWith("-");
+  if (n0 && !n1 && a.amount1 !== "0") return { in: { token: c0, amount: abs(a.amount0) }, out: { token: c1, amount: a.amount1 } };
+  if (n1 && !n0 && a.amount0 !== "0") return { in: { token: c1, amount: abs(a.amount1) }, out: { token: c0, amount: a.amount0 } };
+  return null;
+}
+
+const SWAP_KEYS = new Set(["v2.swap", "v3.swap", "v4.swap"]);
+
+export function buildPools(input: Pick<ReconstructInput, "poolTokens" | "v4Pools" | "v4LookupFailed">, logs: DecodedLog[], transfers: AssetTransfer[]): PoolInteraction[] {
+  const pools: PoolInteraction[] = [];
+  const erc20 = transfers.filter((t) => t.kind === "erc20");
+  const swaps = logs.filter((l) => l.event && SWAP_KEYS.has(l.event.key));
+  const windowKeyOf = (l: DecodedLog) => `${l.address}|${l.event!.key === "v4.swap" ? l.topics[1] : ""}`;
+
+  swaps.forEach((log, i) => {
+    const key = log.event!.key;
     const a = argMap(log);
     const protocol = key === "v2.swap" ? "uniswap-v2" : key === "v3.swap" ? "uniswap-v3" : "uniswap-v4";
     const pool = log.address;
     const poolId = key === "v4.swap" ? log.topics[1] : null;
-    const windowKey = `${pool}|${poolId ?? ""}`;
-    const prev = lastSwapAt.get(windowKey) ?? -1;
-    lastSwapAt.set(windowKey, log.index);
+    const wk = windowKeyOf(log);
+    // Correlation window is bounded by the previous and next swap on the same pool (and pool id for V4).
+    const prev = [...swaps.slice(0, i)].reverse().find((l) => windowKeyOf(l) === wk)?.index ?? -1;
+    const next = swaps.slice(i + 1).find((l) => windowKeyOf(l) === wk)?.index ?? Number.POSITIVE_INFINITY;
 
-    // Event-level legs: [token, amountIn] and [token, amountOut]
-    let inLeg: { token: Hex | null; amount: string } | null = null;
-    let outLeg: { token: Hex | null; amount: string } | null = null;
+    let legs: { in: Leg; out: Leg } | null = null;
     const ev: Evidence = { kind: "log", ref: `log:${log.index}`, note: `${log.event!.label} event` };
     const pairEvidence: Evidence[] = [];
     let pairKnown = false;
@@ -259,78 +326,41 @@ function buildPools(input: ReconstructInput, logs: DecodedLog[], transfers: Asse
       const info = input.v4Pools[poolId!];
       if (info) {
         pairKnown = true;
-        pairEvidence.push({
-          kind: "log",
-          ref: `tx:${info.initTx}`,
-          note: `Pool currencies from Initialize event at block ${info.initBlock}`,
-        });
-        // V4 amounts are from the swapper's perspective: negative = paid into the pool.
-        const c0 = info.currency0 === ZERO ? null : info.currency0;
-        const c1 = info.currency1 === ZERO ? null : info.currency1;
-        const a0 = a.amount0;
-        const a1 = a.amount1;
-        if (a0.startsWith("-") && !a1.startsWith("-")) {
-          inLeg = { token: c0, amount: abs(a0) };
-          outLeg = { token: c1, amount: a1 };
-        } else if (a1.startsWith("-") && !a0.startsWith("-")) {
-          inLeg = { token: c1, amount: abs(a1) };
-          outLeg = { token: c0, amount: a0 };
-        }
+        pairEvidence.push({ kind: "log", ref: `tx:${info.initTx}`, note: `Pool currencies from Initialize event at block ${info.initBlock}` });
+        legs = v4Legs(a, info.currency0, info.currency1);
       }
     } else {
       const pt = input.poolTokens[pool];
       if (pt) {
         pairKnown = true;
         pairEvidence.push({ kind: "call", ref: `call:${pool}.token0/token1`, note: "Pool token pair read via eth_call" });
-        if (protocol === "uniswap-v3") {
-          // V3 amounts are pool deltas: positive = received by the pool.
-          if (!a.amount0.startsWith("-") && a.amount1.startsWith("-")) {
-            inLeg = { token: pt.token0, amount: a.amount0 };
-            outLeg = { token: pt.token1, amount: abs(a.amount1) };
-          } else if (!a.amount1.startsWith("-") && a.amount0.startsWith("-")) {
-            inLeg = { token: pt.token1, amount: a.amount1 };
-            outLeg = { token: pt.token0, amount: abs(a.amount0) };
-          }
-        } else {
-          const in0 = BigInt(a.amount0In), in1 = BigInt(a.amount1In), out0 = BigInt(a.amount0Out), out1 = BigInt(a.amount1Out);
-          if (in0 > 0n && out1 > 0n) {
-            inLeg = { token: pt.token0, amount: (in0 - out0 > 0n ? in0 - out0 : in0).toString() };
-            outLeg = { token: pt.token1, amount: out1.toString() };
-          } else if (in1 > 0n && out0 > 0n) {
-            inLeg = { token: pt.token1, amount: (in1 - out1 > 0n ? in1 - out1 : in1).toString() };
-            outLeg = { token: pt.token0, amount: out0.toString() };
-          }
-        }
+        legs = protocol === "uniswap-v3" ? v3Legs(a, pt.token0, pt.token1) : v2Legs(a, pt.token0, pt.token1);
       }
     }
 
-    // Correlate with transfers into/out of the pool between the previous swap on this pool and this one.
-    // V4 settles after the swap, so look ahead for the PoolManager.
+    // V2/V3 pools transfer before emitting Swap; V4 settles after the swap.
     const inWindow = (t: AssetTransfer) =>
-      t.logIndex !== null &&
-      (protocol === "uniswap-v4" ? t.logIndex > prev : t.logIndex > prev && t.logIndex < log.index);
-    const matchLeg = (leg: { token: Hex | null; amount: string } | null, dir: "in" | "out") => {
-      if (!leg || !leg.token) return null;
-      return erc20.find(
-        (t) =>
-          inWindow(t) &&
-          t.token === leg.token &&
-          t.amount === leg.amount &&
-          (dir === "in" ? t.to === pool : t.from === pool),
-      ) ?? null;
-    };
-    const tin = matchLeg(inLeg, "in");
-    const tout = matchLeg(outLeg, "out");
+      t.logIndex !== null && (protocol === "uniswap-v4" ? t.logIndex > prev && t.logIndex < next : t.logIndex > prev && t.logIndex < log.index);
+    const matchLeg = (leg: Leg | undefined, dir: "in" | "out") =>
+      !leg || !leg.token
+        ? null
+        : (erc20.find((t) => inWindow(t) && t.token === leg.token && t.amount === leg.amount && (dir === "in" ? t.to === pool : t.from === pool)) ?? null);
+    const tin = matchLeg(legs?.in, "in");
+    const tout = matchLeg(legs?.out, "out");
 
     let confidence: PoolInteraction["confidence"] = "low";
     let rationale: string;
-    if (inLeg && outLeg) {
-      const nativeLegs = (inLeg.token === null ? 1 : 0) + (outLeg.token === null ? 1 : 0);
+    if (legs) {
+      const nativeLegs = (legs.in.token === null ? 1 : 0) + (legs.out.token === null ? 1 : 0);
+      const tokenLegs = 2 - nativeLegs;
       const matched = (tin ? 1 : 0) + (tout ? 1 : 0);
-      if (matched + nativeLegs >= 2) {
+      if (matched === tokenLegs && nativeLegs === 0) {
         confidence = "high";
         rationale = "Swap event amounts, the pool's token pair, and token transfer logs all agree.";
-      } else if (matched === 1 || nativeLegs) {
+      } else if (matched === tokenLegs) {
+        confidence = "medium";
+        rationale = "Token leg matches a transfer log, but the ETH leg settles natively. Internal ETH transfers are not observable on this RPC, so that leg rests on the swap event alone.";
+      } else if (matched > 0) {
         confidence = "medium";
         rationale = "Swap event and pool token pair agree; one leg has no exactly matching transfer log (fee-on-transfer token, native settlement, or routing through another contract).";
       } else {
@@ -343,7 +373,9 @@ function buildPools(input: ReconstructInput, logs: DecodedLog[], transfers: Asse
           ? "Pool currencies could not be resolved (RPC lookup failed). Direction is unknown."
           : "Pool token pair could not be read. Direction is unknown.";
     } else {
-      rationale = "Swap event amounts do not describe a simple one-in, one-out exchange.";
+      rationale = protocol === "uniswap-v2"
+        ? "Non-standard V2 swap amounts (flash swap or both sides in or out). Direction is not inferred."
+        : "Swap event amounts do not describe a simple one-in, one-out exchange.";
     }
 
     const legEvidence = (t: AssetTransfer | null): Evidence[] =>
@@ -355,13 +387,13 @@ function buildPools(input: ReconstructInput, logs: DecodedLog[], transfers: Asse
       protocol,
       swapLogIndex: log.index,
       poolId,
-      tokenIn: inLeg ? { ...inLeg, evidence: legEvidence(tin) } : null,
-      tokenOut: outLeg ? { ...outLeg, evidence: legEvidence(tout) } : null,
+      tokenIn: legs ? { ...legs.in, evidence: legEvidence(tin) } : null,
+      tokenOut: legs ? { ...legs.out, evidence: legEvidence(tout) } : null,
       provenance: "inferred",
       confidence,
       rationale,
     });
-  }
+  });
   return pools;
 }
 
@@ -471,7 +503,10 @@ export function reconstruct(input: ReconstructInput): TxReconstruction {
   }
   const poolByLog = new Map(pools.map((p) => [p.swapLogIndex, p]));
 
+  const scaledSet = new Set(analysis.scaledLogs);
   for (const log of logs) {
+    // TransferWithScaledUI events are merged into the Transfer step they annotate.
+    if (scaledSet.has(log.index)) continue;
     const tlist = transferByLog.get(log.index);
     const pool = poolByLog.get(log.index);
     if (tlist?.length) {
@@ -487,11 +522,14 @@ export function reconstruct(input: ReconstructInput): TxReconstruction {
         kind: "transfer",
         title: `${verb} ${what}`,
         detail:
-          t.flag === "mint"
+          (t.flag === "mint"
             ? `To ${t.to}`
             : t.flag === "burn"
               ? `From ${t.from}`
-              : `${t.from} → ${t.to}`,
+              : `${t.from} → ${t.to}`) +
+          (t.scaled
+            ? `. Stock token (ERC-8056): ${formatAmount(t.scaled.amount, tokens[t.token!]?.decimals ?? null)} shares at the current UI multiplier, from TransferWithScaledUI log ${t.scaled.logIndex}.`
+            : ""),
         address: log.address,
         logIndex: log.index,
         provenance: "verified",
@@ -524,8 +562,12 @@ export function reconstruct(input: ReconstructInput): TxReconstruction {
     } else {
       step({
         kind: "event",
-        title: "Unrecognised event",
-        detail: log.topics[0] ? `topic0 ${log.topics[0]}` : "Anonymous event (no topics)",
+        title: log.identified ? `${log.identified.split("(")[0]} (signature match)` : "Unrecognised event",
+        detail: log.identified
+          ? `Identified as ${log.identified} by topic0 in a public signature database. Arguments are not decoded because the parameter layout is unverified.`
+          : log.topics[0]
+            ? `topic0 ${log.topics[0]}`
+            : "Anonymous event (no topics)",
         address: log.address,
         logIndex: log.index,
         provenance: "verified",
@@ -565,8 +607,11 @@ export function reconstruct(input: ReconstructInput): TxReconstruction {
     "Token names, symbols and decimals are self-reported by each token contract and are not proof of identity.",
     "Account type (wallet vs contract) reflects current bytecode, not bytecode at the time of this transaction.",
   ];
-  const undecoded = logs.filter((l) => !l.event).length;
-  if (undecoded) limitations.push(`${undecoded} event log${undecoded === 1 ? " is" : "s are"} not in Solace's signature registry and shown raw.`);
+  const identifiedOnly = logs.filter((l) => !l.event && l.identified).length;
+  const unknown = logs.filter((l) => !l.event && !l.identified).length;
+  if (identifiedOnly) limitations.push(`${identifiedOnly} event log${identifiedOnly === 1 ? " is" : "s are"} identified by name only; their arguments are not decoded.`);
+  if (unknown) limitations.push(`${unknown} event log${unknown === 1 ? " is" : "s are"} not recognised and shown raw.`);
+  if (transfers.some((t) => t.scaled)) limitations.push("Stock token share amounts (ERC-8056 scaled UI) reflect the multiplier at the time of the transfer event. Net balance changes use raw token units.");
   if (analysis.entitiesTruncated) limitations.push(`Account type lookups were limited to the first ${MAX_ENTITY_LOOKUPS} entities.`);
   if (input.v4LookupFailed) limitations.push("V4 pool currencies could not be resolved because the Initialize event lookup failed.");
 
@@ -704,13 +749,15 @@ function interpret(
     const routeTokens = [first.tokenIn!.token, ...resolved.map((p) => p.tokenOut!.token)];
     const route = routeTokens.map((t) => (t === null ? input.nativeSymbol : (input.tokens[t]?.symbol ?? shortAddr(t)))).join(" → ");
     const isCycle = resolved.length > 1 && first.tokenIn!.token === last.tokenOut!.token;
+    const nativeInvolved = spent.concat(got).some((c) => c.kind === "native") || resolved.some((p) => p.tokenIn!.token === null || p.tokenOut!.token === null);
+    const nativeNote = nativeInvolved ? " ETH movements beyond the top-level transaction value (refunds, unwrap payouts) are not observable on this RPC, so confidence is capped at medium." : "";
 
     if (spent.length === 1 && got.length === 1) {
       add({
         type: resolved.length > 1 ? "multi-hop-swap" : "swap",
         summary: `${actorLabel} swapped ${fmt(spent[0].token, abs(spent[0].delta))} for ${fmt(got[0].token, got[0].delta)}`,
-        confidence: actor === from ? minConf : minConf === "high" ? "medium" : minConf,
-        rationale: `${resolved.length} pool swap${resolved.length > 1 ? "s" : ""} (route ${route}) and the ${actor === from ? "sender's" : "called contract's"} net token balance changes are consistent.${actor === from ? "" : " The sender's own token balances did not change, so the called contract is treated as the executing actor."}`,
+        confidence: actor === from && !nativeInvolved ? minConf : minConf === "high" ? "medium" : minConf,
+        rationale: `${resolved.length} pool swap${resolved.length > 1 ? "s" : ""} (route ${route}) and the ${actor === from ? "sender's" : "called contract's"} net token balance changes are consistent.${actor === from ? "" : " The sender's own token balances did not change, so the called contract is treated as the executing actor."}${nativeNote}`,
         evidence: [
           ...evidence,
           { kind: "transfer", ref: "netChanges", note: `${actorLabel} net balance changes derived from transfer logs` },
@@ -759,23 +806,36 @@ function interpret(
     }
   }
 
-  // Liquidity
+  // Liquidity: grouped per pool so busy transactions produce one entry per pool, not one per event.
+  const liq = new Map<string, { type: "liquidity-add" | "liquidity-remove"; label: string; logs: number[] }>();
   for (const l of logs) {
     const k = l.event?.key;
-    if (k === "v2.mint" || k === "v3.mint" || k === "v3pm.increaseLiquidity") {
-      add({ type: "liquidity-add", summary: `Liquidity added (${l.event!.label})`, confidence: "high", rationale: "Recognised liquidity event emitted.", evidence: [{ kind: "log", ref: `log:${l.index}`, note: l.event!.label }] });
-    } else if (k === "v2.burn" || k === "v3.burn" || k === "v3pm.decreaseLiquidity") {
-      add({ type: "liquidity-remove", summary: `Liquidity removed (${l.event!.label})`, confidence: "high", rationale: "Recognised liquidity event emitted.", evidence: [{ kind: "log", ref: `log:${l.index}`, note: l.event!.label }] });
-    } else if (k === "v4.modifyLiquidity") {
-      const d = argMap(l).liquidityDelta ?? "0";
-      add({
-        type: d.startsWith("-") ? "liquidity-remove" : "liquidity-add",
-        summary: `${d.startsWith("-") ? "Liquidity removed from" : "Liquidity added to"} V4-style pool ${shortAddr(l.topics[1])}`,
-        confidence: "high",
-        rationale: "ModifyLiquidity event liquidityDelta sign.",
-        evidence: [{ kind: "log", ref: `log:${l.index}`, note: `liquidityDelta ${d}` }],
-      });
-    }
+    let type: "liquidity-add" | "liquidity-remove" | null = null;
+    let label = "";
+    if (k === "v2.mint" || k === "v3.mint" || k === "v3pm.increaseLiquidity") type = "liquidity-add";
+    else if (k === "v2.burn" || k === "v3.burn" || k === "v3pm.decreaseLiquidity") type = "liquidity-remove";
+    else if (k === "v4.modifyLiquidity") type = (argMap(l).liquidityDelta ?? "0").startsWith("-") ? "liquidity-remove" : "liquidity-add";
+    if (!type) continue;
+    if (k === "v4.modifyLiquidity") label = `V4-style pool ${shortAddr(l.topics[1])}`;
+    else if (k?.startsWith("v3pm")) label = `position manager ${shortAddr(l.address)}`;
+    else label = `pool ${shortAddr(l.address)}`;
+    const gk = `${type}|${k === "v4.modifyLiquidity" ? l.topics[1] : l.address}`;
+    const g = liq.get(gk) ?? { type, label, logs: [] };
+    g.logs.push(l.index);
+    liq.set(gk, g);
+  }
+  for (const g of liq.values()) {
+    const n = g.logs.length;
+    add({
+      type: g.type,
+      summary: `${g.type === "liquidity-add" ? "Liquidity added to" : "Liquidity removed from"} ${g.label}${n > 1 ? ` (${n} events)` : ""}`,
+      confidence: "high",
+      rationale: n > 1 ? `${n} recognised liquidity events for the same pool in this transaction.` : "Recognised liquidity event emitted.",
+      evidence: [
+        ...g.logs.slice(0, 8).map((i): Evidence => ({ kind: "log", ref: `log:${i}`, note: "Liquidity event" })),
+        ...(n > 8 ? [{ kind: "log" as const, ref: `+${n - 8}`, note: `${n - 8} more events in the Events tab` }] : []),
+      ],
+    });
   }
 
   // Approvals by sender
@@ -867,5 +927,32 @@ function interpret(
       evidence: [{ kind: "tx", ref: "tx.input", note: input.analysis.call.selector ?? "no calldata" }],
     });
   }
-  return out;
+  return rankInterpretations(out);
+}
+
+const PRIORITY: Record<Interpretation["type"], number> = {
+  "failed-execution": 0,
+  "contract-deployment": 1,
+  "multi-hop-swap": 2,
+  swap: 2,
+  "asset-exchange": 3,
+  "liquidity-add": 4,
+  "liquidity-remove": 4,
+  "native-transfer": 5,
+  "token-transfer": 6,
+  "nft-transfer": 6,
+  mint: 7,
+  burn: 7,
+  wrap: 8,
+  unwrap: 8,
+  approval: 9,
+  "contract-call": 10,
+};
+
+/** Most consequential first; ties keep emission order. Ids are re-numbered to match display order. */
+export function rankInterpretations(list: Interpretation[]): Interpretation[] {
+  return list
+    .map((x, i) => ({ x, i }))
+    .sort((a, b) => PRIORITY[a.x.type] - PRIORITY[b.x.type] || a.i - b.i)
+    .map(({ x }, i) => ({ ...x, id: `i:${i}` }));
 }

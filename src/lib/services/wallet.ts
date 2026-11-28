@@ -3,13 +3,13 @@ import { NETWORKS, type NetworkId } from "@/config/chains";
 import { rpc, rpcBatch, rpcHost } from "@/lib/chain/rpc";
 import { getAccountKinds, getHead, getTokenMetas, hexToNum, type RpcBlock } from "@/lib/chain/reads";
 import { TOPIC } from "@/lib/decode/signatures";
-import { aggregateCounterparties, aggregateTokenFlows, parseWalletTransfers, type RawTransferLog, type WalletReport } from "@/lib/reconstruct/wallet";
+import { parseWalletTransfers, summarizeTransfers, type RawTransferLog, type WalletReport } from "@/lib/reconstruct/wallet";
 import type { Hex } from "@/lib/reconstruct/types";
 import { cache, TTL } from "@/lib/server/cache";
 import { DataSourceError, isDataSourceError } from "@/lib/chain/errors";
 
 const MAX_TRANSFERS = 500;
-const MAX_SPLIT_DEPTH = 4;
+const MAX_SPLIT_DEPTH = 3;
 const HEAD_MARGIN = 64;
 
 /** eth_getLogs that halves the range when the RPC's 10,000-result cap is exceeded (busy addresses). */
@@ -71,7 +71,8 @@ export async function walletReport(
 
   const kinds = await getAccountKinds(network, [address]);
   const all = parseWalletTransfers(address, logs);
-  const transfers = all.slice(0, MAX_TRANSFERS);
+  const summary = summarizeTransfers(all, MAX_TRANSFERS);
+  const transfers = summary.transfers;
 
   // Timestamps for the scan boundaries and the most recent transfer blocks.
   const blockNums = [...new Set([fromBlock, toBlock, ...transfers.map((t) => t.blockNumber)])].slice(0, MAX_TIMESTAMP_BLOCKS);
@@ -97,10 +98,11 @@ export async function walletReport(
   }
   for (const t of transfers) t.timestamp = ts.get(t.blockNumber) ?? null;
 
-  const counterparties = aggregateCounterparties(transfers);
-  const tokenAddrs = [...new Set(transfers.map((t) => t.token))];
+  const { counterparties, tokenFlows } = summary;
+  // Metadata for the most active tokens (flows are sorted by transfer count).
+  const tokenAddrs = tokenFlows.map((f) => f.token);
   const [tokens, counterpartyKinds, selfToken] = await Promise.all([
-    getTokenMetas(network, tokenAddrs.slice(0, 60)),
+    getTokenMetas(network, tokenAddrs.slice(0, 40)),
     getAccountKinds(network, counterparties.filter((c) => !c.isZero).slice(0, 40).map((c) => c.address)),
     kinds[address] === "contract" ? getTokenMetas(network, [address]) : Promise.resolve({} as Record<string, never>),
   ]);
@@ -111,7 +113,9 @@ export async function walletReport(
     "Native ETH transfers and plain contract calls are not indexed by the RPC and are not included in this scan.",
     "Counterparty relationships are observed token transfers. They do not imply common ownership.",
   ];
-  if (all.length > MAX_TRANSFERS) limitations.push(`Showing the most recent ${MAX_TRANSFERS} of ${all.length} transfers in range.`);
+  if (all.length > MAX_TRANSFERS)
+    limitations.push(`The transfer list shows the most recent ${MAX_TRANSFERS} of ${all.length} transfers in range. Counterparties and token flows include all ${all.length}.`);
+  if (tokenAddrs.length > 40) limitations.push(`Token metadata was loaded for the 40 most active of ${tokenAddrs.length} tokens; others show raw amounts.`);
 
   return {
     schema: "solace.wallet.v1",
@@ -136,7 +140,8 @@ export async function walletReport(
     transfers,
     transfersTruncated: all.length > MAX_TRANSFERS,
     counterparties: counterparties.slice(0, 100),
-    tokenFlows: aggregateTokenFlows(transfers),
+    tokenFlows,
+    totals: summary.totals,
     tokens,
     counterpartyKinds,
     limitations,

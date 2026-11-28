@@ -4,5 +4,5 @@ import { reconstructTransaction } from "@/lib/services/transaction";
 
 export async function GET(req: Request, ctx: RouteContext<"/api/v1/tx/[hash]">) {
   const { hash } = await ctx.params;
-  return handle(req, 3, (network) => reconstructTransaction(network, txHashSchema.parse(hash)));
+  return handle(req, { cost: 3, maxUpstreamCalls: 200 }, (network) => reconstructTransaction(network, txHashSchema.parse(hash)));
 }

@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { CheckCircle2, CircleSlash, FileCode2, Lightbulb, ShieldCheck, Sigma, User, XCircle } from "lucide-react";
-import type { Confidence, Provenance, TokenMeta } from "@/lib/reconstruct/types";
+import type { Confidence, EntityKind, Provenance, TokenMeta } from "@/lib/reconstruct/types";
 import { explorerLink, type NetworkId } from "@/config/chains";
 import { hrefAddress, hrefTx } from "@/lib/client/network";
 import { formatAmount, formatUtc, shortHex, timeAgo } from "@/lib/format/units";
@@ -91,7 +91,7 @@ export function AddressLink({
   address: string;
   network: NetworkId;
   token?: TokenMeta | null;
-  kind?: "eoa" | "contract" | "unknown";
+  kind?: EntityKind;
   full?: boolean;
   copy?: boolean;
   explorer?: boolean;
@@ -105,14 +105,14 @@ export function AddressLink({
         <span className="text-[11px]">(zero)</span>
       </span>
     );
-  const Icon = kind === "contract" ? FileCode2 : kind === "eoa" ? User : null;
+  const Icon = kind === "contract" ? FileCode2 : kind === "eoa" || kind === "delegated" ? User : null;
   return (
     <span className={cx("inline-flex min-w-0 max-w-full items-center gap-0.5", className)}>
       {Icon && (
         <Icon
           className="mr-0.5 size-3.5 shrink-0 text-ink-3"
           strokeWidth={1.75}
-          aria-label={kind === "contract" ? "Contract" : "Wallet (no bytecode)"}
+          aria-label={kind === "contract" ? "Contract" : kind === "delegated" ? "Wallet with EIP-7702 delegation" : "Wallet (no bytecode)"}
         />
       )}
       <Link href={hrefAddress(address, network)} className="min-w-0 truncate text-accent-text hover:underline underline-offset-2">
@@ -128,6 +128,13 @@ export function AddressLink({
     </span>
   );
 }
+
+export const KIND_LABEL: Record<EntityKind, string> = {
+  eoa: "Wallet",
+  delegated: "Wallet (EIP-7702 delegated)",
+  contract: "Contract",
+  unknown: "Unknown",
+};
 
 export function TokenAmount({
   amount,

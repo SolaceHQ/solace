@@ -6,9 +6,12 @@ import { rpcHost } from "@/lib/chain/rpc";
 import { analyze, reconstruct, type V4PoolInfo } from "@/lib/reconstruct/transaction";
 import type { Hex, TxReconstruction } from "@/lib/reconstruct/types";
 
+/** Bounds metadata fan-out on token-heavy transactions (3 eth_calls per token). */
+const MAX_TOKEN_LOOKUPS = 40;
+
 export async function reconstructTransaction(network: NetworkId, hash: Hex): Promise<TxReconstruction> {
   const { tx, receipt, error } = await getTxAndReceipt(network, hash);
-  if (error) throw new DataSourceError("UPSTREAM_ERROR", `RPC error: ${error}`, "rpc");
+  if (error) throw new DataSourceError("UPSTREAM_ERROR", `The RPC could not return this transaction (${error}).`, "rpc");
   if (!tx) {
     throw new DataSourceError("NOT_FOUND", `No transaction with this hash on ${NETWORKS[network].name}.`, "rpc", 404);
   }
@@ -22,7 +25,7 @@ export async function reconstructTransaction(network: NetworkId, hash: Hex): Pro
     getHead(network),
     getBlock(network, blockNum),
     getAccountKinds(network, analysis.entityAddresses),
-    getTokenMetas(network, analysis.tokenAddresses),
+    getTokenMetas(network, analysis.tokenAddresses.slice(0, MAX_TOKEN_LOOKUPS)),
     getPoolTokens(network, analysis.v2v3Pools),
   ]);
 

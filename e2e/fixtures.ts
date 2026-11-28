@@ -1,0 +1,33 @@
+import { test as base, expect, type Page } from "@playwright/test";
+
+export const TX = {
+  arbitrage: "0x2ca9cf546fe60e5305e089537d2f5a30f5c3d9f3d23c9dcd07fe42f6a3241158",
+  v4swap: "0xfbb582e6935d15ea9c789fd1188051ba12c52a0ed156df5422ec21c67121bc69",
+  stock: "0x4a33542b9e45ca363af50f3daf3f03c14f80a5f249a6e00ec407800077a2ca00",
+  busy: "0x1fe9abbd12347a8e93115c3d8c356bbb424ad254186f783191d6ff19c6260d26",
+};
+export const EXECUTOR = "0xbce4db078e159fb0a75bd5c69421e17486aa68bb";
+
+/** Every test fails on uncaught page errors or console errors (including CSP violations). */
+export const test = base.extend<{ consoleErrors: string[] }>({
+  consoleErrors: [
+    async ({ page }, use) => {
+      const errors: string[] = [];
+      page.on("pageerror", (e) => errors.push(`pageerror: ${e.message}`));
+      page.on("console", (m) => {
+        if (m.type() === "error" && !/status of 404/.test(m.text())) errors.push(m.text());
+      });
+      await use(errors);
+      expect(errors, "console errors").toEqual([]);
+    },
+    { auto: true },
+  ],
+});
+
+export async function openTx(page: Page, hash: string) {
+  await page.goto(`/tx/${hash}?network=mainnet`);
+  await expect(page.getByRole("heading", { name: "What happened" })).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByTestId("timeline")).toBeVisible({ timeout: 30_000 });
+}
+
+export { expect };

@@ -3,9 +3,11 @@ import { useMemo, useState } from "react";
 import { ArrowRight, ArrowRightLeft, CheckCircle2, ChevronDown, ChevronRight, Coins, FileCode2, Flag, Fuel, Play, Radio, Repeat, Search, XCircle } from "lucide-react";
 import type { NetworkId } from "@/config/chains";
 import type { ExecutionStep, Interpretation, TxReconstruction } from "@/lib/reconstruct/types";
-import { AddressLink, ConfidenceBadge, Mono, ProvenanceBadge, TokenAmount } from "@/components/ui/data";
+import { AddressLink, ConfidenceBadge, KIND_LABEL, Mono, ProvenanceBadge, TokenAmount } from "@/components/ui/data";
 import { Badge, Button, EmptyState, cx } from "@/components/ui/primitives";
+import { formatAmount } from "@/lib/format/units";
 import { RichText } from "./RichText";
+import { groupSteps } from "@/lib/reconstruct/steps";
 
 const STEP_ICON: Record<ExecutionStep["kind"], typeof Play> = {
   origin: Play,
@@ -75,14 +77,72 @@ export function Interpretations({ items, network, r, onEvidence }: { items: Inte
 
 type StepFilter = "all" | "assets" | "events";
 
+function StepRow({ s, r, network, onEvidence, last, group, expanded, onToggle }: { s: ExecutionStep; r: TxReconstruction; network: NetworkId; onEvidence: (i: number) => void; last: boolean; group?: { period: number; repeats: number; total: number }; expanded?: boolean; onToggle?: () => void }) {
+  const groupCount = group?.repeats;
+  const Icon = s.kind === "outcome" ? (r.status === "success" ? CheckCircle2 : XCircle) : STEP_ICON[s.kind];
+  return (
+    <li className="relative flex gap-3 pb-4 last:pb-0">
+      {!last && <span className="absolute left-[15px] top-8 bottom-0 w-px bg-line" aria-hidden />}
+      <span
+        className={cx(
+          "relative z-[1] flex size-8 shrink-0 items-center justify-center rounded-full border",
+          s.kind === "outcome" && r.status === "reverted" ? "border-danger/30 bg-danger-soft text-danger" : s.provenance === "inferred" ? "border-warn/25 bg-warn-soft text-warn" : "border-line bg-surface text-ink-2",
+        )}
+      >
+        <Icon className="size-4" strokeWidth={1.75} aria-hidden />
+      </span>
+      <div className="min-w-0 flex-1 pt-1">
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+          <span className="text-sm font-medium text-ink">{s.title}</span>
+          {groupCount && <Badge>×{groupCount}</Badge>}
+          <ProvenanceBadge value={s.provenance} />
+          {s.confidence && <ConfidenceBadge value={s.confidence} />}
+          {s.logIndex !== null && (
+            <button onClick={() => onEvidence(s.logIndex!)} className="font-mono text-[11px] text-ink-3 hover:text-accent-text">
+              log {s.logIndex}
+            </button>
+          )}
+        </div>
+        <p className="mt-1 break-words text-[13px] leading-relaxed text-ink-2">
+          {group
+            ? group.period === 1
+              ? `${group.repeats} consecutive similar steps. First: `
+              : `A ${group.period}-step pattern repeats ${group.repeats} times (${group.total} steps). Pattern starts with: `
+            : null}
+          <RichText text={s.detail} network={network} tokens={r.tokens} />
+        </p>
+        {s.address && s.kind !== "origin" && s.kind !== "fee" && (
+          <p className="mt-1 flex items-center gap-1 text-[12px] text-ink-3">
+            {s.kind === "call" ? "Target" : "Emitted by"} <AddressLink address={s.address} network={network} token={r.tokens[s.address]} copy={false} />
+          </p>
+        )}
+        {groupCount && (
+          <button onClick={onToggle} aria-expanded={expanded} className="mt-1.5 text-[12px] font-medium text-accent-text hover:underline">
+            {expanded ? "Collapse" : `Show all ${group!.total}`}
+          </button>
+        )}
+      </div>
+    </li>
+  );
+}
+
 export function Timeline({ r, network, onEvidence }: { r: TxReconstruction; network: NetworkId; onEvidence: (i: number) => void }) {
   const [filter, setFilter] = useState<StepFilter>("all");
   const [showAll, setShowAll] = useState(false);
+  const [open, setOpen] = useState<Set<string>>(new Set());
   const steps = r.steps.filter((s) =>
     filter === "all" ? true : filter === "assets" ? s.kind === "transfer" || s.kind === "swap" : s.kind === "event",
   );
+  const groups = useMemo(() => groupSteps(steps), [steps]);
   const LIMIT = 40;
-  const visible = showAll ? steps : steps.slice(0, LIMIT);
+  const visible = showAll ? groups : groups.slice(0, LIMIT);
+  const toggle = (k: string) =>
+    setOpen((o) => {
+      const n = new Set(o);
+      if (n.has(k)) n.delete(k);
+      else n.add(k);
+      return n;
+    });
   return (
     <div>
       <div className="mb-4 flex flex-wrap items-center gap-2">
@@ -102,55 +162,40 @@ export function Timeline({ r, network, onEvidence }: { r: TxReconstruction; netw
             {label}
           </button>
         ))}
-        <span className="ml-auto text-[12px] text-ink-3">Ordered by event log index (emission order).</span>
+        <span className="ml-auto text-[12px] text-ink-3">Ordered by event log index (emission order). Repeated steps are grouped.</span>
       </div>
       {visible.length === 0 ? (
         <EmptyState title="No steps match this filter" />
       ) : (
-        <ol className="relative">
-          {visible.map((s, idx) => {
-            const Icon = s.kind === "outcome" ? (r.status === "success" ? CheckCircle2 : XCircle) : STEP_ICON[s.kind];
-            const last = idx === visible.length - 1;
-            return (
-              <li key={s.seq} className="relative flex gap-3 pb-4 last:pb-0">
-                {!last && <span className="absolute left-[15px] top-8 bottom-0 w-px bg-line" aria-hidden />}
-                <span
-                  className={cx(
-                    "relative z-[1] flex size-8 shrink-0 items-center justify-center rounded-full border",
-                    s.kind === "outcome" && r.status === "reverted" ? "border-danger/30 bg-danger-soft text-danger" : s.provenance === "inferred" ? "border-warn/25 bg-warn-soft text-warn" : "border-line bg-surface text-ink-2",
-                  )}
-                >
-                  <Icon className="size-4" strokeWidth={1.75} aria-hidden />
-                </span>
-                <div className="min-w-0 flex-1 pt-1">
-                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                    <span className="text-sm font-medium text-ink">{s.title}</span>
-                    <ProvenanceBadge value={s.provenance} />
-                    {s.confidence && <ConfidenceBadge value={s.confidence} />}
-                    {s.logIndex !== null && (
-                      <button onClick={() => onEvidence(s.logIndex!)} className="font-mono text-[11px] text-ink-3 hover:text-accent-text">
-                        log {s.logIndex}
-                      </button>
-                    )}
-                  </div>
-                  <p className="mt-1 break-words text-[13px] leading-relaxed text-ink-2">
-                    <RichText text={s.detail} network={network} tokens={r.tokens} />
-                  </p>
-                  {s.address && s.kind !== "origin" && s.kind !== "fee" && (
-                    <p className="mt-1 flex items-center gap-1 text-[12px] text-ink-3">
-                      {s.kind === "call" ? "Target" : "Emitted by"} <AddressLink address={s.address} network={network} token={r.tokens[s.address]} copy={false} />
-                    </p>
-                  )}
-                </div>
-              </li>
+        <ol className="relative" data-testid="timeline">
+          {visible.map((g, gi) => {
+            const lastGroup = gi === visible.length - 1;
+            if (g.steps.length === 1) return <StepRow key={g.key} s={g.steps[0]} r={r} network={network} onEvidence={onEvidence} last={lastGroup} />;
+            const expanded = open.has(g.key);
+            return expanded ? (
+              g.steps.map((s, si) => (
+                <StepRow
+                  key={`${g.key}:${s.seq}`}
+                  s={s}
+                  r={r}
+                  network={network}
+                  onEvidence={onEvidence}
+                  last={lastGroup && si === g.steps.length - 1}
+                  group={si === 0 ? { period: g.period, repeats: g.repeats, total: g.steps.length } : undefined}
+                  expanded
+                  onToggle={() => toggle(g.key)}
+                />
+              ))
+            ) : (
+              <StepRow key={g.key} s={g.steps[0]} r={r} network={network} onEvidence={onEvidence} last={lastGroup} group={{ period: g.period, repeats: g.repeats, total: g.steps.length }} expanded={false} onToggle={() => toggle(g.key)} />
             );
           })}
         </ol>
       )}
-      {steps.length > LIMIT && (
+      {groups.length > LIMIT && (
         <div className="mt-4 text-center">
           <Button size="sm" onClick={() => setShowAll((v) => !v)}>
-            {showAll ? "Show fewer steps" : `Show all ${steps.length} steps`}
+            {showAll ? "Show fewer steps" : `Show all ${groups.length} entries`}
           </Button>
         </div>
       )}
@@ -312,7 +357,14 @@ export function AssetFlow({ r, network }: { r: TxReconstruction; network: Networ
                       {t.amount} × id {t.tokenId}
                     </span>
                   ) : (
-                    <TokenAmount amount={t.amount} token={t.token} tokens={r.tokens} />
+                    <span className="flex flex-col items-start sm:items-end">
+                      <TokenAmount amount={t.amount} token={t.token} tokens={r.tokens} />
+                      {t.scaled && (
+                        <span className="text-[12px] text-ink-3" title={`ERC-8056 scaled UI amount from log ${t.scaled.logIndex}`}>
+                          {formatAmount(t.scaled.amount, r.tokens[t.token!]?.decimals ?? null)} shares (scaled UI)
+                        </span>
+                      )}
+                    </span>
                   )}
                 </span>
               </li>
@@ -345,7 +397,7 @@ export function Entities({ r, network }: { r: TxReconstruction; network: Network
               </td>
               <td className="px-3 py-2 text-ink-2">
                 <span className="flex items-center gap-1.5">
-                  {e.kind === "contract" ? "Contract" : e.kind === "eoa" ? "Wallet" : "Unknown"}
+                  {KIND_LABEL[e.kind]}
                   {e.kindProvenance === "unavailable" && <ProvenanceBadge value="unavailable" compact />}
                 </span>
               </td>
@@ -377,7 +429,7 @@ export function Events({ r, network, highlight }: { r: TxReconstruction; network
           [
             ["all", `All (${r.logs.length})`],
             ["decoded", `Decoded (${r.logs.filter((l) => l.event).length})`],
-            ["raw", `Unrecognised (${r.logs.filter((l) => !l.event).length})`],
+            ["raw", `Not decoded (${r.logs.filter((l) => !l.event).length})`],
           ] as const
         ).map(([id, label]) => (
           <button
@@ -401,8 +453,8 @@ export function Events({ r, network, highlight }: { r: TxReconstruction; network
             >
               <div className="flex flex-wrap items-center gap-2">
                 <span className="font-mono text-[12px] text-ink-3">#{l.index}</span>
-                <span className="text-sm font-medium text-ink">{l.event ? `${l.event.name}` : "Unrecognised event"}</span>
-                {l.event ? <Badge>{l.event.family}</Badge> : <Badge tone="neutral">raw</Badge>}
+                <span className="text-sm font-medium text-ink">{l.event ? `${l.event.name}` : l.identified ? l.identified.split("(")[0] : "Unrecognised event"}</span>
+                {l.event ? <Badge>{l.event.family}</Badge> : l.identified ? <Badge tone="warn" title={`${l.identified}: signature match only, arguments not decoded`}>signature match</Badge> : <Badge tone="neutral">raw</Badge>}
                 <span className="ml-auto flex items-center gap-1 text-[12px] text-ink-3">
                   emitted by <AddressLink address={l.address} network={network} token={r.tokens[l.address]} copy={false} />
                 </span>

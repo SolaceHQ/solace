@@ -6,7 +6,9 @@ export type DataErrorCode =
   | "NOT_FOUND"
   | "INVALID_INPUT"
   | "RANGE_TOO_LARGE"
-  | "UNAVAILABLE";
+  | "UNAVAILABLE"
+  | "REQUEST_TOO_EXPENSIVE"
+  | "UPSTREAM_BUSY";
 
 export class DataSourceError extends Error {
   constructor(

@@ -1,5 +1,5 @@
-import { decodeEventLog, decodeFunctionData } from "viem";
-import { lookupEvent, lookupFunction } from "./signatures";
+import { decodeAbiParameters, decodeEventLog, decodeFunctionData, parseAbiParameters } from "viem";
+import { IDENTIFIED_EVENTS, lookupEvent, lookupFunction } from "./signatures";
 import type { CallInfo, DecodedArg, DecodedLog, Hex } from "@/lib/reconstruct/types";
 
 export interface RawLog {
@@ -27,10 +27,18 @@ export function decodeLog(raw: RawLog): DecodedLog {
     data: raw.data.toLowerCase() as Hex,
     event: null,
     args: [],
+    identified: null,
   };
   if (topics.length === 0) return base;
   const known = lookupEvent(topics[0], topics.length);
-  if (!known) return base;
+  if (!known) {
+    const id = IDENTIFIED_EVENTS[topics[0]];
+    if (id) {
+      base.identified = id.name;
+      base.args = decodeUnambiguous(id.name, topics, base.data) ?? [];
+    }
+    return base;
+  }
   try {
     const decoded = decodeEventLog({
       abi: [known.abi],
@@ -47,8 +55,39 @@ export function decodeLog(raw: RawLog): DecodedLog {
     }));
   } catch {
     // Topic matched but payload does not fit the ABI: leave undecoded rather than guess.
+    base.identified = IDENTIFIED_EVENTS[topics[0]]?.name ?? null;
   }
   return base;
+}
+
+/**
+ * Decode an identified signature only when its layout cannot be ambiguous:
+ * no indexed parameters (all in data) or all parameters indexed (static types in topics).
+ * Parameter names are unknown, so arguments are named arg0, arg1, ...
+ */
+export function decodeUnambiguous(signature: string, topics: Hex[], data: Hex): DecodedArg[] | null {
+  const m = signature.match(/^\w+\((.*)\)$/);
+  if (!m) return null;
+  let params;
+  try {
+    params = m[1] ? parseAbiParameters(m[1]) : [];
+  } catch {
+    return null;
+  }
+  const types = params.map((p) => p.type);
+  try {
+    if (topics.length === 1) {
+      const values = types.length ? decodeAbiParameters(params, data) : [];
+      return values.map((v, i) => ({ name: `arg${i}`, type: types[i], value: stringify(v) }));
+    }
+    const dynamic = (t: string) => t === "string" || t === "bytes" || t.endsWith("]") || t.startsWith("(");
+    if (topics.length === params.length + 1 && (data === "0x" || data.length <= 2) && !types.some(dynamic)) {
+      return params.map((p, i) => ({ name: `arg${i}`, type: p.type, value: stringify(decodeAbiParameters([p], topics[i + 1])[0]) }));
+    }
+  } catch {
+    return null;
+  }
+  return null;
 }
 
 export function argMap(log: DecodedLog): Record<string, string> {

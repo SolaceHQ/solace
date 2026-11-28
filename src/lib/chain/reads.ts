@@ -93,6 +93,17 @@ export async function getBlockReceipts(network: NetworkId, num: number): Promise
   );
 }
 
+/**
+ * EIP-7702 delegated accounts carry the 23-byte designator 0xef0100 || address.
+ * They are externally owned accounts that execute delegated code, not deployed contracts.
+ */
+export function classifyCode(code: string | null | undefined): EntityKind {
+  if (!code || code === "0x") return "eoa";
+  const c = code.toLowerCase();
+  if (c.startsWith("0xef0100") && c.length === 2 + 46) return "delegated";
+  return "contract";
+}
+
 /** Account type from current bytecode. Returns "unknown" when the call fails. */
 export async function getAccountKinds(network: NetworkId, addresses: Hex[]): Promise<Record<string, EntityKind>> {
   const out: Record<string, EntityKind> = {};
@@ -113,7 +124,7 @@ export async function getAccountKinds(network: NetworkId, addresses: Hex[]): Pro
         out[a] = "unknown";
         return;
       }
-      const kind: EntityKind = r.value && r.value !== "0x" ? "contract" : "eoa";
+      const kind = classifyCode(r.value);
       out[a] = kind;
       // EOAs can later receive code (deployments to precomputed addresses, EIP-7702), so keep shorter.
       cache.set(`kind:${network}:${a}`, kind, kind === "contract" ? TTL.immutable : 10 * 60_000);
@@ -248,22 +259,17 @@ export async function getV4PoolCurrencies(
     return hit === undefined;
   });
   if (!missing.length) return out;
-  const windows: [number, number][] = [];
-  for (let to = head; to >= 0; to -= ADDRESS_LOG_SPAN) windows.push([Math.max(0, to - ADDRESS_LOG_SPAN + 1), to]);
+  // Newest windows first, sequentially, stopping as soon as every pool id is found.
+  // Most pools are initialised recently, so this is usually 1 to 3 queries instead of 13.
   const found = new Map<string, RpcLog>();
-  await Promise.all(
-    windows.map(async ([from, to]) => {
-      const logs = await rpc<RpcLog[]>(network, "eth_getLogs", [
-        {
-          fromBlock: `0x${from.toString(16)}`,
-          toBlock: `0x${to.toString(16)}`,
-          address: poolManager,
-          topics: [V4_INIT, missing],
-        },
-      ]);
-      for (const l of logs) found.set(l.topics[1].toLowerCase(), l);
-    }),
-  );
+  for (let hi = head; hi >= 0 && found.size < missing.length; hi -= ADDRESS_LOG_SPAN) {
+    const lo = Math.max(0, hi - ADDRESS_LOG_SPAN + 1);
+    const pending = missing.filter((id) => !found.has(id));
+    const logs = await rpc<RpcLog[]>(network, "eth_getLogs", [
+      { fromBlock: `0x${lo.toString(16)}`, toBlock: `0x${hi.toString(16)}`, address: poolManager, topics: [V4_INIT, pending] },
+    ]);
+    for (const l of logs) found.set(l.topics[1].toLowerCase(), l);
+  }
   for (const id of missing) {
     const l = found.get(id);
     let v: V = null;
@@ -279,7 +285,8 @@ export async function getV4PoolCurrencies(
       };
     }
     out[id] = v;
-    if (v) cache.set(`v4pool:${network}:${poolManager}:${id}`, v, TTL.immutable);
+    // Found: immutable. Not found after a full scan: cache briefly so repeated lookups cannot amplify load.
+    cache.set(`v4pool:${network}:${poolManager}:${id}`, v, v ? TTL.immutable : TTL.negative);
   }
   return out;
 }

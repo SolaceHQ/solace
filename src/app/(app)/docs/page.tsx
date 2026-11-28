@@ -34,8 +34,12 @@ export default function DocsPage() {
           <P>The transaction, receipt and block are read in one batch. Token contracts are queried for name, symbol and decimals. Pool contracts are queried for their token pair. For V4-style pools, pool currencies are recovered from the PoolManager&apos;s Initialize event.</P>
           <H>2. Decode</H>
           <P>Logs are decoded against a registry of well-known event signatures (ERC-20, ERC-721, ERC-1155, WETH, V2, V3 and V4-style pools, ownership and proxy events). Unrecognised logs are shown raw. Calldata selectors are matched against known functions; selector matches are inferred because selectors can collide.</P>
+          <H>Robinhood stock tokens</H>
+          <P>Stock tokens implement ERC-8056 (Scaled UI Amount). Alongside the standard Transfer they emit TransferWithScaledUI, whose second amount equals the raw amount times the token&apos;s uiMultiplier (corporate actions such as splits and dividends). Solace pairs the two events and shows the share amount next to the raw token amount. Net balance changes use raw units.</P>
+          <H>Signature coverage</H>
+          <P>On a 42,348-log mainnet sample, 76.6% of logs are fully decoded with meaning, 80.1% have their arguments decoded, and 84.7% are at least named. Events identified only by a public signature database are labelled &quot;signature match&quot;; their arguments are decoded only when the parameter layout is unambiguous.</P>
           <H>3. Correlate</H>
-          <P>Transfers are extracted from events. Each swap event is joined with the pool&apos;s token pair and with transfer logs into and out of that pool. When the swap amounts, the pair and the transfers agree, confidence is high. Fewer agreeing signals lower the confidence.</P>
+          <P>Transfers are extracted from events. Each swap event is joined with the pool&apos;s token pair and with transfer logs into and out of that pool. When the swap amounts, the pair and the transfers agree, confidence is high. Fewer agreeing signals lower the confidence. Any leg settled in native ETH is capped at medium, because internal ETH transfers are not observable on this RPC. Correlation windows are bounded by the previous and next swap on the same pool.</P>
           <H>4. Explain</H>
           <P>Net balance changes are computed per address. The sender (or the called contract, when the sender&apos;s balances do not move) is treated as the actor. Interpretations are produced with rationale and evidence. Steps are ordered by log index, which is the order events were emitted.</P>
         </Panel>

@@ -1,0 +1,206 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { clientKeyFrom, resetRateLimits, takeToken } from "./rateLimit";
+import { handle } from "./api";
+import { cache, TtlCache } from "./cache";
+import { resetUpstreamBudget } from "./upstreamBudget";
+import { buildDocumentCsp, API_CSP } from "./csp";
+import { rpc, rpcBatch, sanitizeForLog } from "@/lib/chain/rpc";
+import { classifyCode } from "@/lib/chain/reads";
+import { resolveNetwork, withNetwork } from "@/lib/networkResolve";
+import { GET as txGET } from "@/app/api/v1/tx/[hash]/route";
+import { GET as addrGET } from "@/app/api/v1/address/[address]/route";
+
+const ENV = { ...process.env };
+const req = (url: string, headers: Record<string, string> = {}) => new Request(`http://localhost${url}`, { headers });
+
+/** Fake RPC: every call returns a fixed result; counts calls. */
+function fakeRpc(reply: (m: { method: string }) => object = () => ({ result: "0x1237" })) {
+  const calls: string[] = [];
+  vi.stubGlobal("fetch", async (_u: unknown, init?: RequestInit) => {
+    const body = JSON.parse(String(init?.body));
+    const list = Array.isArray(body) ? body : [body];
+    list.forEach((b) => calls.push(b.method));
+    const res = list.map((b) => ({ jsonrpc: "2.0", id: b.id, ...reply(b) }));
+    return new Response(JSON.stringify(Array.isArray(body) ? res : res[0]), { headers: { "content-type": "application/json" } });
+  });
+  return calls;
+}
+
+beforeEach(() => {
+  resetRateLimits();
+  resetUpstreamBudget();
+  cache.clear();
+});
+afterEach(() => {
+  process.env = { ...ENV };
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+
+describe("C1: client identity cannot be spoofed", () => {
+  it("ignores forwarding headers unless the operator configures one", () => {
+    delete process.env.SOLACE_CLIENT_IP_HEADER;
+    expect(clientKeyFrom(req("/", { "x-forwarded-for": "10.0.0.1" }))).toBe("shared");
+    expect(clientKeyFrom(req("/", { "x-forwarded-for": "10.0.0.2" }))).toBe("shared");
+  });
+  it("with x-forwarded-for, uses the entry appended by the trusted proxy, not client-prepended ones", () => {
+    process.env.SOLACE_CLIENT_IP_HEADER = "x-forwarded-for";
+    process.env.SOLACE_TRUSTED_PROXY_HOPS = "1";
+    expect(clientKeyFrom(req("/", { "x-forwarded-for": "6.6.6.6, 203.0.113.9" }))).toBe("ip:203.0.113.9");
+    expect(clientKeyFrom(req("/", { "x-forwarded-for": "7.7.7.7, 203.0.113.9" }))).toBe("ip:203.0.113.9");
+    process.env.SOLACE_TRUSTED_PROXY_HOPS = "2";
+    expect(clientKeyFrom(req("/", { "x-forwarded-for": "6.6.6.6, 198.51.100.4, 10.0.0.1" }))).toBe("ip:198.51.100.4");
+  });
+  it("rejects malformed values", () => {
+    process.env.SOLACE_CLIENT_IP_HEADER = "x-real-ip";
+    expect(clientKeyFrom(req("/", { "x-real-ip": "not-an-ip; drop" }))).toBe("shared");
+    expect(clientKeyFrom(req("/", { "x-real-ip": "2001:db8::1" }))).toBe("ip:2001:db8::1");
+  });
+  it("rotating spoofed headers no longer bypasses the limit (end to end through the route)", async () => {
+    delete process.env.SOLACE_CLIENT_IP_HEADER;
+    const codes: number[] = [];
+    for (let i = 0; i < 50; i++) {
+      const res = await txGET(req("/api/v1/tx/0xdead", { "x-forwarded-for": `10.0.0.${i}` }), { params: Promise.resolve({ hash: "0xdead" }) });
+      codes.push(res.status);
+    }
+    expect(codes).toContain(429); // previously all 400
+  });
+});
+
+describe("C2: upstream amplification guards", () => {
+  it("caps upstream calls per request", async () => {
+    fakeRpc();
+    const res = await handle(req("/api/x"), { cost: 1, maxUpstreamCalls: 3 }, async (n) => {
+      for (let i = 0; i < 5; i++) await rpc(n, "eth_chainId");
+      return {};
+    });
+    expect(res.status).toBe(422);
+    expect((await res.json()).error.code).toBe("REQUEST_TOO_EXPENSIVE");
+  });
+  it("post-charges clients for the upstream calls they caused", async () => {
+    process.env.SOLACE_RATE_CAPACITY = "50";
+    fakeRpc();
+    const res = await handle(req("/api/x"), { cost: 1, maxUpstreamCalls: 100 }, async (n) => {
+      await rpcBatch(n, Array.from({ length: 60 }, () => ({ method: "eth_chainId", params: [] })));
+      return {};
+    });
+    expect(res.status).toBe(200);
+    expect(res.headers.get("x-solace-upstream-calls")).toBe("60");
+    expect(takeToken("shared", 1).ok).toBe(false); // in debt after 60 calls against capacity 50
+  });
+  it("global upstream budget fails fast with UPSTREAM_BUSY instead of queueing", async () => {
+    process.env.SOLACE_UPSTREAM_BURST = "5";
+    process.env.SOLACE_UPSTREAM_RPS = "1";
+    process.env.SOLACE_UPSTREAM_MAX_WAIT_MS = "50";
+    fakeRpc();
+    const res = await handle(req("/api/x"), { cost: 1, maxUpstreamCalls: 100 }, async (n) => {
+      await rpcBatch(n, Array.from({ length: 5 }, () => ({ method: "eth_chainId", params: [] })), 5);
+      await rpcBatch(n, Array.from({ length: 5 }, () => ({ method: "eth_chainId", params: [] })), 5);
+      return {};
+    });
+    expect(res.status).toBe(503);
+    expect((await res.json()).error.code).toBe("UPSTREAM_BUSY");
+  });
+  it("invalid wallet parameters are rejected cheaply with 400, not 500", async () => {
+    const res = await addrGET(req("/api/v1/address/0xbce4db078e159fb0a75bd5c69421e17486aa68bb?windows=99"), {
+      params: Promise.resolve({ address: "0xbce4db078e159fb0a75bd5c69421e17486aa68bb" }),
+    });
+    expect(res.status).toBe(400);
+  });
+});
+
+describe("M3: upstream error text never reaches clients", () => {
+  it("maps RPC errors to fixed messages and sanitises logs", async () => {
+    const secret = "https://provider.example/v2/sk_live_ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
+    fakeRpc(() => ({ error: { code: -32000, message: `internal failure at ${secret}` } }));
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const res = await handle(req("/api/x"), { cost: 1, maxUpstreamCalls: 5 }, (n) => rpc(n, "eth_getTransactionByHash", ["0x0"]));
+    const text = await res.text();
+    expect(res.status).toBe(502);
+    expect(text).not.toContain("provider.example");
+    expect(text).not.toContain("sk_live");
+    expect(text).toContain("The RPC rejected eth_getTransactionByHash.");
+    const logged = warn.mock.calls.flat().join(" ");
+    expect(logged).not.toContain("sk_live");
+    expect(logged).not.toContain("provider.example");
+  });
+  it("sanitizeForLog strips URLs and long tokens", () => {
+    expect(sanitizeForLog("x https://a.b/c?k=1 y " + "A".repeat(40))).toBe("x [url] y [redacted]");
+  });
+});
+
+describe("M5: cache is bounded by bytes", () => {
+  it("evicts least recently used entries to stay under the byte budget", () => {
+    const c = new TtlCache(100, 10_000, 8_000);
+    c.set("a", "x".repeat(2000), 60_000); // ~4,000 bytes
+    c.set("b", "x".repeat(2000), 60_000);
+    c.get("a"); // a is now most recent
+    c.set("c", "x".repeat(2000), 60_000);
+    expect(c.get("b")).toBeUndefined();
+    expect(c.get("a")).toBeDefined();
+    expect(c.size.bytes).toBeLessThanOrEqual(10_000);
+  });
+  it("does not cache single oversized values", () => {
+    const c = new TtlCache(100, 10_000, 1_000);
+    c.set("big", "x".repeat(1000), 60_000);
+    expect(c.get("big")).toBeUndefined();
+  });
+});
+
+describe("M1: EIP-7702 delegated accounts are not contracts", () => {
+  it("classifies by bytecode", () => {
+    expect(classifyCode("0x")).toBe("eoa");
+    expect(classifyCode("0xef0100" + "ab".repeat(20))).toBe("delegated");
+    expect(classifyCode("0x6080604052")).toBe("contract");
+  });
+});
+
+describe("H5: network resolution is deterministic", () => {
+  it("entity permalinks without a parameter mean mainnet, regardless of preference", () => {
+    expect(resolveNetwork("/tx/0xabc", null, "testnet")).toBe("mainnet");
+    expect(resolveNetwork("/tx/0xabc", "testnet", "mainnet")).toBe("testnet");
+    expect(resolveNetwork("/", null, "testnet")).toBe("testnet");
+    expect(resolveNetwork("/", "bogus", "mainnet")).toBe("mainnet");
+  });
+  it("generated links always carry the network", () => {
+    expect(withNetwork("/tx/0x1", "mainnet")).toBe("/tx/0x1?network=mainnet");
+    expect(withNetwork("/blocks?x=1", "testnet")).toBe("/blocks?x=1&network=testnet");
+  });
+});
+
+describe("M7: text contrast meets WCAG AA", () => {
+  const css = readFileSync(join(process.cwd(), "src/app/globals.css"), "utf8");
+  const token = (name: string) => css.match(new RegExp(`--${name}:\\s*(#[0-9a-fA-F]{6})`))![1];
+  const lum = (h: string) => {
+    const c = [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255).map((x) => (x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+  };
+  const ratio = (a: string, b: string) => {
+    const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p);
+    return (x + 0.05) / (y + 0.05);
+  };
+  it.each(["text", "text-2", "text-3", "accent-text"])("--%s is >= 4.5:1 on every background surface", (fg) => {
+    for (const bg of ["bg", "surface", "surface-2"]) expect(ratio(token(fg), token(bg))).toBeGreaterThanOrEqual(4.5);
+  });
+  it.each([["warn", "warn-soft"], ["danger", "danger-soft"], ["accent-text", "accent-soft"], ["info", "info-soft"]])("%s on %s is >= 4.5:1", (fg, bg) => {
+    expect(ratio(token(fg), token(bg))).toBeGreaterThanOrEqual(4.5);
+  });
+});
+
+describe("M4: content security policy", () => {
+  it("allows scripts only via nonce in production", () => {
+    const p = buildDocumentCsp("abc123", false);
+    const script = p.split("; ").find((d) => d.startsWith("script-src"))!;
+    expect(script).toContain("'nonce-abc123'");
+    expect(script).not.toContain("unsafe-inline");
+    expect(script).not.toContain("unsafe-eval");
+    expect(p).toContain("frame-ancestors 'none'");
+    expect(p).toContain("object-src 'none'");
+    expect(p).toContain("connect-src 'self'");
+  });
+  it("API responses forbid everything", () => {
+    expect(API_CSP).toBe("default-src 'none'; frame-ancestors 'none'");
+  });
+});
