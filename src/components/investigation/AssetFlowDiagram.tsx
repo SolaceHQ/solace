@@ -25,6 +25,7 @@ const ROLE_LABEL: Record<LaneRole, string> = {
 };
 const KIND_TEXT: Record<FlowRow["kind"], string> = {
   native: "Native value",
+  internal: "Internal ETH",
   transfer: "Transfer",
   mint: "Mint",
   burn: "Burn",
@@ -210,13 +211,14 @@ export function AssetFlowDiagram({ r, network, onEvidence }: { r: TxReconstructi
                     y2={y}
                     stroke={c}
                     strokeWidth={active ? 2.5 : 1.75}
-                    strokeDasharray={fee || row.kind === "mint" || row.kind === "burn" ? "5 4" : row.provenance === "derived" ? "2 3" : "0"}
+                    strokeDasharray={fee || row.kind === "mint" || row.kind === "burn" ? "5 4" : row.provenance === "derived" || row.provenance === "indexed" ? "2 3" : "0"}
                     markerEnd={`url(#arrow-${fee ? "fee" : row.asset})`}
                   />
                 )}
                 <text x={(x1 + x2) / 2 + (x1 === x2 ? 40 : 0)} y={y - 7} textAnchor="middle" fontSize="11.5" fill={c} fontWeight={500}>
                   {amountText(row)}
                   {row.kind === "swap-in" || row.kind === "swap-out" ? "  ⇄" : ""}
+                  {row.internal ? (row.provenance === "indexed" ? "  · internal (Alchemy)" : "  · internal ✓") : ""}
                 </text>
               </g>
             );
@@ -243,6 +245,7 @@ export function AssetFlowDiagram({ r, network, onEvidence }: { r: TxReconstructi
                   <span>
                     {KIND_TEXT[row.kind]}
                     {row.logIndex !== null && ` · log ${row.logIndex}`}
+                    {row.internal && ` · internal ETH, ${row.provenance === "verified" ? "confirmed" : "Alchemy-indexed"}`}
                   </span>
                   {(row.kind === "swap-in" || row.kind === "swap-out") && <Repeat className="size-3.5 text-warn" strokeWidth={1.75} aria-label="Swap leg" />}
                 </span>
@@ -323,6 +326,15 @@ function RowDetails({ row, r, network, flowSwaps, onEvidence }: { row: FlowRow; 
           <button onClick={() => onEvidence(row.logIndex!)} className="font-mono text-[12px] text-accent-text hover:underline">
             Transfer event, log {row.logIndex}
           </button>
+        ) : row.internal ? (
+          <span className="text-ink-2" data-testid="internal-attribution">
+            Internal ETH transfer reported by Alchemy&apos;s Transfers API{row.internal.traceAddress ? ` (call-tree position ${row.internal.traceAddress})` : ""}.{" "}
+            {row.internal.crossCheck === "confirmed"
+              ? "Confirmed: archive balance changes of both endpoints match every ETH movement in the block."
+              : row.internal.crossCheck === "inconclusive"
+                ? "Not confirmed: balance changes could not be matched, for example because of other activity in the same block."
+                : "Not cross-checked."}
+          </span>
         ) : row.kind === "native" ? (
           <span className="text-ink-2">Top-level transaction value</span>
         ) : (

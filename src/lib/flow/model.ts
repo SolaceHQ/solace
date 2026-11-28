@@ -3,7 +3,9 @@
  *
  * Lanes are the addresses that appear in reconstructed movements (plus explicit pseudo-lanes
  * for mint, burn and the network fee). Rows are movements in execution order:
- *   native value (top-level call) -> token transfers by log index -> network fee.
+ *   native value (top-level call) -> token transfers by log index -> internal ETH transfers
+ *   (provider-reported, in call-tree order; their order relative to events is not observable)
+ *   -> network fee.
  * Nothing is invented: every row is a verified transfer, the verified top-level value, or the
  * fee derived from the receipt. Swap legs without a matching transfer log (native ETH settled
  * internally, routed legs) are reported as notes, never drawn as edges.
@@ -21,7 +23,7 @@ export interface Lane {
   net: Record<string, string>;
 }
 
-export type RowKind = "native" | "transfer" | "mint" | "burn" | "swap-in" | "swap-out" | "fee";
+export type RowKind = "native" | "internal" | "transfer" | "mint" | "burn" | "swap-in" | "swap-out" | "fee";
 
 export interface FlowRow {
   id: string;
@@ -35,8 +37,10 @@ export interface FlowRow {
   tokenId: string | null;
   scaled: string | null;
   logIndex: number | null;
-  provenance: "verified" | "derived";
+  provenance: "verified" | "derived" | "indexed";
   swapId: string | null;
+  /** Internal ETH: provider and cross-check status. */
+  internal: AssetTransfer["internal"];
   transferId: string | null;
 }
 
@@ -78,19 +82,22 @@ export function buildFlow(r: TxReconstruction, opts: { includeFee?: boolean } = 
 
   // Swap legs that are backed by a matching transfer log (evidence kind "transfer").
   const legOf = new Map<number, { swapId: string; side: "in" | "out" }>();
+  const internalLegOf = new Map<string, { swapId: string; side: "in" | "out" }>();
   for (const p of r.pools) {
     for (const [side, leg] of [["in", p.tokenIn], ["out", p.tokenOut]] as const) {
       const ev = leg?.evidence.find((e) => e.kind === "transfer");
       const m = ev?.ref.match(/^log:(\d+)$/);
       if (m) legOf.set(Number(m[1]), { swapId: p.id, side });
+      const im = ev?.ref.match(/^internal:(.+)$/);
+      if (im) internalLegOf.set(im[1], { swapId: p.id, side });
     }
   }
 
   const push = (row: Omit<FlowRow, "seq">) => rows.push({ ...row, seq: rows.length });
 
-  const native = r.transfers.find((t) => t.kind === "native");
+  const native = r.transfers.find((t) => t.kind === "native" && !t.internal);
   if (native) {
-    push({ id: native.id, kind: "native", from: native.from, to: native.to, asset: "native", token: null, amount: native.amount, tokenId: null, scaled: null, logIndex: null, provenance: "verified", swapId: null, transferId: native.id });
+    push({ id: native.id, kind: "native", from: native.from, to: native.to, asset: "native", token: null, amount: native.amount, tokenId: null, scaled: null, logIndex: null, provenance: "verified", swapId: null, transferId: native.id, internal: null });
   }
   const logged = r.transfers.filter((t): t is AssetTransfer & { logIndex: number } => t.logIndex !== null).sort((a, b) => a.logIndex - b.logIndex || a.id.localeCompare(b.id));
   for (const t of logged) {
@@ -110,10 +117,30 @@ export function buildFlow(r: TxReconstruction, opts: { includeFee?: boolean } = 
       provenance: "verified",
       swapId: leg?.swapId ?? null,
       transferId: t.id,
+      internal: null,
+    });
+  }
+  for (const t of r.transfers.filter((x) => x.internal)) {
+    const leg = internalLegOf.get(t.id);
+    push({
+      id: t.id,
+      kind: leg ? (leg.side === "in" ? "swap-in" : "swap-out") : "internal",
+      from: t.from,
+      to: t.to,
+      asset: "native",
+      token: null,
+      amount: t.amount,
+      tokenId: null,
+      scaled: null,
+      logIndex: null,
+      provenance: t.provenance,
+      swapId: leg?.swapId ?? null,
+      transferId: t.id,
+      internal: t.internal,
     });
   }
   if (includeFee && BigInt(r.fee.feeWei) > 0n) {
-    push({ id: "fee", kind: "fee", from: r.from, to: "fee", asset: "native", token: null, amount: r.fee.feeWei, tokenId: null, scaled: null, logIndex: null, provenance: "derived", swapId: null, transferId: null });
+    push({ id: "fee", kind: "fee", from: r.from, to: "fee", asset: "native", token: null, amount: r.fee.feeWei, tokenId: null, scaled: null, logIndex: null, provenance: "derived", swapId: null, transferId: null, internal: null });
   }
 
   // Swap marks, with legs the event describes but no transfer shows.
@@ -134,7 +161,12 @@ export function buildFlow(r: TxReconstruction, opts: { includeFee?: boolean } = 
   });
   for (const s of swaps) if (s.unshownLegs.length) notes.push(`Swap at log ${s.logIndex}: ${s.unshownLegs.length} leg${s.unshownLegs.length > 1 ? "s are" : " is"} described by the swap event but not shown as a movement because no transfer log records it.`);
   if (r.status === "reverted") notes.push("The transaction reverted: no asset movement persisted. Only the fee is shown.");
-  notes.push("Internal ETH transfers are not observable on this RPC, so native ETH moved by contracts is not drawn.");
+  if (r.sources?.internalTransfers.status === "included") {
+    const n = r.transfers.filter((t) => t.internal).length;
+    notes.push(`${n} internal ETH movement${n === 1 ? "" : "s"} reported by Alchemy (third-party index), drawn after the event-log movements because their order relative to events is not observable.`);
+  } else {
+    notes.push("Internal ETH transfers are not observable on this RPC, so native ETH moved by contracts is not drawn.");
+  }
 
   // Lanes: sender, called contract, then by first appearance; pseudo-lanes at the edges.
   const order: string[] = [];

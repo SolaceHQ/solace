@@ -4,6 +4,7 @@ import {
   allowanceSpends,
   approvalEnabled,
   approvalUsed,
+  withAllowanceCheck,
   assetLink,
   operativeApproval,
   poolStateRelationships,
@@ -113,5 +114,28 @@ describe("positions and asset continuity", () => {
     const low = assetLink("asset-outflow", OWNER, "T", "99", 1, other);
     expect(low.confidence).toBe("low");
     expect(low.rationale).toMatch(/fungible/);
+  });
+});
+
+describe("archive allowance check (optional provider)", () => {
+  const spendAt = { block: 100, position: 2, logIndex: 4 };
+  const rel = () => approvalEnabled({ token: TOKEN, owner: OWNER, amount: "50", logIndex: 4 }, spendAt, { grant: appr(90), skippedUpdates: 0 }, "T");
+  it("a covering allowance keeps confidence and adds archive evidence", () => {
+    const r = withAllowanceCheck(rel(), 100n, "50", 99);
+    expect(r.verification?.outcome).toBe("consistent");
+    expect(r.confidence).toBe("high");
+    expect(r.evidence.at(-1)?.ref).toBe("archive:allowance@99");
+  });
+  it("an insufficient allowance lowers confidence to low", () => {
+    const r = withAllowanceCheck(rel(), 10n, "50", 99);
+    expect(r.verification?.outcome).toBe("inconsistent");
+    expect(r.confidence).toBe("low");
+  });
+  it("an unreadable allowance changes nothing but the verification status", () => {
+    const base = rel();
+    const r = withAllowanceCheck(base, null, "50", 99);
+    expect(r.verification?.outcome).toBe("unavailable");
+    expect(r.confidence).toBe(base.confidence);
+    expect(r.evidence).toEqual(base.evidence);
   });
 });

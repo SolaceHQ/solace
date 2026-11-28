@@ -46,6 +46,15 @@ function Card({ r, report, network, tokens, onEvidence }: { r: Rel; report: Rela
         <span className="text-[13px] font-medium text-ink">{LABEL[r.type]}</span>
         <ProvenanceBadge value={r.provenance} />
         <ConfidenceBadge value={r.confidence} />
+        {r.verification && r.verification.outcome !== "unavailable" && (
+          <span
+            title={r.verification.detail}
+            data-testid="archive-check"
+            className={cx("inline-flex h-5 items-center rounded px-1.5 text-[11px] font-medium", r.verification.outcome === "consistent" ? "bg-accent-soft text-accent-text" : "bg-danger-soft text-danger")}
+          >
+            {r.verification.outcome === "consistent" ? "Archive state consistent" : "Archive state inconsistent"}
+          </span>
+        )}
       </div>
       <p className="mt-1.5 break-words text-[13px] leading-relaxed text-ink-2">
         <RichText text={r.summary} network={network} tokens={tokens} />

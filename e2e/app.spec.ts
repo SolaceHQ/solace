@@ -81,8 +81,8 @@ test("wallet investigation: coverage, aggregates, graph, honest explorer state, 
   await expect(page.getByText("Nonce (contracts created)")).toBeVisible();
   await page.getByRole("tab", { name: /Counterparties/ }).click();
   await expect(page.locator('svg[role="img"]')).toBeVisible();
-  await page.getByRole("tab", { name: /Full tx history/ }).click();
-  await expect(page.getByText("Explorer history unavailable")).toBeVisible();
+  await page.getByRole("tab", { name: /Full history/ }).click();
+  await expect(page.getByTestId("wallet-history")).toBeVisible({ timeout: 30_000 });
 });
 
 test("network switch updates the URL and verifies the testnet chain id", async ({ page }) => {

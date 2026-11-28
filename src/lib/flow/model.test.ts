@@ -79,3 +79,24 @@ describe("asset flow model: only reconstructed movements are drawn", () => {
     expect(buildFlow(load("native"), { includeFee: false }).rows.map((x) => x.kind)).toEqual(["native"]);
   });
 });
+
+describe("internal ETH movements (indexed provider)", () => {
+  it("internal transfers become indexed rows after the logged rows, and a matched pool ETH leg becomes a swap row", () => {
+    const f = JSON.parse(readFileSync(join(__dirname, "..", "reconstruct", "__fixtures__", "v4swap.json"), "utf8"));
+    const analysis = analyze(f.tx, f.receipt, [
+      { from: f.tx.to, to: "0x8876789976decbfcbbbe364623c63652db8c0904", amount: f.tx.value ? BigInt(f.tx.value).toString() : "1", traceAddress: "0", crossCheck: "not-checked" },
+    ]);
+    const r = reconstruct({
+      network: "mainnet", chainId: 4663, nativeSymbol: "ETH", tx: f.tx, receipt: f.receipt, blockTimestamp: f.blockTimestamp, head: f.head,
+      analysis, kinds: f.kinds, tokens: f.tokens, poolTokens: f.poolTokens, v4Pools: f.v4Pools, v4LookupFailed: false, rpcHost: "test", fetchedAt: f.recordedAt,
+      sources: { internalTransfers: { status: "included", source: "alchemy", count: 1, confirmed: 0, inconclusive: 0 } },
+    });
+    const flow = buildFlow(r);
+    const rows = flow.rows.filter((x) => x.internal);
+    expect(rows).toHaveLength(1);
+    expect(rows[0].provenance).toBe("indexed");
+    const lastLogged = Math.max(...flow.rows.map((x, i) => (x.logIndex !== null ? i : -1)));
+    expect(flow.rows.indexOf(rows[0])).toBeGreaterThan(lastLogged);
+    expect(flow.notes.join(" ")).toMatch(/Alchemy/);
+  });
+});

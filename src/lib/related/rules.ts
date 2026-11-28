@@ -50,6 +50,8 @@ export interface Relationship {
   confidence: Confidence;
   rationale: string;
   evidence: RelEvidence[];
+  /** Optional on-chain check from an archive-state provider (e.g. allowance before the spend). */
+  verification?: { source: "alchemy-archive"; outcome: "consistent" | "inconsistent" | "unavailable"; detail: string };
 }
 
 export const cmpRef = (a: Ref, b: Ref) => a.block - b.block || a.position - b.position || a.logIndex - b.logIndex;
@@ -133,6 +135,29 @@ export function operativeApproval(approvals: ApprovalLog[], spendAt: Ref, spende
     return { grant: a, skippedUpdates: skipped };
   }
   return null;
+}
+
+/**
+ * Apply an archive allowance reading (allowance(owner, spender) at the block before the spend)
+ * to an approval-enabled link. Consistent: allowance covered the amount. Inconsistent: it did not,
+ * so the link is weakened. The link stays inferred either way: the event proves which spender
+ * the allowance was for, not which call used it.
+ */
+export function withAllowanceCheck(rel: Relationship, allowanceBefore: bigint | null, amount: string, block: number): Relationship {
+  if (allowanceBefore === null) {
+    return { ...rel, verification: { source: "alchemy-archive", outcome: "unavailable", detail: "Archive allowance could not be read." } };
+  }
+  const covers = allowanceBefore >= BigInt(amount);
+  const detail = covers
+    ? `Archive state: allowance at block ${block} was ${allowanceBefore === 2n ** 256n - 1n ? "unlimited" : allowanceBefore.toString()}, covering the ${amount} moved.`
+    : `Archive state: allowance at block ${block} was ${allowanceBefore.toString()}, below the ${amount} moved.`;
+  return {
+    ...rel,
+    confidence: covers ? rel.confidence : "low",
+    rationale: `${rel.rationale} ${detail}`,
+    evidence: [...rel.evidence, { side: "this", ref: `archive:allowance@${block}`, note: `${detail.replace("Archive state: ", "")} (read via Alchemy)` }],
+    verification: { source: "alchemy-archive", outcome: covers ? "consistent" : "inconsistent", detail },
+  };
 }
 
 export function approvalEnabled(

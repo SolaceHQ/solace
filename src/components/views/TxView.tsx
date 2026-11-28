@@ -252,6 +252,21 @@ export function TxView() {
                   {r.chainId} ({n.name})
                 </KV>
                 <KV label="Fetched">{new Date(r.source.fetchedAt).toLocaleString()}</KV>
+                <KV label="Internal ETH">
+                  {r.sources?.internalTransfers.status === "included" ? (
+                    <span data-testid="internal-source">
+                      Alchemy Transfers API: {r.sources.internalTransfers.count} movement{r.sources.internalTransfers.count === 1 ? "" : "s"}
+                      <span className="block text-[12px] text-ink-3">
+                        {r.sources.internalTransfers.confirmed} confirmed by archive balances, {r.sources.internalTransfers.count - r.sources.internalTransfers.confirmed} indexed only
+                      </span>
+                    </span>
+                  ) : (
+                    <span data-testid="internal-source">
+                      Not available
+                      <span className="block text-[12px] text-ink-3">{r.sources?.internalTransfers.detail ?? "No indexed-data provider was used."}</span>
+                    </span>
+                  )}
+                </KV>
                 {r.tokenRegistry && (
                   <KV label="Official token list">
                     {r.tokenRegistry.source === "snapshot" ? `Registry snapshot (${r.tokenRegistry.snapshotDate}), live registry unavailable` : "Robinhood docs + asset registry (live)"}

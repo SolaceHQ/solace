@@ -17,6 +17,8 @@ const RECORD = process.env.E2E_RECORD === "1";
 const UPSTREAM: Record<NetworkKey, string> = {
   mainnet: "https://rpc.mainnet.chain.robinhood.com",
   testnet: "https://rpc.testnet.chain.robinhood.com",
+  // Optional indexed provider; recording relies on the environment proxy to inject the key.
+  "alchemy-mainnet": "https://robinhood-mainnet.g.alchemy.com/v2",
 };
 
 const cassette: Cassette = existsSync(FILE) ? JSON.parse(readFileSync(FILE, "utf8")) : emptyCassette("Playwright end-to-end suite");

@@ -47,7 +47,7 @@ function log(index: number, key: string, address: Hex, args: Record<string, stri
   };
 }
 function tr(i: number, token: Hex, from: Hex, to: Hex, amount: string): AssetTransfer {
-  return { id: `t:${i}`, kind: "erc20", token, from, to, amount, tokenId: null, logIndex: i, flag: null, scaled: null, provenance: "verified" };
+  return { id: `t:${i}`, kind: "erc20", token, from, to, amount, tokenId: null, logIndex: i, flag: null, scaled: null, provenance: "verified", internal: null };
 }
 
 describe("M12: V4 correlation window is bounded by the next swap on the same pool", () => {

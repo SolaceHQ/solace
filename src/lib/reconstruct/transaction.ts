@@ -67,7 +67,18 @@ export interface Analysis {
   scaledLogs: number[];
 }
 
-export function analyze(tx: RawTx, receipt: RawReceipt): Analysis {
+/** Internal ETH transfer reported by an indexed-data provider, already filtered to this transaction. */
+export interface InternalTransferInput {
+  from: string;
+  to: string;
+  amount: string;
+  traceAddress: string | null;
+  crossCheck: "confirmed" | "inconclusive" | "not-checked";
+}
+
+const traceKey = (t: string | null) => (t ?? "").split("_").map((x) => x.padStart(4, "0")).join("_");
+
+export function analyze(tx: RawTx, receipt: RawReceipt, internal: InternalTransferInput[] = []): Analysis {
   const logs = receipt.logs.map(decodeLog).sort((a, b) => a.index - b.index);
   const transfers: AssetTransfer[] = [];
   const value = BigInt(tx.value || "0x0");
@@ -87,6 +98,7 @@ export function analyze(tx: RawTx, receipt: RawReceipt): Analysis {
       flag: null,
       scaled: null,
       provenance: "verified",
+      internal: null,
     });
   }
 
@@ -112,6 +124,7 @@ export function analyze(tx: RawTx, receipt: RawReceipt): Analysis {
       flag: lc(f) === ZERO ? "mint" : lc(t) === ZERO ? "burn" : null,
       scaled: null,
       provenance: "verified",
+      internal: null,
     });
     switch (log.event.key) {
       case "erc20.transfer":
@@ -130,6 +143,29 @@ export function analyze(tx: RawTx, receipt: RawReceipt): Analysis {
         break;
       }
     }
+  }
+
+  // Internal ETH (reported by a provider). Reverted transactions move nothing, so none are kept.
+  if (receipt.status === "0x1") {
+    [...internal]
+      .filter((t) => BigInt(t.amount) > 0n)
+      .sort((a, b) => traceKey(a.traceAddress).localeCompare(traceKey(b.traceAddress)))
+      .forEach((t, i) =>
+        transfers.push({
+          id: `t:int:${t.traceAddress ?? i}`,
+          kind: "native",
+          token: null,
+          from: lc(t.from),
+          to: lc(t.to),
+          amount: t.amount,
+          tokenId: null,
+          logIndex: null,
+          flag: null,
+          scaled: null,
+          provenance: t.crossCheck === "confirmed" ? "verified" : "indexed",
+          internal: { source: "alchemy", traceAddress: t.traceAddress, crossCheck: t.crossCheck },
+        }),
+      );
   }
 
   // Pair ERC-8056 TransferWithScaledUI events with the standard Transfer they annotate:
@@ -231,6 +267,7 @@ export interface ReconstructInput {
   v4Pools: Record<string, V4PoolInfo | null>;
   v4LookupFailed: boolean;
   tokenRegistry?: TokenRegistryInfo | null;
+  sources?: TxReconstruction["sources"];
   rpcHost: string;
   fetchedAt: string;
 }
@@ -305,6 +342,8 @@ const SWAP_KEYS = new Set(["v2.swap", "v3.swap", "v4.swap"]);
 export function buildPools(input: Pick<ReconstructInput, "poolTokens" | "v4Pools" | "v4LookupFailed">, logs: DecodedLog[], transfers: AssetTransfer[]): PoolInteraction[] {
   const pools: PoolInteraction[] = [];
   const erc20 = transfers.filter((t) => t.kind === "erc20");
+  const internalEth = transfers.filter((t) => t.internal);
+  const usedInternal = new Set<string>();
   const swaps = logs.filter((l) => l.event && SWAP_KEYS.has(l.event.key));
   const windowKeyOf = (l: DecodedLog) => `${l.address}|${l.event!.key === "v4.swap" ? l.topics[1] : ""}`;
 
@@ -347,8 +386,17 @@ export function buildPools(input: Pick<ReconstructInput, "poolTokens" | "v4Pools
       !leg || !leg.token
         ? null
         : (erc20.find((t) => inWindow(t) && t.token === leg.token && t.amount === leg.amount && (dir === "in" ? t.to === pool : t.from === pool)) ?? null);
+    // Native ETH legs have no log; match them to an internal transfer reported by a provider, if any.
+    const matchNative = (leg: Leg | undefined, dir: "in" | "out") =>
+      !leg || leg.token !== null
+        ? null
+        : (internalEth.find((t) => !usedInternal.has(t.id) && t.amount === leg.amount && (dir === "in" ? t.to === pool : t.from === pool)) ?? null);
     const tin = matchLeg(legs?.in, "in");
     const tout = matchLeg(legs?.out, "out");
+    const nin = matchNative(legs?.in, "in");
+    const nout = matchNative(legs?.out, "out");
+    if (nin) usedInternal.add(nin.id);
+    if (nout) usedInternal.add(nout.id);
 
     let confidence: PoolInteraction["confidence"] = "low";
     let rationale: string;
@@ -359,6 +407,12 @@ export function buildPools(input: Pick<ReconstructInput, "poolTokens" | "v4Pools
       if (matched === tokenLegs && nativeLegs === 0) {
         confidence = "high";
         rationale = "Swap event amounts, the pool's token pair, and token transfer logs all agree.";
+      } else if (matched === tokenLegs && (nin || nout)) {
+        const confirmed = [nin, nout].filter(Boolean).every((t) => t!.internal?.crossCheck === "confirmed");
+        confidence = "medium";
+        rationale = confirmed
+          ? "Token leg matches a transfer log, and the ETH leg matches an internal transfer reported by Alchemy and confirmed by archive balance changes. Confidence stays medium because the leg itself is not emitted as an event."
+          : "Token leg matches a transfer log, and the ETH leg matches an internal transfer reported by Alchemy (third-party index, not independently confirmed).";
       } else if (matched === tokenLegs) {
         confidence = "medium";
         rationale = "Token leg matches a transfer log, but the ETH leg settles natively. Internal ETH transfers are not observable on this RPC, so that leg rests on the swap event alone.";
@@ -381,7 +435,15 @@ export function buildPools(input: Pick<ReconstructInput, "poolTokens" | "v4Pools
     }
 
     const legEvidence = (t: AssetTransfer | null): Evidence[] =>
-      t ? [ev, ...pairEvidence, { kind: "transfer", ref: `log:${t.logIndex}`, note: "Matching transfer log" }] : [ev, ...pairEvidence];
+      t
+        ? [
+            ev,
+            ...pairEvidence,
+            t.internal
+              ? { kind: "transfer" as const, ref: `internal:${t.id}`, note: `Matching internal ETH transfer (Alchemy${t.internal.crossCheck === "confirmed" ? ", confirmed by archive balances" : ""})` }
+              : { kind: "transfer" as const, ref: `log:${t.logIndex}`, note: "Matching transfer log" },
+          ]
+        : [ev, ...pairEvidence];
 
     pools.push({
       id: `pool:${log.index}`,
@@ -389,8 +451,8 @@ export function buildPools(input: Pick<ReconstructInput, "poolTokens" | "v4Pools
       protocol,
       swapLogIndex: log.index,
       poolId,
-      tokenIn: legs ? { ...legs.in, evidence: legEvidence(tin) } : null,
-      tokenOut: legs ? { ...legs.out, evidence: legEvidence(tout) } : null,
+      tokenIn: legs ? { ...legs.in, evidence: legEvidence(tin ?? nin) } : null,
+      tokenOut: legs ? { ...legs.out, evidence: legEvidence(tout ?? nout) } : null,
       provenance: "inferred",
       confidence,
       rationale,
@@ -605,7 +667,9 @@ export function reconstruct(input: ReconstructInput): TxReconstruction {
 
   // ---------- limitations ----------
   const limitations = [
-    "Internal calls and internal ETH transfers are not visible: the Robinhood Chain public RPC does not expose debug_* or trace_* methods. Asset flows are reconstructed from event logs and the top-level transaction value.",
+    input.sources?.internalTransfers.status === "included"
+      ? "Internal calls are not visible (no tracing on Robinhood Chain at $0). Internal ETH transfers come from Alchemy's Transfers API, a third-party index; they are marked Indexed unless archive balance changes confirm them."
+      : "Internal calls and internal ETH transfers are not visible: the Robinhood Chain public RPC does not expose debug_* or trace_* methods. Asset flows are reconstructed from event logs and the top-level transaction value.",
     "Token names, symbols and decimals are self-reported by each token contract. Official status is decided only by contract address against Robinhood's published token list and asset registry.",
     "Account type (wallet vs contract) reflects current bytecode, not bytecode at the time of this transaction.",
   ];
@@ -651,6 +715,7 @@ export function reconstruct(input: ReconstructInput): TxReconstruction {
     interpretations,
     limitations,
     tokenRegistry: input.tokenRegistry ?? null,
+    sources: input.sources ?? null,
     source: {
       rpcHost: input.rpcHost,
       fetchedAt: input.fetchedAt,

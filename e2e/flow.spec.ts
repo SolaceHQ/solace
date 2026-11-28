@@ -33,9 +33,13 @@ test.describe("visual asset flow", () => {
     await expect(page.getByRole("heading", { name: "Table view" })).toBeVisible();
   });
 
-  test("native ETH leg settled internally is explained, not drawn", async ({ page }) => {
+  test("native ETH leg settled internally is drawn from the indexed provider, with attribution", async ({ page }) => {
     await openTx(page, TX.v4swap);
     await page.getByRole("tab", { name: /Asset flow/ }).click();
-    await expect(page.getByTestId("flow-diagram").getByText(/not shown as a movement because no transfer log records it/)).toBeVisible();
+    const d = page.getByTestId("flow-diagram");
+    await expect(d.getByText(/Alchemy \(third-party index\)/)).toBeVisible();
+    const row = d.locator('g[data-row-kind="internal"], g[data-row-kind="swap-in"], g[data-row-kind="swap-out"]').filter({ hasText: /internal/ }).first();
+    await row.click();
+    await expect(page.getByTestId("internal-attribution")).toBeVisible();
   });
 });

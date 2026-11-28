@@ -343,12 +343,13 @@ export function AssetFlow({ r, network, onEvidence }: { r: TxReconstruction; net
           <ul className="divide-y divide-line rounded-lg border border-line">
             {transfers.map((t) => (
               <li key={t.id} className="flex flex-col gap-2 px-3 py-2.5 sm:flex-row sm:items-center">
-                <span className="w-14 shrink-0 font-mono text-[11px] text-ink-3">{t.logIndex === null ? "tx.value" : `log ${t.logIndex}`}</span>
+                <span className="w-14 shrink-0 font-mono text-[11px] text-ink-3">{t.internal ? "internal" : t.logIndex === null ? "tx.value" : `log ${t.logIndex}`}</span>
                 <span className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5 text-sm">
                   <AddressLink address={t.from} network={network} token={r.tokens[t.from]} copy={false} />
                   <ArrowRight className="size-3.5 shrink-0 text-ink-3" strokeWidth={1.75} aria-label="to" />
                   <AddressLink address={t.to} network={network} token={r.tokens[t.to]} copy={false} />
                   {t.flag && <Badge tone={t.flag === "mint" ? "accent" : "warn"}>{t.flag}</Badge>}
+                  {t.internal && <ProvenanceBadge value={t.provenance} />}
                 </span>
                 <span className="text-sm sm:text-right">
                   {t.kind === "erc721" ? (

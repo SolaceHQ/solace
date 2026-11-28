@@ -30,7 +30,8 @@ test("mobile asset flow is an ordered step list with an inspector", async ({ pag
   await page.getByRole("tab", { name: /Asset flow/ }).click();
   const list = page.getByRole("list", { name: "Asset movements in execution order" });
   await expect(list).toBeVisible();
-  await expect(list.locator("li")).toHaveCount(6);
+  await expect(list.locator("li")).toHaveCount(9); // 6 logged rows (incl. fee) + 3 internal ETH rows from the indexed provider
+  await expect(list.locator('[data-row-kind="internal"], li:has-text("internal")').first()).toBeVisible();
   await list.locator('button[data-row-kind="mint"]').click();
   await expect(page.getByTestId("flow-inspector").getByText("Zero address (mint)")).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);

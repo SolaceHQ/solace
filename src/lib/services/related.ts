@@ -11,6 +11,7 @@ import {
   allowanceSpends,
   approvalEnabled,
   approvalUsed,
+  withAllowanceCheck,
   assetLink,
   cmpRef,
   operativeApproval,
@@ -24,6 +25,10 @@ import {
   type Relationship,
 } from "@/lib/related/rules";
 import { reconstructTransaction } from "./transaction";
+import { decodeFunctionResult, encodeFunctionData, parseAbi } from "viem";
+import { archiveStateSource } from "@/lib/chain/providers/resolve";
+
+const allowanceAbi = parseAbi(["function allowance(address owner, address spender) view returns (uint256)"]);
 
 /** Permit2, listed on Robinhood's Protocol Contracts page; moves tokens under ERC-20 allowances granted to it. */
 const PERMIT2 = "0x000000000022d473030f116ddee9f6b43ac78ba3" as Hex;
@@ -221,7 +226,24 @@ export async function relatedTransactions(network: NetworkId, hash: Hex): Promis
       }
     }
     if (search.truncated) limitations.push(`Approval history for ${tokenLabel(spend.token)} from ${spend.owner} exceeded the RPC result limit; the link may be incomplete.`);
-    if (found) rels.push(approvalEnabled(spend, spendAt, found, tokenLabel(spend.token)));
+    if (found) {
+      let rel = approvalEnabled(spend, spendAt, found, tokenLabel(spend.token));
+      const archive = archiveStateSource(network);
+      if (archive) {
+        const data = encodeFunctionData({ abi: allowanceAbi, functionName: "allowance", args: [spend.owner, found.grant.spender] });
+        const res = await archive.call(spend.token, data, B - 1);
+        let value: bigint | null = null;
+        if (res.ok) {
+          try {
+            value = decodeFunctionResult({ abi: allowanceAbi, functionName: "allowance", data: res.data }) as bigint;
+          } catch {
+            value = null;
+          }
+        }
+        rel = withAllowanceCheck(rel, value, spend.amount, B - 1);
+      }
+      rels.push(rel);
+    }
     else limitations.push(`No Approval was found within ${ADDR_SPAN.toLocaleString("en-US")} blocks for the allowance spend of ${tokenLabel(spend.token)} from ${spend.owner} (it may be older, or granted through a signature-based mechanism such as Permit2).`);
   }
 

@@ -8,7 +8,7 @@
  * when replaying, so every derived request (head - n, scan windows) is identical.
  * State reads tagged "latest" (balances, code, eth_call) keep their tag.
  */
-export type NetworkKey = "mainnet" | "testnet";
+export type NetworkKey = "mainnet" | "testnet" | "alchemy-mainnet";
 
 export interface CassetteEntry {
   result?: unknown;

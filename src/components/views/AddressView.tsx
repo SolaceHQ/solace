@@ -7,6 +7,7 @@ import { PageHeader } from "@/components/layout/PageHeader";
 import { AddressLink, Mono, ProvenanceBadge, StatusBadge, TimeAgo, TokenAmount, TxHash } from "@/components/ui/data";
 import { Badge, Button, CopyButton, EmptyState, ErrorState, ExternalLink, KV, LoadingBlock, Menu, Panel, TabPanel, Tabs, cx } from "@/components/ui/primitives";
 import { SaveInvestigation } from "@/components/investigation/SaveInvestigation";
+import { WalletHistory } from "@/components/investigation/WalletHistory";
 import { TokenIdentityPanel } from "@/components/investigation/TokenIdentityPanel";
 import { RelationshipGraph } from "@/components/investigation/RelationshipGraph";
 import { useNetwork } from "@/lib/client/network";
@@ -193,7 +194,7 @@ export function AddressView() {
                 { id: "transfers", label: "Token transfers", count: r.totals.transfers },
                 { id: "counterparties", label: "Counterparties", count: r.counterparties.length },
                 { id: "flows", label: "Token flows", count: r.tokenFlows.length },
-                { id: "history", label: "Full tx history" },
+                { id: "history", label: "Full history" },
               ]}
             />
             {tab === "transfers" && (
@@ -218,7 +219,7 @@ export function AddressView() {
             )}
             {tab === "history" && (
               <TabPanel id="history">
-                <ExplorerHistory address={address} />
+                <HistoryTab address={address} />
               </TabPanel>
             )}
           </Panel>
@@ -431,6 +432,21 @@ function Flows({ r }: { r: WalletReport }) {
           })}
         </tbody>
       </table>
+    </div>
+  );
+}
+
+/** Indexed provider first; the explorer API is the fallback, with the reason stated. */
+function HistoryTab({ address }: { address: string }) {
+  const network = useNetwork();
+  const [fallback, setFallback] = useState<string | null>(null);
+  if (!fallback) return <WalletHistory address={address} network={network} onUnavailable={setFallback} />;
+  return (
+    <div>
+      <p role="note" className="mb-3 rounded-lg bg-surface-2 px-3 py-2 text-[13px] text-ink-2" data-testid="history-fallback">
+        Indexed history unavailable: {fallback} Showing the explorer API instead.
+      </p>
+      <ExplorerHistory address={address} />
     </div>
   );
 }

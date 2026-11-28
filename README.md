@@ -40,11 +40,14 @@ Reconstruction is a pure function of chain data, which keeps it deterministic, t
 | `rpc.testnet.chain.robinhood.com` (chain 46630) | Testnet | eth_chainId = 0xb626 |
 | Blockscout API (`robinhoodchain.blockscout.com`, testnet explorer) | Optional full address history | Testnet reachable; mainnet blocks server requests with bot protection from some hosts |
 
+| Alchemy (optional, free tier, `SOLACE_ALCHEMY_URL_*`) | Internal ETH transfers, full wallet transfer history, archive state (allowance checks, balance cross-checks) | Provenance `indexed`; internal transfers upgraded to `verified` only when archive balance deltas reconcile |
 | `api.robinhood.com/rhj/assets` | Official stock token registry (free, documented, 60 req/s) for verified token identity | Docs table uses the same endpoint; on-chain `uid()` matches registry ids |
 
 Finality: Robinhood's three stages (soft, posted to Ethereum, Ethereum finality) from the RPC's `safe`/`finalized` tags and NodeInterface `findBatchContainingBlock` (`src/lib/finality`, `GET /api/v1/finality/{block}`).
 
 Token identity: official status is decided by contract address against Robinhood's docs and asset registry, cross-checked on-chain (`uid()`, `symbol()`); look-alikes are flagged (`src/lib/tokens`).
+
+Optional provider (`src/lib/chain/providers`): feature code requests a capability, never a vendor. Every call reserves compute units against daily and monthly caps before sending, is cached (immutable data permanently, recent data briefly), concurrency limited, retried once on 429 and guarded by a circuit breaker. Responses are schema-validated and discarded whole if any record is malformed. Any failure (not configured, budget exhausted, rate limited, unavailable, malformed, circuit open) falls back to the public-RPC result with the reason shown in the UI.
 
 Public RPC constraints (measured): no `debug_*`/`trace_*`, no `eth_getTransactionBySenderAndNonce`, `eth_getLogs` max 30,000 blocks without an address filter (10,000,000 with one, but 100,000 when a topic position has several OR values), max 10,000 results, rate limited, no historical state.
 

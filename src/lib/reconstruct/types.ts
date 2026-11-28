@@ -6,9 +6,11 @@ import type { TokenIdentity } from "@/lib/tokens/identity";
  * - verified:    read directly from Robinhood Chain via RPC.
  * - derived:     deterministic computation over verified data.
  * - inferred:    interpretation (e.g. protocol meaning). Always has evidence + confidence.
+ * - indexed:     reported by a third-party index (e.g. Alchemy internal transfers) and not
+ *                independently confirmed. Upgraded to verified when an on-chain cross-check matches.
  * - unavailable: the data source cannot provide it; shown explicitly, never guessed.
  */
-export type Provenance = "verified" | "derived" | "inferred" | "unavailable";
+export type Provenance = "verified" | "derived" | "inferred" | "indexed" | "unavailable";
 export type Confidence = "high" | "medium" | "low";
 export type Hex = `0x${string}`;
 
@@ -75,7 +77,14 @@ export interface AssetTransfer {
    * reported by a TransferWithScaledUI event paired with this Transfer.
    */
   scaled: { amount: string; logIndex: number } | null;
-  provenance: "verified";
+  provenance: "verified" | "indexed";
+  /** Present for internal ETH transfers reported by an indexed-data provider. */
+  internal: {
+    source: "alchemy";
+    traceAddress: string | null;
+    /** confirmed: archive balance deltas of both endpoints match all ETH movements in the block. */
+    crossCheck: "confirmed" | "inconclusive" | "not-checked";
+  } | null;
 }
 
 export interface NetChange {
@@ -196,6 +205,12 @@ export interface TxReconstruction {
   interpretations: Interpretation[];
   limitations: string[];
   tokenRegistry: TokenRegistryInfo | null;
+  /** Optional indexed-data sources used for this reconstruction, with fallback reasons. */
+  sources: {
+    internalTransfers:
+      | { status: "included"; source: "alchemy"; count: number; confirmed: number; inconclusive: number }
+      | { status: "unavailable"; reason: string; detail: string };
+  } | null;
   /** confirmations = L2 blocks produced since inclusion. Not a finality measure; see /api/v1/finality. */
   source: { rpcHost: string; fetchedAt: string; confirmations: number };
 }

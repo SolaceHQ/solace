@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { CheckCircle2, CircleSlash, FileCode2, Lightbulb, ShieldCheck, Sigma, User, XCircle } from "lucide-react";
+import { CheckCircle2, CircleSlash, Database, FileCode2, Lightbulb, ShieldCheck, Sigma, User, XCircle } from "lucide-react";
 import type { Confidence, EntityKind, Provenance, TokenMeta } from "@/lib/reconstruct/types";
 import { explorerLink, type NetworkId } from "@/config/chains";
 import { hrefAddress, hrefTx } from "@/lib/client/network";
@@ -13,6 +13,7 @@ const PROV: Record<Provenance, { label: string; icon: typeof ShieldCheck; cls: s
   verified: { label: "Verified", icon: ShieldCheck, cls: "text-accent-text bg-accent-soft", help: "Read directly from Robinhood Chain." },
   derived: { label: "Derived", icon: Sigma, cls: "text-info bg-info-soft", help: "Computed deterministically from verified chain data." },
   inferred: { label: "Inferred", icon: Lightbulb, cls: "text-warn bg-warn-soft", help: "Interpretation of verified data. See evidence and confidence." },
+  indexed: { label: "Indexed", icon: Database, cls: "text-ink-2 bg-surface-2 ring-1 ring-inset ring-line-strong", help: "Reported by a third-party index (Alchemy). Not independently confirmed on chain." },
   unavailable: { label: "Unavailable", icon: CircleSlash, cls: "text-ink-3 bg-surface-2", help: "The data source cannot provide this." },
 };
 

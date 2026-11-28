@@ -8,6 +8,8 @@ export const REGISTRY_FIXTURE = new URL("../src/lib/tokens/__fixtures__/rhj-asse
 const RPC_HOSTS: Record<string, NetworkKey> = {
   "rpc.mainnet.chain.robinhood.com": "mainnet",
   "rpc.testnet.chain.robinhood.com": "testnet",
+  // Optional indexed provider. Recording relies on the environment proxy to inject the key.
+  "robinhood-mainnet.g.alchemy.com": "alchemy-mainnet",
 };
 
 export interface CassetteSession {
