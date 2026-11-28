@@ -1,0 +1,103 @@
+@import "tailwindcss";
+
+/*
+ * Solace design tokens. Light mode is the product default.
+ * Accent is a restrained green; semantic colours carry provenance meaning.
+ */
+:root {
+  --bg: #f7f8f7;
+  --surface: #ffffff;
+  --surface-2: #f3f5f3;
+  --border: #e4e7e4;
+  --border-strong: #d3d8d4;
+  --text: #121513;
+  --text-2: #464d48;
+  --text-3: #737b75;
+  --accent: #1c6b3e;
+  --accent-hover: #175a34;
+  --accent-text: #1a7340;
+  --accent-soft: #eaf5ee;
+  --accent-ring: #9bd1b0;
+  --danger: #b42318;
+  --danger-soft: #fdeeec;
+  --warn: #8a5a00;
+  --warn-soft: #fdf5e3;
+  --info: #3d4a42;
+  --info-soft: #eef1ef;
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-line: var(--border);
+  --color-line-strong: var(--border-strong);
+  --color-ink: var(--text);
+  --color-ink-2: var(--text-2);
+  --color-ink-3: var(--text-3);
+  --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
+  --color-accent-text: var(--accent-text);
+  --color-accent-soft: var(--accent-soft);
+  --color-accent-ring: var(--accent-ring);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-warn: var(--warn);
+  --color-warn-soft: var(--warn-soft);
+  --color-info: var(--info);
+  --color-info-soft: var(--info-soft);
+  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+html {
+  color-scheme: light;
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-sans);
+  font-feature-settings: "cv11", "ss01";
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent-ring);
+  outline-offset: 2px;
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+.scrollbar-thin {
+  scrollbar-width: thin;
+}
+
+@keyframes solace-fade-in {
+  from { opacity: 0; transform: translateY(2px); }
+  to { opacity: 1; transform: none; }
+}
+.animate-in {
+  animation: solace-fade-in 160ms ease-out both;
+}
+
+@keyframes solace-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.45; }
+}
+.skeleton {
+  background: var(--surface-2);
+  border-radius: 6px;
+  animation: solace-pulse 1.4s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+}
