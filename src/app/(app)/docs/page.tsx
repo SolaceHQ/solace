@@ -43,6 +43,22 @@ export default function DocsPage() {
           <H>4. Explain</H>
           <P>Net balance changes are computed per address. The sender (or the called contract, when the sender&apos;s balances do not move) is treated as the actor. Interpretations are produced with rationale and evidence. Steps are ordered by log index, which is the order events were emitted.</P>
         </Panel>
+        <Panel title="Verified token identity">
+          <P>
+            Whether a token is official is decided only by its contract address. Robinhood&apos;s Token Contracts page states that a token with a matching name or ticker at a
+            different address is not the official token. Solace checks every token against three sources:
+          </P>
+          <ul className="mt-3 list-disc space-y-2 pl-4 text-[13.5px] text-ink-2">
+            <li><b className="text-ink">Robinhood documentation:</b> core tokens (WETH, USDG) from the Token Contracts and Protocol Contracts pages.</li>
+            <li><b className="text-ink">Robinhood asset registry:</b> stock tokens from api.robinhood.com/rhj/assets, the same source the documentation uses for its live table. Cached for an hour. If unreachable, Solace uses the last good copy, then a dated snapshot, and says so.</li>
+            <li><b className="text-ink">On-chain cross-check:</b> each official stock token&apos;s uid() must equal its registry id, and its symbol() must match the official symbol. Failed or unreadable checks are shown, never hidden.</li>
+          </ul>
+          <P>
+            Tokens that are not official but reuse an official symbol or name, including case, invisible-character and homoglyph variants, are marked high risk. Tokens that
+            reference Robinhood in their name are marked medium. Tokens whose symbol only contains a long official symbol (often wrappers or receipts) get a notice. Search by
+            ticker returns official tokens only.
+          </P>
+        </Panel>
         <Panel title="Known limitations">
           <ul className="list-disc space-y-2 pl-4 text-[13.5px] text-ink-2">
             <li>The public Robinhood Chain RPC does not expose debug_* or trace_* methods. Internal calls, internal ETH transfers and revert reasons are not visible.</li>

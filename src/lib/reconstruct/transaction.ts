@@ -20,6 +20,7 @@ import type {
   NetChange,
   PoolInteraction,
   TokenMeta,
+  TokenRegistryInfo,
   TxReconstruction,
 } from "./types";
 import type { NetworkId } from "@/config/chains";
@@ -229,6 +230,7 @@ export interface ReconstructInput {
   poolTokens: Record<string, { token0: Hex; token1: Hex } | null>;
   v4Pools: Record<string, V4PoolInfo | null>;
   v4LookupFailed: boolean;
+  tokenRegistry?: TokenRegistryInfo | null;
   rpcHost: string;
   fetchedAt: string;
 }
@@ -604,7 +606,7 @@ export function reconstruct(input: ReconstructInput): TxReconstruction {
   // ---------- limitations ----------
   const limitations = [
     "Internal calls and internal ETH transfers are not visible: the Robinhood Chain public RPC does not expose debug_* or trace_* methods. Asset flows are reconstructed from event logs and the top-level transaction value.",
-    "Token names, symbols and decimals are self-reported by each token contract and are not proof of identity.",
+    "Token names, symbols and decimals are self-reported by each token contract. Official status is decided only by contract address against Robinhood's published token list and asset registry.",
     "Account type (wallet vs contract) reflects current bytecode, not bytecode at the time of this transaction.",
   ];
   const identifiedOnly = logs.filter((l) => !l.event && l.identified).length;
@@ -613,6 +615,8 @@ export function reconstruct(input: ReconstructInput): TxReconstruction {
   if (unknown) limitations.push(`${unknown} event log${unknown === 1 ? " is" : "s are"} not recognised and shown raw.`);
   if (transfers.some((t) => t.scaled)) limitations.push("Stock token share amounts (ERC-8056 scaled UI) reflect the multiplier at the time of the transfer event. Net balance changes use raw token units.");
   if (analysis.entitiesTruncated) limitations.push(`Account type lookups were limited to the first ${MAX_ENTITY_LOOKUPS} entities.`);
+  if (input.tokenRegistry?.source === "snapshot")
+    limitations.push(`Robinhood's asset registry could not be reached; official stock token status uses the bundled registry snapshot from ${input.tokenRegistry.snapshotDate}. Tokens listed after that date show as unverified.`);
   if (input.v4LookupFailed) limitations.push("V4 pool currencies could not be resolved because the Initialize event lookup failed.");
 
   return {
@@ -646,6 +650,7 @@ export function reconstruct(input: ReconstructInput): TxReconstruction {
     steps,
     interpretations,
     limitations,
+    tokenRegistry: input.tokenRegistry ?? null,
     source: {
       rpcHost: input.rpcHost,
       fetchedAt: input.fetchedAt,
@@ -714,6 +719,24 @@ function interpret(
       evidence: [{ kind: "receipt", ref: "receipt.status", note: "status = 0x0" }],
     });
     return out;
+  }
+
+  // Token identity warnings: tokens in this transaction that imitate official Robinhood Chain tokens.
+  const involved = new Set<string>([...transfers.flatMap((t) => (t.token ? [t.token] : [])), ...logs.filter((l) => l.event?.key === "erc20.approval").map((l) => l.address)]);
+  for (const addr of involved) {
+    const id = input.tokens[addr]?.identity;
+    if (id?.status !== "impersonation-risk" || !id.risk || id.risk.level === "notice") continue;
+    const m = id.risk.matches[0];
+    add({
+      type: "token-warning",
+      summary: `Token ${shortAddr(addr)} ${m ? `imitates official ${m.official.symbol}` : "uses Robinhood branding"}: not an official Robinhood Chain token`,
+      confidence: id.risk.level === "high" ? "high" : "medium",
+      rationale: `${id.risk.summary}${m ? ` The official ${m.official.symbol} contract is ${m.official.address}.` : ""}`,
+      evidence: [
+        { kind: "call", ref: `call:${addr}.symbol/name`, note: "Self-reported symbol and name read on-chain" },
+        { kind: "call", ref: "registry", note: "Address absent from Robinhood's official token list and asset registry" },
+      ],
+    });
   }
 
   if (created) {
@@ -932,6 +955,7 @@ function interpret(
 
 const PRIORITY: Record<Interpretation["type"], number> = {
   "failed-execution": 0,
+  "token-warning": 1,
   "contract-deployment": 1,
   "multi-hop-swap": 2,
   swap: 2,

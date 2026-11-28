@@ -1,4 +1,5 @@
 import type { NetworkId } from "@/config/chains";
+import type { TokenIdentity } from "@/lib/tokens/identity";
 
 /**
  * Provenance model. Every reconstructed fact carries one of these.
@@ -25,6 +26,16 @@ export interface TokenMeta {
   decimals: number | null;
   /** Token metadata is self-reported by the contract and not authoritative. */
   source: "contract-call";
+  /** Official-identity verdict (Robinhood docs/registry + on-chain checks). Absent if not evaluated. */
+  identity?: TokenIdentity;
+}
+
+export interface TokenRegistryInfo {
+  source: "live" | "live-cached" | "snapshot";
+  fetchedAt: string | null;
+  snapshotDate: string;
+  officialCount: number;
+  error: string | null;
 }
 
 export interface DecodedArg {
@@ -108,6 +119,7 @@ export interface Interpretation {
     | "liquidity-remove"
     | "contract-deployment"
     | "failed-execution"
+    | "token-warning"
     | "contract-call";
   summary: string;
   confidence: Confidence;
@@ -183,5 +195,6 @@ export interface TxReconstruction {
   steps: ExecutionStep[];
   interpretations: Interpretation[];
   limitations: string[];
+  tokenRegistry: TokenRegistryInfo | null;
   source: { rpcHost: string; fetchedAt: string; confirmations: number };
 }

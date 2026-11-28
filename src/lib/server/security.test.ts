@@ -11,6 +11,8 @@ import { classifyCode } from "@/lib/chain/reads";
 import { resolveNetwork, withNetwork } from "@/lib/networkResolve";
 import { GET as txGET } from "@/app/api/v1/tx/[hash]/route";
 import { GET as addrGET } from "@/app/api/v1/address/[address]/route";
+import { GET as resolveGET } from "@/app/api/v1/tokens/resolve/route";
+import { GET as tokenGET } from "@/app/api/v1/token/[address]/route";
 
 const ENV = { ...process.env };
 const req = (url: string, headers: Record<string, string> = {}) => new Request(`http://localhost${url}`, { headers });
@@ -107,6 +109,17 @@ describe("C2: upstream amplification guards", () => {
     const res = await addrGET(req("/api/v1/address/0xbce4db078e159fb0a75bd5c69421e17486aa68bb?windows=99"), {
       params: Promise.resolve({ address: "0xbce4db078e159fb0a75bd5c69421e17486aa68bb" }),
     });
+    expect(res.status).toBe(400);
+  });
+});
+
+describe("token API validation", () => {
+  it("rejects empty and oversized symbol queries", async () => {
+    expect((await resolveGET(req("/api/v1/tokens/resolve?q="))).status).toBe(400);
+    expect((await resolveGET(req(`/api/v1/tokens/resolve?q=${"x".repeat(65)}`))).status).toBe(400);
+  });
+  it("rejects malformed token addresses", async () => {
+    const res = await tokenGET(req("/api/v1/token/0x123"), { params: Promise.resolve({ address: "0x123" }) });
     expect(res.status).toBe(400);
   });
 });

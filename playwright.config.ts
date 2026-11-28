@@ -37,6 +37,7 @@ export default defineConfig({
         SOLACE_RPC_URL_TESTNET: `http://127.0.0.1:${RPC}/testnet`,
         SOLACE_EXPLORER_API_URL_MAINNET: `http://127.0.0.1:${RPC}/explorer/mainnet`,
         SOLACE_EXPLORER_API_URL_TESTNET: `http://127.0.0.1:${RPC}/explorer/testnet`,
+        SOLACE_TOKEN_REGISTRY_URL: `http://127.0.0.1:${RPC}/rhj/assets`,
         SOLACE_RATE_CAPACITY: "100000",
         SOLACE_RATE_REFILL: "1000",
         SOLACE_UPSTREAM_RPS: "100000",

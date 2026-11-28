@@ -3,7 +3,7 @@
  * Everything here is derived from verified Transfer events within an explicit
  * scanned block range. Nothing outside that range is implied.
  */
-import type { Hex, TokenMeta } from "./types";
+import type { Hex, TokenMeta, TokenRegistryInfo } from "./types";
 
 export interface WalletTransfer {
   txHash: Hex;
@@ -181,5 +181,6 @@ export interface WalletReport {
   /** Totals over all transfers in range (counterparties and token flows are computed from these). */
   totals: { transfers: number; displayed: number };
   limitations: string[];
+  tokenRegistry: TokenRegistryInfo | null;
   source: { rpcHost: string; fetchedAt: string };
 }

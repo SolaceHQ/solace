@@ -1,6 +1,7 @@
 import "server-only";
 import { NETWORKS, type NetworkId } from "@/config/chains";
 import { rpc, rpcBatch, rpcHost } from "@/lib/chain/rpc";
+import { attachIdentities } from "@/lib/tokens/enrich";
 import { getAccountKinds, getHead, getTokenMetas, hexToNum, type RpcBlock } from "@/lib/chain/reads";
 import { TOPIC } from "@/lib/decode/signatures";
 import { parseWalletTransfers, summarizeTransfers, type RawTransferLog, type WalletReport } from "@/lib/reconstruct/wallet";
@@ -106,7 +107,8 @@ export async function walletReport(
     getAccountKinds(network, counterparties.filter((c) => !c.isZero).slice(0, 40).map((c) => c.address)),
     kinds[address] === "contract" ? getTokenMetas(network, [address]) : Promise.resolve({} as Record<string, never>),
   ]);
-  const st = selfToken[address];
+  const identified = await attachIdentities(network, { ...tokens, ...(selfToken[address] ? { [address]: selfToken[address] } : {}) });
+  const st = identified.tokens[address];
 
   const limitations = [
     `Covers ERC-20 and ERC-721 Transfer events in blocks ${fromBlock.toLocaleString("en-US")} to ${toBlock.toLocaleString("en-US")} only. The public RPC limits log queries to ${span.toLocaleString("en-US")} blocks, so history is scanned in windows.`,
@@ -125,7 +127,7 @@ export async function walletReport(
     kind: kinds[address] ?? "unknown",
     balanceWei: state[0].ok ? BigInt(state[0].value).toString() : null,
     nonce: state[1].ok ? hexToNum(state[1].value) : null,
-    token: st && (st.symbol || st.name) ? st : null,
+    token: st && (st.symbol || st.name || st.identity?.status === "official") ? st : null,
     head,
     scan: {
       fromBlock,
@@ -142,9 +144,16 @@ export async function walletReport(
     counterparties: counterparties.slice(0, 100),
     tokenFlows,
     totals: summary.totals,
-    tokens,
+    tokens: Object.fromEntries(Object.entries(identified.tokens).filter(([a]) => a in tokens)),
     counterpartyKinds,
     limitations,
+    tokenRegistry: {
+      source: identified.registry.source,
+      fetchedAt: identified.registry.fetchedAt,
+      snapshotDate: identified.registry.snapshotDate,
+      officialCount: identified.registry.tokens.length,
+      error: identified.registry.error,
+    },
     source: { rpcHost: rpcHost(network), fetchedAt: new Date().toISOString() },
   };
 }

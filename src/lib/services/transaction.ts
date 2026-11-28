@@ -3,6 +3,7 @@ import { NETWORKS, type NetworkId } from "@/config/chains";
 import { DataSourceError } from "@/lib/chain/errors";
 import { getAccountKinds, getBlock, getHead, getPoolTokens, getTokenMetas, getTxAndReceipt, getV4PoolCurrencies, hexToNum } from "@/lib/chain/reads";
 import { rpcHost } from "@/lib/chain/rpc";
+import { attachIdentities } from "@/lib/tokens/enrich";
 import { analyze, reconstruct, type V4PoolInfo } from "@/lib/reconstruct/transaction";
 import type { Hex, TxReconstruction } from "@/lib/reconstruct/types";
 
@@ -45,6 +46,8 @@ export async function reconstructTransaction(network: NetworkId, hash: Hex): Pro
     .filter((t) => t !== "0x0000000000000000000000000000000000000000" && !tokens[t]);
   if (extraTokens.length) Object.assign(tokens, await getTokenMetas(network, [...new Set(extraTokens)]));
 
+  const { tokens: identified, registry } = await attachIdentities(network, tokens);
+
   return reconstruct({
     network,
     chainId: NETWORKS[network].chainId,
@@ -55,7 +58,8 @@ export async function reconstructTransaction(network: NetworkId, hash: Hex): Pro
     head,
     analysis,
     kinds,
-    tokens,
+    tokens: identified,
+    tokenRegistry: { source: registry.source, fetchedAt: registry.fetchedAt, snapshotDate: registry.snapshotDate, officialCount: registry.tokens.length, error: registry.error },
     poolTokens,
     v4Pools,
     v4LookupFailed,

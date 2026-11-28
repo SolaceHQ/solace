@@ -37,6 +37,11 @@ createServer(async (req, res) => {
     res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify(misses));
     return;
   }
+  if (url.pathname === "/rhj/assets") {
+    // Official Robinhood asset registry, recorded 2026-11-28 (src/lib/tokens/__fixtures__/rhj-assets.json).
+    res.writeHead(200, { "content-type": "application/json" }).end(readFileSync(join(__dirname, "..", "src", "lib", "tokens", "__fixtures__", "rhj-assets.json")));
+    return;
+  }
   if (url.pathname.startsWith("/explorer/")) {
     res.writeHead(403, { "content-type": "text/html" }).end("<html><title>Just a moment...</title></html>");
     return;

@@ -5,6 +5,11 @@ export const TX = {
   v4swap: "0xfbb582e6935d15ea9c789fd1188051ba12c52a0ed156df5422ec21c67121bc69",
   stock: "0x4a33542b9e45ca363af50f3daf3f03c14f80a5f249a6e00ec407800077a2ca00",
   busy: "0x1fe9abbd12347a8e93115c3d8c356bbb424ad254186f783191d6ff19c6260d26",
+  impostorUsdg: "0xed69049a5c432449b0ce5318c002256204bc029812af795a9aca3fd534a3ccc2",
+};
+export const TOKENS = {
+  nvda: "0xd0601ce157db5bdc3162bbac2a2c8af5320d9eec",
+  impostorUsdg: "0x971ee6440297240871504a3b3a625c711e47b5fa",
 };
 export const EXECUTOR = "0xbce4db078e159fb0a75bd5c69421e17486aa68bb";
 

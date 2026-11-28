@@ -40,6 +40,10 @@ Reconstruction is a pure function of chain data, which keeps it deterministic, t
 | `rpc.testnet.chain.robinhood.com` (chain 46630) | Testnet | eth_chainId = 0xb626 |
 | Blockscout API (`robinhoodchain.blockscout.com`, testnet explorer) | Optional full address history | Testnet reachable; mainnet blocks server requests with bot protection from some hosts |
 
+| `api.robinhood.com/rhj/assets` | Official stock token registry (free, documented, 60 req/s) for verified token identity | Docs table uses the same endpoint; on-chain `uid()` matches registry ids |
+
+Token identity: official status is decided by contract address against Robinhood's docs and asset registry, cross-checked on-chain (`uid()`, `symbol()`); look-alikes are flagged (`src/lib/tokens`).
+
 Public RPC constraints (measured): no `debug_*`/`trace_*`, `eth_getLogs` max 30,000 blocks without an address filter (10,000,000 with one), max 10,000 results, rate limited, no historical state.
 
 ## Testing

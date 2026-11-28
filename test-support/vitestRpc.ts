@@ -3,6 +3,8 @@ import { dirname } from "node:path";
 import { vi } from "vitest";
 import { emptyCassette, serveRpc, type Cassette, type NetworkKey } from "./cassette";
 
+export const REGISTRY_FIXTURE = new URL("../src/lib/tokens/__fixtures__/rhj-assets.json", import.meta.url).pathname;
+
 const RPC_HOSTS: Record<string, NetworkKey> = {
   "rpc.mainnet.chain.robinhood.com": "mainnet",
   "rpc.testnet.chain.robinhood.com": "testnet",
@@ -28,6 +30,10 @@ export function useCassette(file: string, description: string): CassetteSession 
   const realFetch = globalThis.fetch;
   vi.stubGlobal("fetch", async (input: string | URL | Request, init?: RequestInit) => {
     const url = new URL(typeof input === "string" ? input : input instanceof URL ? input.href : input.url);
+    if (url.host === "api.robinhood.com" && url.pathname === "/rhj/assets") {
+      // Recorded verbatim (trimmed to used fields) from Robinhood's official asset registry.
+      return new Response(readFileSync(REGISTRY_FIXTURE, "utf8"), { status: 200, headers: { "content-type": "application/json" } });
+    }
     const network = RPC_HOSTS[url.host];
     if (!network) throw new Error(`Unexpected network access in test: ${url.host}`);
     const body = JSON.parse(String(init?.body));

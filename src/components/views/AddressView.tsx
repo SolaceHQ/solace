@@ -7,6 +7,7 @@ import { PageHeader } from "@/components/layout/PageHeader";
 import { AddressLink, Mono, ProvenanceBadge, StatusBadge, TimeAgo, TokenAmount, TxHash } from "@/components/ui/data";
 import { Badge, Button, CopyButton, EmptyState, ErrorState, ExternalLink, KV, LoadingBlock, Menu, Panel, TabPanel, Tabs, cx } from "@/components/ui/primitives";
 import { SaveInvestigation } from "@/components/investigation/SaveInvestigation";
+import { TokenIdentityPanel } from "@/components/investigation/TokenIdentityPanel";
 import { RelationshipGraph } from "@/components/investigation/RelationshipGraph";
 import { useNetwork } from "@/lib/client/network";
 import { useApi } from "@/lib/client/useApi";
@@ -52,6 +53,10 @@ export function AddressView() {
         title={
           <span className="flex flex-wrap items-center gap-3">
             {r?.token?.symbol ? `${r.token.name ?? r.token.symbol}` : r?.kind === "contract" ? "Contract" : "Wallet"}
+            {r?.token?.identity?.status === "official" && <Badge tone="success">Official token</Badge>}
+            {r?.token?.identity?.status === "impersonation-risk" && r.token.identity.risk?.level !== "notice" && (
+              <Badge tone={r.token.identity.risk?.level === "high" ? "danger" : "warn"}>{r.token.identity.risk?.level === "high" ? "Impersonation risk" : "Not official"}</Badge>
+            )}
             {r && <Badge>{r.kind === "contract" ? "Contract" : r.kind === "eoa" ? "Externally owned" : r.kind === "delegated" ? "EIP-7702 delegated wallet" : "Unknown type"}</Badge>}
           </span>
         }
@@ -176,6 +181,8 @@ export function AddressView() {
               </div>
             </Panel>
           </div>
+
+          {r.token?.identity && <TokenIdentityPanel token={r.token} network={network} registry={r.tokenRegistry} />}
 
           <Panel bodyClassName="pt-0">
             <Tabs

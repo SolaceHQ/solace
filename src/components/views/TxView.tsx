@@ -210,6 +210,12 @@ export function TxView() {
                   <span className="tabular">{r.source.confirmations.toLocaleString("en-US")}</span>
                 </KV>
                 <KV label="Fetched">{new Date(r.source.fetchedAt).toLocaleString()}</KV>
+                {r.tokenRegistry && (
+                  <KV label="Official token list">
+                    {r.tokenRegistry.source === "snapshot" ? `Registry snapshot (${r.tokenRegistry.snapshotDate}), live registry unavailable` : "Robinhood docs + asset registry (live)"}
+                    <span className="block text-[12px] text-ink-3">{r.tokenRegistry.officialCount} official tokens</span>
+                  </KV>
+                )}
               </dl>
             </Panel>
           </aside>

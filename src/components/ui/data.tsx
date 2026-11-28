@@ -7,6 +7,7 @@ import { explorerLink, type NetworkId } from "@/config/chains";
 import { hrefAddress, hrefTx } from "@/lib/client/network";
 import { formatAmount, formatUtc, shortHex, timeAgo } from "@/lib/format/units";
 import { CopyButton, ExternalLink, cx } from "./primitives";
+import { TokenBadge } from "./TokenBadge";
 
 const PROV: Record<Provenance, { label: string; icon: typeof ShieldCheck; cls: string; help: string }> = {
   verified: { label: "Verified", icon: ShieldCheck, cls: "text-accent-text bg-accent-soft", help: "Read directly from Robinhood Chain." },
@@ -119,8 +120,15 @@ export function AddressLink({
         <Mono title={address}>{full ? address : shortHex(address, 6, 4)}</Mono>
       </Link>
       {token?.symbol && (
-        <span className="ml-1 shrink-0 rounded bg-surface-2 px-1 text-[11px] text-ink-2" title={`Self-reported token symbol${token.name ? `: ${token.name}` : ""}`}>
+        <span
+          className={cx(
+            "ml-1 inline-flex shrink-0 items-center gap-0.5 rounded px-1 text-[11px]",
+            token.identity?.status === "impersonation-risk" && token.identity.risk?.level !== "notice" ? "bg-danger-soft text-danger" : "bg-surface-2 text-ink-2",
+          )}
+          title={token.identity?.status === "official" ? `Official token: ${token.identity.official?.name}` : `Self-reported token symbol${token.name ? `: ${token.name}` : ""}`}
+        >
           {token.symbol}
+          <TokenBadge token={token} />
         </span>
       )}
       {copy && <CopyButton value={address} label="Copy address" />}
@@ -160,7 +168,11 @@ export function TokenAmount({
       title={`${amount} raw${decimals !== null ? `, ${decimals} decimals` : ", decimals unknown"}`}
     >
       {signed && !neg ? "+" : ""}
-      {text} <span className={cx(!signed && "text-ink-2")}>{sym}</span>
+      {text}{" "}
+      <span className={cx("inline-flex items-center gap-0.5", !signed && "text-ink-2")}>
+        {sym}
+        <TokenBadge token={meta} />
+      </span>
     </span>
   );
 }

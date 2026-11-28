@@ -12,6 +12,8 @@ import { reconstructTransaction } from "./transaction";
 import { walletReport } from "./wallet";
 import { blockReport } from "./block";
 import { networkStatus } from "./network";
+import { resolveOfficial, tokenReport } from "./token";
+import { resetRegistry } from "@/lib/tokens/registry";
 
 const dir = join(__dirname, "__cassettes__");
 let session: CassetteSession | null = null;
@@ -19,12 +21,15 @@ let session: CassetteSession | null = null;
 beforeEach(() => {
   cache.clear();
   resetUpstreamBudget();
+  resetRegistry();
 });
 afterEach(() => {
+  const misses = session?.misses ?? [];
   session?.save();
-  expect(session?.misses ?? []).toEqual([]);
   session = null;
+  // Restore fetch before asserting so a failure cannot leak the stub into the next test.
   vi.unstubAllGlobals();
+  expect(misses).toEqual([]);
 });
 
 const TX = {
@@ -32,6 +37,7 @@ const TX = {
   v4swap: "0xfbb582e6935d15ea9c789fd1188051ba12c52a0ed156df5422ec21c67121bc69",
   stock: "0x4a33542b9e45ca363af50f3daf3f03c14f80a5f249a6e00ec407800077a2ca00",
   busy: "0x1fe9abbd12347a8e93115c3d8c356bbb424ad254186f783191d6ff19c6260d26",
+  impostorUsdg: "0xed69049a5c432449b0ce5318c002256204bc029812af795a9aca3fd534a3ccc2",
 } as const;
 
 describe("transaction service (recorded mainnet)", () => {
@@ -68,6 +74,23 @@ describe("transaction service (recorded mainnet)", () => {
     expect(r.transfers.filter((x) => x.logIndex === t.scaled!.logIndex)).toHaveLength(0);
     expect(r.steps.some((s) => s.logIndex === t.scaled!.logIndex)).toBe(false);
     expect(r.limitations.join(" ")).toMatch(/ERC-8056/);
+    // Verified token identity: registry address + on-chain uid() + symbol all agree.
+    const nvda = r.tokens[t.token!]?.identity;
+    expect(nvda?.status).toBe("official");
+    expect(nvda?.checks.every((c) => c.ok === true)).toBe(true);
+    expect(r.tokenRegistry?.source).toBe("live");
+    expect(r.interpretations.some((i) => i.type === "token-warning")).toBe(false);
+  });
+
+  it("a transaction moving an impostor USDG raises a token warning that names the official contract", async () => {
+    session = useCassette(join(dir, "tx-impostor-usdg.json"), "Transfer of a non-official token using the USDG symbol");
+    const r = await reconstructTransaction("mainnet", TX.impostorUsdg);
+    const impostor = "0x971ee6440297240871504a3b3a625c711e47b5fa";
+    expect(r.tokens[impostor]?.identity?.status).toBe("impersonation-risk");
+    const w = r.interpretations.find((i) => i.type === "token-warning");
+    expect(w?.summary).toMatch(/imitates official USDG/);
+    expect(w?.rationale).toContain("0x5fc5360d0400a0fd4f2af552add042d716f1d168");
+    expect(r.interpretations[0].type).toBe("token-warning"); // ranked first
   });
 
   it("busy 410-log transaction produces grouped, ranked interpretations (H3)", async () => {
@@ -86,7 +109,7 @@ describe("transaction service (recorded mainnet)", () => {
 describe("wallet service (recorded mainnet)", () => {
   it("aggregates cover every transfer in range, not only the displayed list (H2)", async () => {
     session = useCassette(join(dir, "wallet-executor.json"), "Busy executor contract, 1 window");
-    const w = await walletReport("mainnet", "0xbce4db078e159fb0a75bd5c69421e17486aa68bb", { windows: 1, before: null });
+    const w = await walletReport("mainnet", "0xbce4db078e159fb0a75bd5c69421e17486aa68bb", { windows: 1, before: 124_905_000 }); // fixed historical window (executor active around block 124,901,239)
     expect(w.totals.transfers).toBeGreaterThan(0);
     const counted = w.counterparties.reduce((a, c) => a + c.inCount + c.outCount, 0);
     const nonSelf = w.totals.transfers - w.transfers.filter((t) => t.direction === "self").length;
@@ -95,6 +118,35 @@ describe("wallet service (recorded mainnet)", () => {
     expect(w.kind).toBe("contract");
     // Scan stays behind the pinned head (load-balanced nodes can lag).
     expect(w.scan.toBlock).toBeLessThan(w.head);
+  });
+});
+
+describe("token service (recorded mainnet)", () => {
+  it("official stock token report passes every identity check", async () => {
+    session = useCassette(join(dir, "token-nvda.json"), "Official NVDA stock token");
+    const t = await tokenReport("mainnet", "0xd0601ce157db5bdc3162bbac2a2c8af5320d9eec");
+    expect(t.meta?.symbol).toBe("NVDA");
+    expect(t.meta?.identity?.status).toBe("official");
+    expect(t.meta?.identity?.checks.map((c) => [c.id, c.ok])).toEqual([
+      ["address-in-official-list", true],
+      ["onchain-uid", true],
+      ["onchain-symbol", true],
+      ["registry-status", true],
+    ]);
+  });
+  it("impostor token report is high risk; no uid() call is made for non-official tokens", async () => {
+    session = useCassette(join(dir, "token-impostor.json"), "Impostor USDG token");
+    const t = await tokenReport("mainnet", "0x971ee6440297240871504a3b3a625c711e47b5fa");
+    expect(t.meta?.identity?.risk?.level).toBe("high");
+    expect(session.calls.filter((c) => c.method === "eth_call").length).toBe(3); // name, symbol, decimals only
+  });
+  it("symbol search resolves only official tokens", async () => {
+    session = useCassette(join(dir, "token-resolve.json"), "No RPC needed");
+    const r = await resolveOfficial("mainnet", "nvda");
+    expect(r.matches.map((m) => m.address)).toEqual(["0xd0601ce157db5bdc3162bbac2a2c8af5320d9eec"]);
+    expect((await resolveOfficial("mainnet", "USDG")).matches[0].kind).toBe("core");
+    expect((await resolveOfficial("mainnet", "notarealtoken")).matches).toEqual([]);
+    expect(session.calls.length).toBe(0);
   });
 });
 
