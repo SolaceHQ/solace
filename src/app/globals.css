@@ -53,6 +53,32 @@
 html {
   color-scheme: light;
   -webkit-text-size-adjust: 100%;
+  /* Keep focused or scrolled-to content clear of the sticky header and the mobile bottom bar. */
+  scroll-padding-top: 5rem;
+  scroll-padding-bottom: calc(var(--mobile-nav-h) + env(safe-area-inset-bottom) + 1rem);
+}
+
+/* Mobile bottom navigation height. Compact on short (landscape) viewports. */
+:root {
+  --mobile-nav-h: 4rem;
+}
+@media (max-height: 480px) {
+  :root {
+    --mobile-nav-h: 3rem;
+  }
+}
+
+/* Page bottom spacing that always clears the fixed mobile bottom bar and the device safe area. */
+.pb-mobile-nav {
+  padding-bottom: calc(var(--mobile-nav-h) + env(safe-area-inset-bottom) + 2rem);
+}
+@media (min-width: 1024px) {
+  html {
+    scroll-padding-bottom: 1rem;
+  }
+  .pb-mobile-nav {
+    padding-bottom: 3rem;
+  }
 }
 
 body {

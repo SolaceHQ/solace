@@ -65,6 +65,16 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [drawer, setDrawer] = useState(false);
   const [mobileSearch, setMobileSearch] = useState(false);
 
+  // "New investigation" / "Look up" buttons request search focus. Below md the header search box is hidden,
+  // so open the mobile search overlay instead of focusing an invisible input.
+  useEffect(() => {
+    const onFocusReq = () => {
+      if (window.matchMedia("(max-width: 767px)").matches) setMobileSearch(true);
+    };
+    window.addEventListener("solace:focus-search", onFocusReq);
+    return () => window.removeEventListener("solace:focus-search", onFocusReq);
+  }, []);
+
   useEffect(() => {
     if (!drawer && !mobileSearch) return;
     const onKey = (e: KeyboardEvent) => {
@@ -132,7 +142,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         </div>
       </header>
 
-      <main id="main" className="mx-auto w-full max-w-[1400px] px-4 pb-28 pt-6 sm:px-6 lg:px-8 lg:pb-12">
+      <main id="main" className="pb-mobile-nav mx-auto w-full max-w-[1400px] px-4 pt-6 sm:px-6 lg:px-8">
         {children}
       </main>
 
@@ -146,7 +156,10 @@ export function AppShell({ children }: { children: ReactNode }) {
                 <Link
                   href={withNetwork(href, network)}
                   aria-current={active ? "page" : undefined}
-                  className={cx("flex h-16 flex-col items-center justify-center gap-1 text-[11px]", active ? "font-medium text-accent-text" : "text-ink-3")}
+                  className={cx(
+                    "flex h-[var(--mobile-nav-h)] flex-col items-center justify-center gap-1 text-[11px] [@media(max-height:480px)]:flex-row [@media(max-height:480px)]:gap-0.5",
+                    active ? "font-medium text-accent-text" : "text-ink-3",
+                  )}
                 >
                   <span className={cx("flex h-7 w-12 items-center justify-center rounded-full", active && "bg-accent-soft")}>
                     <Icon className="size-[19px]" strokeWidth={1.75} aria-hidden />

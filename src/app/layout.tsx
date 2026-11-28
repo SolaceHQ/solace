@@ -15,6 +15,8 @@ export const viewport: Viewport = {
   themeColor: "#f7f8f7",
   width: "device-width",
   initialScale: 1,
+  // Lets env(safe-area-inset-*) report the home-indicator area so the bottom bar and page padding clear it.
+  viewportFit: "cover",
 };
 
 export default async function RootLayout({ children }: LayoutProps<"/">) {

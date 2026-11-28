@@ -54,7 +54,8 @@ test("H1: native ETH swap is shown with medium confidence and the reason", async
   await openTx(page, TX.v4swap);
   const first = page.locator("li", { hasText: "Sender swapped" }).first();
   await expect(first.getByTitle("Medium confidence")).toBeVisible();
-  await expect(page.getByText(/not observable on this RPC/).first()).toBeVisible();
+  // Alchemy is configured in e2e, so the cap is explained by the third-party index rather than RPC blindness.
+  await expect(page.getByText(/come from Alchemy's internal-transfer index \(third party\), not from event logs, so confidence is capped at medium/).first()).toBeVisible();
 });
 
 test("H3: busy transaction is summarised and its timeline grouped", async ({ page }) => {

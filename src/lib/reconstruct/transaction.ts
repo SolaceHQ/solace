@@ -838,7 +838,12 @@ function interpret(
     const route = routeTokens.map((t) => (t === null ? input.nativeSymbol : (input.tokens[t]?.symbol ?? shortAddr(t)))).join(" → ");
     const isCycle = resolved.length > 1 && first.tokenIn!.token === last.tokenOut!.token;
     const nativeInvolved = spent.concat(got).some((c) => c.kind === "native") || resolved.some((p) => p.tokenIn!.token === null || p.tokenOut!.token === null);
-    const nativeNote = nativeInvolved ? " ETH movements beyond the top-level transaction value (refunds, unwrap payouts) are not observable on this RPC, so confidence is capped at medium." : "";
+    const internalIncluded = input.sources?.internalTransfers.status === "included";
+    const nativeNote = !nativeInvolved
+      ? ""
+      : internalIncluded
+        ? " ETH movements beyond the top-level transaction value come from Alchemy's internal-transfer index (third party), not from event logs, so confidence is capped at medium."
+        : " ETH movements beyond the top-level transaction value (refunds, unwrap payouts) are not observable on this RPC, so confidence is capped at medium.";
 
     if (spent.length === 1 && got.length === 1) {
       add({

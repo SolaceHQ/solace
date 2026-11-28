@@ -5,6 +5,7 @@ import { NETWORKS } from "@/config/chains";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { ProvenanceBadge, TimeAgo } from "@/components/ui/data";
 import { Button, EmptyState, ErrorState, LoadingBlock, Panel, Skeleton, cx } from "@/components/ui/primitives";
+import { LiveStatus } from "@/components/ui/LiveStatus";
 import { BlockTxList } from "@/components/investigation/BlockTxList";
 import { RecentLookups } from "@/components/investigation/RecentLookups";
 import { hrefBlock, hrefTx, useNetwork, withNetwork } from "@/lib/client/network";
@@ -23,14 +24,35 @@ const EXAMPLES = [
   { hash: "0xa16124792920099279642787582e4a182f866bfef7e5c8b6b1890249e33346cc", label: "Reverted transaction" },
 ];
 
-function Stat({ icon: Icon, label, children, sub, loading }: { icon: typeof Activity; label: string; children: React.ReactNode; sub?: React.ReactNode; loading?: boolean }) {
+function Stat({
+  icon: Icon,
+  label,
+  children,
+  sub,
+  loading,
+  unavailable,
+  stale,
+}: {
+  icon: typeof Activity;
+  label: string;
+  children: React.ReactNode;
+  sub?: React.ReactNode;
+  loading?: boolean;
+  /** No value could be loaded: say so instead of showing a blank or a perpetual skeleton. */
+  unavailable?: boolean;
+  /** Value is from an earlier successful refresh and is not current. */
+  stale?: boolean;
+}) {
   return (
-    <div className="min-w-0 rounded-xl border border-line bg-surface p-4">
+    <div className="min-w-0 rounded-xl border border-line bg-surface p-4" data-stale={stale || undefined}>
       <div className="flex items-center gap-2 text-[13px] text-ink-2">
         <Icon className="size-4 text-ink-3" strokeWidth={1.75} aria-hidden />
         {label}
+        {stale && <span className="ml-auto rounded bg-warn-soft px-1.5 text-[11px] font-medium text-warn">Stale</span>}
       </div>
-      <div className="mt-2 text-[22px] font-semibold tracking-[-0.02em] text-ink tabular">{loading ? <Skeleton className="h-7 w-24" /> : children}</div>
+      <div className={cx("mt-2 text-[22px] font-semibold tracking-[-0.02em] text-ink tabular", stale && "text-ink-3")}>
+        {loading ? <Skeleton className="h-7 w-24" /> : unavailable ? <span className="text-[16px] font-medium text-ink-3">Unavailable</span> : children}
+      </div>
       {sub && <div className="mt-1 min-w-0 text-[12px] text-ink-3">{sub}</div>}
     </div>
   );
@@ -66,8 +88,12 @@ function BlockChart({ status }: { status: NetworkStatus }) {
 export default function OverviewPage() {
   const network = useNetwork();
   const n = NETWORKS[network];
-  const { data: s, error, loading, reload } = useApi<NetworkStatus>(`/api/v1/network?network=${network}`, { pollMs: 6000 });
-  const { data: latest } = useApi<BlockReport>(`/api/v1/block/latest?network=${network}`, { pollMs: 8000 });
+  const net = useApi<NetworkStatus>(`/api/v1/network?network=${network}`, { pollMs: 6000 });
+  const { data: s, error, loading, reload } = net;
+  const lb = useApi<BlockReport>(`/api/v1/block/latest?network=${network}`, { pollMs: 8000 });
+  const latest = lb.data;
+  const stale = !!s && !!error;
+  const none = !s && !loading;
   const investigations = useInvestigations();
   const history = useHistory();
 
@@ -84,26 +110,42 @@ export default function OverviewPage() {
         }
       />
 
-      {error && (
+      <div className="mb-3">
+        <LiveStatus
+          testId="network-live-status"
+          network={network}
+          host={s?.rpcHost}
+          fetchedAt={s?.fetchedAt}
+          updatedAt={net.updatedAt}
+          refreshing={net.refreshing}
+          error={error}
+          hasData={!!s}
+          pollMs={6000}
+          onRetry={reload}
+        />
+      </div>
+      {error && !s && (
         <div className="mb-5">
           <ErrorState title="Network status unavailable" message={error.message} code={error.code} onRetry={reload} />
         </div>
       )}
 
       <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
-        <Stat icon={Blocks} label="Latest block" loading={loading && !s} sub={s && <TimeAgo ts={s.headTimestamp} />}>
+        <Stat icon={Blocks} label="Latest block" loading={loading && !s} unavailable={none} stale={stale} sub={s && <>Produced <TimeAgo ts={s.headTimestamp} /></>}>
           {s?.head.toLocaleString("en-US")}
         </Stat>
-        <Stat icon={Gauge} label="Avg. block time" loading={loading && !s} sub={s && `Derived over last ${s.sampleSpan.toLocaleString("en-US")} blocks`}>
+        <Stat icon={Gauge} label="Avg. block time" loading={loading && !s} unavailable={none} stale={stale} sub={s && `Derived over last ${s.sampleSpan.toLocaleString("en-US")} blocks`}>
           {s?.avgBlockTimeMs !== null && s?.avgBlockTimeMs !== undefined ? `${s.avgBlockTimeMs} ms` : "n/a"}
         </Stat>
-        <Stat icon={Fuel} label="Gas price" loading={loading && !s} sub="eth_gasPrice">
+        <Stat icon={Fuel} label="Gas price" loading={loading && !s} unavailable={none} stale={stale} sub="eth_gasPrice at retrieval">
           {s?.gasPriceWei ? `${formatAmount(s.gasPriceWei, 9, 4)} gwei` : "n/a"}
         </Stat>
         <Stat
           icon={ShieldCheck}
           label="Chain verification"
           loading={loading && !s}
+          unavailable={none}
+          stale={stale}
           sub={s && <span className="block truncate" title={s.rpcHost}>{s.rpcHost} · {s.rpcLatencyMs} ms</span>}
         >
           <span className={cx("text-[18px]", s?.chainIdVerified ? "text-accent-text" : "text-danger")}>
@@ -114,20 +156,58 @@ export default function OverviewPage() {
 
       <div className="mt-5 grid gap-5 xl:grid-cols-[minmax(0,1fr)_360px]">
         <div className="min-w-0 space-y-5">
-          <Panel title="Network activity" description={`Transactions per block, last ${s?.recentBlocks.length ?? 24} blocks on ${n.name}. Live.`} actions={<ProvenanceBadge value="verified" />}>
-            {s ? <BlockChart status={s} /> : <Skeleton className="h-40 w-full" />}
+          <Panel
+            title="Network activity"
+            description={`Transactions per block, last ${s?.recentBlocks.length ?? 24} blocks on ${n.name}.`}
+            actions={<ProvenanceBadge value={s && !stale ? "verified" : "unavailable"} />}
+          >
+            {s ? (
+              <div className={cx(stale && "opacity-60")}>
+                <BlockChart status={s} />
+              </div>
+            ) : none ? (
+              <EmptyState title="Network activity unavailable">Block data could not be loaded. Use Retry above; nothing is shown in its place.</EmptyState>
+            ) : (
+              <Skeleton className="h-40 w-full" />
+            )}
           </Panel>
 
           <Panel
             title="Latest transactions"
-            description={latest ? <>Block <Link href={hrefBlock(latest.number, network)} className="tabular text-accent-text hover:underline">#{latest.number.toLocaleString("en-US")}</Link>, <TimeAgo ts={latest.timestamp} /></> : "Loading latest block"}
+            description={
+              <>
+                {latest && (
+                  <span className="mb-1 block">
+                    Block <Link href={hrefBlock(latest.number, network)} className="tabular text-accent-text hover:underline">#{latest.number.toLocaleString("en-US")}</Link>, produced <TimeAgo ts={latest.timestamp} />
+                  </span>
+                )}
+                <LiveStatus
+                  testId="latest-live-status"
+                  network={network}
+                  host={latest?.source.rpcHost}
+                  fetchedAt={latest?.source.fetchedAt}
+                  updatedAt={lb.updatedAt}
+                  refreshing={lb.refreshing}
+                  error={lb.error}
+                  hasData={!!latest}
+                  pollMs={8000}
+                  onRetry={lb.reload}
+                />
+              </>
+            }
             actions={
               <Link href={withNetwork("/transactions", network)} className="text-[13px] font-medium text-accent-text hover:underline">
                 View all
               </Link>
             }
           >
-            {latest ? <BlockTxList block={latest} network={network} limit={6} /> : <LoadingBlock rows={5} />}
+            {latest ? (
+              <BlockTxList block={latest} network={network} limit={6} />
+            ) : lb.error ? (
+              <ErrorState title="Latest transactions unavailable" message={lb.error.message} code={lb.error.code} onRetry={lb.reload} />
+            ) : (
+              <LoadingBlock rows={5} label="Loading the latest block" />
+            )}
           </Panel>
         </div>
 

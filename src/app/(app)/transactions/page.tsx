@@ -9,11 +9,13 @@ import { hrefBlock, useNetwork } from "@/lib/client/network";
 import { useApi } from "@/lib/client/useApi";
 import type { BlockReport } from "@/lib/services/block";
 import { RecentLookups } from "@/components/investigation/RecentLookups";
+import { LiveStatus } from "@/components/ui/LiveStatus";
 
 export default function TransactionsPage() {
   const network = useNetwork();
   const [paused, setPaused] = useState(false);
-  const { data: b, error, loading, reload } = useApi<BlockReport>(`/api/v1/block/latest?network=${network}`, { pollMs: paused ? undefined : 5000 });
+  const api = useApi<BlockReport>(`/api/v1/block/latest?network=${network}`, { pollMs: paused ? undefined : 5000 });
+  const { data: b, error, loading, reload } = api;
   return (
     <>
       <PageHeader
@@ -34,11 +36,36 @@ export default function TransactionsPage() {
       <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_340px]">
         <Panel
           title={b ? <>Latest block <Link className="tabular text-accent-text hover:underline" href={hrefBlock(b.number, network)}>#{b.number.toLocaleString("en-US")}</Link></> : "Latest block"}
-          description={b ? <TimeAgo ts={b.timestamp} /> : undefined}
+          description={
+            <>
+              {b && (
+                <span className="mb-1 block">
+                  Produced <TimeAgo ts={b.timestamp} />
+                </span>
+              )}
+              <LiveStatus
+                testId="tx-feed-live-status"
+                network={network}
+                host={b?.source.rpcHost}
+                fetchedAt={b?.source.fetchedAt}
+                updatedAt={api.updatedAt}
+                refreshing={api.refreshing}
+                error={error}
+                hasData={!!b}
+                pollMs={5000}
+                paused={paused}
+                onRetry={reload}
+              />
+            </>
+          }
         >
-          {error && <ErrorState message={error.message} code={error.code} onRetry={reload} />}
-          {loading && !b && <LoadingBlock rows={8} />}
-          {b && <BlockTxList block={b} network={network} />}
+          {error && !b && <ErrorState title="Latest block unavailable" message={error.message} code={error.code} onRetry={reload} />}
+          {loading && !b && <LoadingBlock rows={8} label="Loading the latest block" />}
+          {b && (
+            <div className={error ? "opacity-60" : undefined}>
+              <BlockTxList block={b} network={network} />
+            </div>
+          )}
         </Panel>
         <Panel title="Recently investigated">
           <RecentLookups kind="tx" />

@@ -70,3 +70,14 @@ export function explorerLink(
 ): string {
   return `${NETWORKS[network].explorerUrl}/${kind}/${id}`;
 }
+
+/** Robinhood's public RPC hosts. Any other host is an operator override and is labelled as such in the UI. */
+export const OFFICIAL_RPC_HOSTS: Record<NetworkId, string> = {
+  mainnet: "rpc.mainnet.chain.robinhood.com",
+  testnet: "rpc.testnet.chain.robinhood.com",
+};
+
+export function rpcSourceLabel(network: NetworkId, host: string): { official: boolean; label: string } {
+  const official = host === OFFICIAL_RPC_HOSTS[network];
+  return { official, label: official ? "Robinhood public RPC" : "Operator-configured RPC (not the Robinhood public endpoint)" };
+}

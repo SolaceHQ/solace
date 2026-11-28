@@ -36,3 +36,36 @@ test("mobile asset flow is an ordered step list with an inspector", async ({ pag
   await expect(page.getByTestId("flow-inspector").getByText("Zero address (mint)")).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
 });
+
+// Bottom navigation must never cover page content: at the end of every core page the last
+// interactive element sits fully above the fixed bar, on a small phone and a short landscape viewport.
+for (const vp of [
+  { name: "small phone", width: 360, height: 640 },
+  { name: "short landscape", width: 740, height: 360 },
+]) {
+  test.describe(`bottom navigation clearance (${vp.name})`, () => {
+    test.use({ viewport: { width: vp.width, height: vp.height } });
+    for (const path of ["/", "/investigations", "/transactions", "/wallets", `/tx/${TX.v3swap}`]) {
+      test(`content clears the bottom bar on ${path.slice(0, 12)}`, async ({ page }) => {
+        await page.goto(`${path}?network=mainnet`);
+        if (path.startsWith("/tx/")) await expect(page.getByTestId("timeline")).toBeVisible({ timeout: 30_000 });
+        else await expect(page.locator("main h1")).toBeVisible();
+        const r = await page.evaluate(async () => {
+          window.scrollTo(0, document.documentElement.scrollHeight);
+          await new Promise((res) => setTimeout(res, 300));
+          const nav = document.querySelector('nav[aria-label="Primary mobile"]')!.getBoundingClientRect();
+          const els = [...document.querySelectorAll("#main button, #main a, #main [role=tab], #main input")].filter((e) => (e as HTMLElement).offsetParent);
+          const bottom = Math.max(...els.map((e) => e.getBoundingClientRect().bottom));
+          return { navTop: nav.top, navHeight: nav.height, bottom };
+        });
+        expect(r.navHeight).toBeGreaterThanOrEqual(44);
+        expect(r.bottom).toBeLessThanOrEqual(r.navTop);
+      });
+    }
+    test("New investigation opens search on mobile", async ({ page }) => {
+      await page.goto("/?network=mainnet");
+      await page.getByRole("button", { name: "New investigation" }).click();
+      await expect(page.getByRole("dialog", { name: "Search" })).toBeVisible();
+    });
+  });
+}

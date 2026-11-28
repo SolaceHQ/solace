@@ -10,7 +10,7 @@ import { CopyButton, ExternalLink, cx } from "./primitives";
 import { TokenBadge } from "./TokenBadge";
 
 const PROV: Record<Provenance, { label: string; icon: typeof ShieldCheck; cls: string; help: string }> = {
-  verified: { label: "Verified", icon: ShieldCheck, cls: "text-accent-text bg-accent-soft", help: "Read directly from Robinhood Chain." },
+  verified: { label: "Verified", icon: ShieldCheck, cls: "text-accent-text bg-accent-soft", help: "Raw on-chain data read directly from Robinhood Chain over RPC (block, transaction, receipt or event log)." },
   derived: { label: "Derived", icon: Sigma, cls: "text-info bg-info-soft", help: "Computed deterministically from verified chain data." },
   inferred: { label: "Inferred", icon: Lightbulb, cls: "text-warn bg-warn-soft", help: "Interpretation of verified data. See evidence and confidence." },
   indexed: { label: "Indexed", icon: Database, cls: "text-ink-2 bg-surface-2 ring-1 ring-inset ring-line-strong", help: "Reported by a third-party index (Alchemy). Not independently confirmed on chain." },

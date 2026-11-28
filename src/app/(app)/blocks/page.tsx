@@ -8,13 +8,15 @@ import { hrefBlock, useNetwork } from "@/lib/client/network";
 import { useApi } from "@/lib/client/useApi";
 import type { NetworkStatus } from "@/lib/services/network";
 import { useRouter } from "next/navigation";
+import { LiveStatus } from "@/components/ui/LiveStatus";
 
 export default function BlocksPage() {
   const network = useNetwork();
   const router = useRouter();
   const [paused, setPaused] = useState(false);
   const [num, setNum] = useState("");
-  const { data, error, loading, reload } = useApi<NetworkStatus>(`/api/v1/network?network=${network}`, { pollMs: paused ? undefined : 4000 });
+  const api = useApi<NetworkStatus>(`/api/v1/network?network=${network}`, { pollMs: paused ? undefined : 4000 });
+  const { data, error, loading, reload } = api;
   return (
     <>
       <PageHeader
@@ -28,9 +30,29 @@ export default function BlocksPage() {
         }
       />
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_320px]">
-        <Panel title="Recent blocks" description={paused ? "Paused" : "Refreshing every 4 seconds while this tab is visible"}>
-          {error && <ErrorState message={error.message} code={error.code} onRetry={reload} />}
-          {loading && !data && <LoadingBlock rows={10} />}
+        <Panel
+          title="Recent blocks"
+          description={
+            <>
+              <span className="mb-1 block">{paused ? "Paused" : "Refreshing every 4 seconds while this tab is visible"}</span>
+              <LiveStatus
+                testId="blocks-live-status"
+                network={network}
+                host={data?.rpcHost}
+                fetchedAt={data?.fetchedAt}
+                updatedAt={api.updatedAt}
+                refreshing={api.refreshing}
+                error={error}
+                hasData={!!data}
+                pollMs={4000}
+                paused={paused}
+                onRetry={reload}
+              />
+            </>
+          }
+        >
+          {error && !data && <ErrorState title="Blocks unavailable" message={error.message} code={error.code} onRetry={reload} />}
+          {loading && !data && <LoadingBlock rows={10} label="Loading recent blocks" />}
           {data && (
             <ul className="divide-y divide-line rounded-lg border border-line">
               {data.recentBlocks.map((b) => (

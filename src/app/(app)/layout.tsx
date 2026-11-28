@@ -10,7 +10,7 @@ function ShellFallback() {
         <Logo />
       </aside>
       <header className="h-16 border-b border-line" />
-      <main className="mx-auto max-w-[1400px] px-4 pt-6 sm:px-6 lg:px-8" aria-busy>
+      <main className="pb-mobile-nav mx-auto max-w-[1400px] px-4 pt-6 sm:px-6 lg:px-8" aria-busy>
         <div className="skeleton h-8 w-72" />
         <div className="skeleton mt-6 h-40 w-full" />
       </main>

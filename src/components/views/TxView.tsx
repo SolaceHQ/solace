@@ -3,13 +3,14 @@ import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Download, Link2 } from "lucide-react";
-import { explorerLink, NETWORKS } from "@/config/chains";
+import { explorerLink, NETWORKS, rpcSourceLabel } from "@/config/chains";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { AddressLink, Mono, ProvenanceBadge, StatusBadge, TimeAgo, TokenAmount } from "@/components/ui/data";
 import { Button, CopyButton, ErrorState, ExternalLink, KV, LoadingBlock, Menu, Panel, Skeleton, TabPanel, Tabs } from "@/components/ui/primitives";
 import { AssetFlow, CallData, Entities, Events, Interpretations, Timeline } from "@/components/investigation/TxSections";
 import { RelatedTransactions } from "@/components/investigation/RelatedTransactions";
 import { FinalityPanel } from "@/components/investigation/FinalityPanel";
+import { TxProvenanceBar } from "@/components/investigation/TxProvenanceBar";
 import { SaveInvestigation } from "@/components/investigation/SaveInvestigation";
 import { hrefBlock, useNetwork } from "@/lib/client/network";
 import { findInvestigation, recordHistory, useInvestigations } from "@/lib/client/storage";
@@ -123,6 +124,8 @@ export function TxView() {
 
       {loading && !r && <TxSkeleton />}
 
+      {r && <TxProvenanceBar r={r} network={network} />}
+
       {r && (
         <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_340px]">
           <div className="min-w-0 space-y-5">
@@ -131,7 +134,7 @@ export function TxView() {
                 <p className="whitespace-pre-wrap text-sm text-ink-2">{saved.note}</p>
               </Panel>
             )}
-            <Panel title="What happened" description="Interpretations reconstructed from verified chain data, with confidence and evidence.">
+            <Panel title="What happened" description="Inferred interpretations built from the transaction's on-chain receipt and logs. Each shows its evidence and confidence; it is not itself on-chain data.">
               <Interpretations items={r.interpretations} network={network} r={r} onEvidence={jumpToLog} />
             </Panel>
 
@@ -247,6 +250,7 @@ export function TxView() {
               <dl className="space-y-3 text-[13px]">
                 <KV label="RPC">
                   <Mono>{r.source.rpcHost}</Mono>
+                  <span className="block text-[12px] text-ink-3">{rpcSourceLabel(network, r.source.rpcHost).label}</span>
                 </KV>
                 <KV label="Chain ID">
                   {r.chainId} ({n.name})
