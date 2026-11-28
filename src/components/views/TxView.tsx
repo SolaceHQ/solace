@@ -8,6 +8,7 @@ import { PageHeader } from "@/components/layout/PageHeader";
 import { AddressLink, Mono, ProvenanceBadge, StatusBadge, TimeAgo, TokenAmount } from "@/components/ui/data";
 import { Button, CopyButton, ErrorState, ExternalLink, KV, LoadingBlock, Menu, Panel, Skeleton, TabPanel, Tabs } from "@/components/ui/primitives";
 import { AssetFlow, CallData, Entities, Events, Interpretations, Timeline } from "@/components/investigation/TxSections";
+import { RelatedTransactions } from "@/components/investigation/RelatedTransactions";
 import { FinalityPanel } from "@/components/investigation/FinalityPanel";
 import { SaveInvestigation } from "@/components/investigation/SaveInvestigation";
 import { hrefBlock, useNetwork } from "@/lib/client/network";
@@ -109,6 +110,7 @@ export function TxView() {
                   { id: "entities", label: "Entities", count: r.entities.length },
                   { id: "events", label: "Events", count: r.logs.length },
                   { id: "call", label: "Call data" },
+                  { id: "related", label: "Related" },
                 ]}
                 className="mb-5"
               />
@@ -130,6 +132,11 @@ export function TxView() {
               {tab === "events" && (
                 <TabPanel id="events">
                   <Events r={r} network={network} highlight={highlight} />
+                </TabPanel>
+              )}
+              {tab === "related" && (
+                <TabPanel id="related">
+                  <RelatedTransactions hash={hash} network={network} tokens={r.tokens} onEvidence={jumpToLog} />
                 </TabPanel>
               )}
               {tab === "call" && (

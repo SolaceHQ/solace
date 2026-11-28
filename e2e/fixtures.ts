@@ -6,6 +6,8 @@ export const TX = {
   stock: "0x4a33542b9e45ca363af50f3daf3f03c14f80a5f249a6e00ec407800077a2ca00",
   busy: "0x1fe9abbd12347a8e93115c3d8c356bbb424ad254186f783191d6ff19c6260d26",
   impostorUsdg: "0xed69049a5c432449b0ce5318c002256204bc029812af795a9aca3fd534a3ccc2",
+  v3swap: "0x6780a6f519cba9f789b3d444c6feeb0780bfdd9edc1a44a2eddf3b7b783a3266",
+  approval: "0xbf41ed0ff12ecb9e5dca882f337cf1e113ba7e6ebf72bdc72a8fab712f278b48",
 };
 export const TOKENS = {
   nvda: "0xd0601ce157db5bdc3162bbac2a2c8af5320d9eec",

@@ -46,7 +46,7 @@ Finality: Robinhood's three stages (soft, posted to Ethereum, Ethereum finality)
 
 Token identity: official status is decided by contract address against Robinhood's docs and asset registry, cross-checked on-chain (`uid()`, `symbol()`); look-alikes are flagged (`src/lib/tokens`).
 
-Public RPC constraints (measured): no `debug_*`/`trace_*`, `eth_getLogs` max 30,000 blocks without an address filter (10,000,000 with one), max 10,000 results, rate limited, no historical state.
+Public RPC constraints (measured): no `debug_*`/`trace_*`, no `eth_getTransactionBySenderAndNonce`, `eth_getLogs` max 30,000 blocks without an address filter (10,000,000 with one, but 100,000 when a topic position has several OR values), max 10,000 results, rate limited, no historical state.
 
 ## Testing
 

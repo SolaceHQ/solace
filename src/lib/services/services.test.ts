@@ -14,6 +14,7 @@ import { blockReport } from "./block";
 import { networkStatus } from "./network";
 import { resolveOfficial, tokenReport } from "./token";
 import { finalityFor } from "./finality";
+import { relatedTransactions } from "./related";
 import { getHead } from "@/lib/chain/reads";
 import { resetRegistry } from "@/lib/tokens/registry";
 
@@ -181,6 +182,42 @@ describe("finality service (recorded mainnet)", () => {
     const n = session.calls.length;
     await finalityFor("mainnet", 124_901_239);
     expect(session.calls.length).toBe(n);
+  });
+});
+
+describe("related transactions (recorded mainnet)", () => {
+  it("links a router swap to the approval that enabled it and to earlier activity in the same pool", async () => {
+    session = useCassette(join(dir, "related-v3swap.json"), "Related: V3 two-hop swap");
+    const r = await relatedTransactions("mainnet", "0x6780a6f519cba9f789b3d444c6feeb0780bfdd9edc1a44a2eddf3b7b783a3266");
+    const a = r.relationships.find((x) => x.type === "approval-enabled");
+    expect(a?.tx.startsWith("0x0d8ab553e0")).toBe(true); // latest approval to the router before this spend
+    expect(a?.confidence).toBe("high");
+    expect(a?.provenance).toBe("inferred");
+    expect(r.relationships.some((x) => x.type === "pool-state-before" && x.provenance === "derived")).toBe(true);
+    expect(r.relationships.every((x) => x.evidence.length > 0 && x.rationale.length > 20)).toBe(true);
+    expect(session.calls.length).toBeLessThanOrEqual(260);
+  });
+  it("links an approval to the later transaction that used it", async () => {
+    session = useCassette(join(dir, "related-approval.json"), "Related: approval then use");
+    const r = await relatedTransactions("mainnet", "0xbf41ed0ff12ecb9e5dca882f337cf1e113ba7e6ebf72bdc72a8fab712f278b48");
+    const u = r.relationships.find((x) => x.type === "approval-used");
+    expect(u?.tx.startsWith("0x6ef0047433")).toBe(true);
+    expect(u?.direction).toBe("after");
+  });
+  it("links transactions acting on the same V3 liquidity position as verified", async () => {
+    session = useCassette(join(dir, "related-lp.json"), "Related: LP position #365485");
+    const r = await relatedTransactions("mainnet", "0xb6ff596ccd47858fb45eb85f91a7aa8cf1de581cc4e13dfcc71a25524821d66d");
+    const lp = r.relationships.filter((x) => x.type === "lp-position");
+    expect(lp.length).toBeGreaterThan(0);
+    expect(lp.every((x) => x.provenance === "verified")).toBe(true);
+    expect(lp.some((x) => x.summary.includes("#365485"))).toBe(true);
+  });
+  it("links a later swap in the same pool and block as a state dependency", async () => {
+    session = useCassette(join(dir, "related-arbitrage.json"), "Related: executor route");
+    const r = await relatedTransactions("mainnet", "0x2ca9cf546fe60e5305e089537d2f5a30f5c3d9f3d23c9dcd07fe42f6a3241158");
+    const after = r.relationships.find((x) => x.type === "pool-state-after");
+    expect(after?.at.block).toBe(124_901_239);
+    expect(r.limitations.join(" ")).toMatch(/nonce/);
   });
 });
 
