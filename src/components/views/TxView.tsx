@@ -12,9 +12,9 @@ import { RelatedTransactions } from "@/components/investigation/RelatedTransacti
 import { FinalityPanel } from "@/components/investigation/FinalityPanel";
 import { SaveInvestigation } from "@/components/investigation/SaveInvestigation";
 import { hrefBlock, useNetwork } from "@/lib/client/network";
-import { useApi } from "@/lib/client/useApi";
 import { findInvestigation, recordHistory, useInvestigations } from "@/lib/client/storage";
-import { download, txReportMarkdown } from "@/lib/client/report";
+import { download, txExportJson, txReportMarkdown, type ExportFinality, type ExportRelated, type Section, type TxExportExtras } from "@/lib/client/report";
+import { apiGet, useApi, type ApiFailure } from "@/lib/client/useApi";
 import { formatAmount, formatUtc } from "@/lib/format/units";
 import type { TxReconstruction } from "@/lib/reconstruct/types";
 
@@ -33,6 +33,28 @@ export function TxView() {
     if (r) recordHistory({ kind: "tx", ref: r.hash, network, title: r.interpretations[0]?.summary ?? "Transaction" });
   }, [r, network]);
 
+
+  const [exporting, setExporting] = useState<string | null>(null);
+  /** Fetch finality and related data at export time; failures become explicit "unavailable" sections. */
+  const exportWith = async (write: (x: TxExportExtras) => void) => {
+    if (!r) return;
+    setExporting("Preparing export: checking finality and related transactions…");
+    const section = async <T,>(url: string): Promise<Section<T>> => {
+      try {
+        return { status: "included", data: await apiGet<T>(url) };
+      } catch (e) {
+        return { status: "unavailable", reason: (e as ApiFailure)?.message ?? "Request failed." };
+      }
+    };
+    const [finality, related] = await Promise.all([
+      section<ExportFinality>(`/api/v1/finality/${r.block.number}?network=${network}`),
+      section<ExportRelated>(`/api/v1/tx/${hash}/related?network=${network}`),
+    ]);
+    write({ finality, related });
+    const missing = [finality.status === "unavailable" && "finality", related.status === "unavailable" && "related transactions"].filter(Boolean);
+    setExporting(missing.length ? `Exported. Unavailable sections are marked in the file: ${missing.join(", ")}.` : "Exported with finality and related transactions.");
+    setTimeout(() => setExporting(null), 5000);
+  };
 
   const jumpToLog = (i: number) => {
     setTab("events");
@@ -74,8 +96,16 @@ export function TxView() {
                 label="Export"
                 icon={<Download className="size-3.5" strokeWidth={1.75} />}
                 items={[
-                  { label: "Markdown report", hint: "Readable report with evidence", onSelect: () => download(`solace-tx-${hash.slice(0, 12)}.md`, txReportMarkdown(r, saved?.note), "text/markdown") },
-                  { label: "JSON reconstruction", hint: "Full machine-readable output", onSelect: () => download(`solace-tx-${hash.slice(0, 12)}.json`, JSON.stringify(r, null, 2), "application/json") },
+                  {
+                    label: "Markdown report",
+                    hint: "Report with finality and related transactions",
+                    onSelect: () => exportWith((x) => download(`solace-tx-${hash.slice(0, 12)}.md`, txReportMarkdown(r, saved?.note, x), "text/markdown")),
+                  },
+                  {
+                    label: "JSON investigation",
+                    hint: "Reconstruction, finality and related data",
+                    onSelect: () => exportWith((x) => download(`solace-tx-${hash.slice(0, 12)}.json`, JSON.stringify(txExportJson(r, x, saved?.note), null, 2), "application/json")),
+                  },
                 ]}
               />
               <SaveInvestigation kind="tx" refId={hash} network={network} defaultTitle={r.interpretations[0]?.summary ?? `Transaction ${hash.slice(0, 10)}`} summary={r.interpretations[0]?.summary ?? ""} />
@@ -84,6 +114,11 @@ export function TxView() {
         }
       />
 
+      {exporting && (
+        <p role="status" aria-live="polite" className="mb-4 rounded-lg border border-line bg-surface px-4 py-2 text-[13px] text-ink-2" data-testid="export-status">
+          {exporting}
+        </p>
+      )}
       {error && <ErrorState title={error.code === "NOT_FOUND" ? "Transaction not found" : "Reconstruction failed"} message={error.message} code={error.code} onRetry={error.code === "NOT_FOUND" ? undefined : reload} />}
 
       {loading && !r && <TxSkeleton />}

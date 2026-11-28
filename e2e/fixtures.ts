@@ -16,13 +16,16 @@ export const TOKENS = {
 export const EXECUTOR = "0xbce4db078e159fb0a75bd5c69421e17486aa68bb";
 
 /** Every test fails on uncaught page errors or console errors (including CSP violations). */
-export const test = base.extend<{ consoleErrors: string[] }>({
+export const test = base.extend<{ consoleErrors: string[]; expectedConsoleErrors: RegExp[] }>({
+  /** Per-test opt-in for console errors a test provokes on purpose (e.g. a simulated 503). */
+  expectedConsoleErrors: [[], { option: true }],
   consoleErrors: [
-    async ({ page }, use) => {
+    async ({ page, expectedConsoleErrors }, use) => {
       const errors: string[] = [];
       page.on("pageerror", (e) => errors.push(`pageerror: ${e.message}`));
       page.on("console", (m) => {
-        if (m.type() === "error" && !/status of 404/.test(m.text())) errors.push(m.text());
+        const t = m.text();
+        if (m.type() === "error" && !/status of 404/.test(t) && !expectedConsoleErrors.some((re) => re.test(t))) errors.push(t);
       });
       await use(errors);
       expect(errors, "console errors").toEqual([]);
