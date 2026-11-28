@@ -24,3 +24,14 @@ test("mobile investigation pages have no horizontal overflow", async ({ page }) 
   await expect(page.getByText("Scan coverage")).toBeVisible({ timeout: 30_000 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
 });
+
+test("mobile asset flow is an ordered step list with an inspector", async ({ page }) => {
+  await openTx(page, TX.arbitrage);
+  await page.getByRole("tab", { name: /Asset flow/ }).click();
+  const list = page.getByRole("list", { name: "Asset movements in execution order" });
+  await expect(list).toBeVisible();
+  await expect(list.locator("li")).toHaveCount(6);
+  await list.locator('button[data-row-kind="mint"]').click();
+  await expect(page.getByTestId("flow-inspector").getByText("Zero address (mint)")).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+});

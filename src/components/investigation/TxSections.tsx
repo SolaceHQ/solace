@@ -8,6 +8,7 @@ import { Badge, Button, EmptyState, cx } from "@/components/ui/primitives";
 import { formatAmount } from "@/lib/format/units";
 import { RichText } from "./RichText";
 import { groupSteps } from "@/lib/reconstruct/steps";
+import { AssetFlowDiagram } from "./AssetFlowDiagram";
 
 const STEP_ICON: Record<ExecutionStep["kind"], typeof Play> = {
   origin: Play,
@@ -203,7 +204,7 @@ export function Timeline({ r, network, onEvidence }: { r: TxReconstruction; netw
   );
 }
 
-export function AssetFlow({ r, network }: { r: TxReconstruction; network: NetworkId }) {
+export function AssetFlow({ r, network, onEvidence }: { r: TxReconstruction; network: NetworkId; onEvidence: (i: number) => void }) {
   const [q, setQ] = useState("");
   const native = "ETH";
   const transfers = useMemo(() => {
@@ -227,13 +228,15 @@ export function AssetFlow({ r, network }: { r: TxReconstruction; network: Networ
   if (!r.transfers.length) {
     return (
       <EmptyState title="No asset movements reconstructed" icon={<ArrowRightLeft className="size-6" strokeWidth={1.5} />}>
-        {r.status === "reverted" ? "Reverted transactions do not move assets." : "No native value and no token transfer events. Internal ETH transfers are not visible without tracing."}
+        {r.status === "reverted" ? "Reverted transactions do not move assets. Only the network fee was charged." : "No native value and no token transfer events. Internal ETH transfers are not visible without tracing."}
       </EmptyState>
     );
   }
 
   return (
     <div className="space-y-6">
+      <AssetFlowDiagram r={r} network={network} onEvidence={onEvidence} />
+      <h3 className="border-t border-line pt-5 text-sm font-semibold text-ink">Table view</h3>
       {r.pools.length > 0 && (
         <section>
           <h3 className="mb-2 flex items-center gap-2 text-sm font-semibold text-ink">

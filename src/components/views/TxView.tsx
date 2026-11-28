@@ -121,7 +121,7 @@ export function TxView() {
               )}
               {tab === "flow" && (
                 <TabPanel id="flow">
-                  <AssetFlow r={r} network={network} />
+                  <AssetFlow r={r} network={network} onEvidence={jumpToLog} />
                 </TabPanel>
               )}
               {tab === "entities" && (
