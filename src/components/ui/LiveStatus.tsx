@@ -32,6 +32,24 @@ const TEXT: Record<LiveState, { label: string; dot: string; cls: string }> = {
   unavailable: { label: "Unavailable", dot: "bg-danger", cls: "text-danger" },
 };
 
+/** Why the primary RPC was bypassed, in plain words. Codes come from the API's typed errors. */
+export function fallbackReasonText(code: string): string {
+  if (code === "TIMEOUT") return "did not respond in time";
+  if (code === "RATE_LIMITED") return "was rate limiting requests";
+  return "could not be reached or returned an error";
+}
+
+/**
+ * Age reference for "Updated …": the earlier of when this view received the data and when the server
+ * retrieved it (it may have been served from a short server cache). If the clocks disagree, the earlier
+ * time wins, so data is never presented as fresher than it is.
+ */
+export function dataTime(updatedAt: number | null, fetchedAt?: string | null): number | null {
+  if (updatedAt === null) return null;
+  const server = fetchedAt ? Date.parse(fetchedAt) : Number.NaN;
+  return Number.isFinite(server) ? Math.min(updatedAt, server) : updatedAt;
+}
+
 function ago(ms: number) {
   const s = Math.max(0, Math.round(ms / 1000));
   if (s < 60) return `${s}s ago`;
@@ -43,6 +61,7 @@ function ago(ms: number) {
 export function LiveStatus({
   network,
   host,
+  fallbackReason,
   fetchedAt,
   updatedAt,
   refreshing,
@@ -52,9 +71,12 @@ export function LiveStatus({
   paused,
   onRetry,
   testId,
+  errorShownAbove,
 }: {
   network: NetworkId;
   host?: string | null;
+  /** Set when a fallback RPC served the data: the primary's error code. */
+  fallbackReason?: string | null;
   /** Server retrieval time from the response (ISO). */
   fetchedAt?: string | null;
   updatedAt: number | null;
@@ -65,6 +87,12 @@ export function LiveStatus({
   paused?: boolean;
   onRetry?: () => void;
   testId?: string;
+  /**
+   * The same failure is already reported, with its Retry, by a status line above (e.g. one rate limit
+   * hitting two requests on a page). This line then keeps its state but points there instead of
+   * repeating the message, and offers no second Retry.
+   */
+  errorShownAbove?: boolean;
 }) {
   const [now, setNow] = useState<number | null>(null);
   useEffect(() => {
@@ -75,27 +103,43 @@ export function LiveStatus({
     return () => clearInterval(id);
   }, []);
   const state = liveState({ hasData, error: !!error, refreshing, updatedAt, pollMs, paused, now: now ?? updatedAt ?? 0 });
+  const dataAt = dataTime(updatedAt, fetchedAt);
   const t = TEXT[state];
   const src = host ? rpcSourceLabel(network, host) : null;
   return (
-    <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-[12px] text-ink-3" data-testid={testId} data-state={state} role="status" aria-live="polite">
+    <div
+      className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-[12px] text-ink-3"
+      data-testid={testId}
+      data-state={state}
+      data-source={hasData ? (fallbackReason ? "fallback" : "primary") : undefined}
+      role="status"
+      aria-live="polite"
+    >
       <span className={cx("inline-flex items-center gap-1.5 font-medium", t.cls)}>
         <span className={cx("size-2 rounded-full", t.dot)} aria-hidden />
         {t.label}
       </span>
-      {updatedAt !== null && now !== null && (
+      {dataAt !== null && now !== null && (
         <span className="tabular" title={fetchedAt ? `Retrieved by the server at ${new Date(fetchedAt).toLocaleString()}` : undefined}>
-          Updated {ago(now - updatedAt)}
+          Updated {ago(now - dataAt)}
         </span>
       )}
-      {state === "stale" && <span>{error ? `Refresh failed: ${error.message}` : "Refresh overdue."} Values below are not current.</span>}
-      {state === "unavailable" && error && <span>{error.message}</span>}
-      {src && (
-        <span className={cx("min-w-0 truncate", !src.official && "font-medium text-warn")} title={host ?? undefined}>
-          · {src.official ? host : `${src.label}: ${host}`}
-        </span>
+      {state === "stale" && (
+        <span>{error ? (errorShownAbove ? "Refresh failed (see the status above)." : `Refresh failed: ${error.message}`) : "Refresh overdue."} Values below are not current.</span>
       )}
-      {onRetry && (state === "stale" || state === "unavailable") && (
+      {state === "unavailable" && error && <span>{errorShownAbove ? "Could not be loaded (see the status above)." : error.message}</span>}
+      {src && fallbackReason ? (
+        <span className="min-w-0 font-medium text-warn" title={host ?? undefined}>
+          · Fallback source: {host}. The primary RPC {fallbackReasonText(fallbackReason)}.
+        </span>
+      ) : (
+        src && (
+          <span className={cx("min-w-0 truncate", !src.official && "font-medium text-warn")} title={host ?? undefined}>
+            · {src.official ? host : `${src.label}: ${host}`}
+          </span>
+        )
+      )}
+      {onRetry && !(errorShownAbove && error) && (state === "stale" || state === "unavailable") && (
         <button onClick={onRetry} className="inline-flex items-center gap-1 rounded px-1 font-medium text-ink-2 hover:bg-surface-2 hover:text-ink">
           <RotateCw className="size-3" strokeWidth={1.75} aria-hidden /> Retry
         </button>

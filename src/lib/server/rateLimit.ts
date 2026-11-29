@@ -14,7 +14,12 @@
  * Buckets may go negative: requests are post-charged for the upstream work they
  * caused, and a client in debt is refused until it refills.
  * In-memory: effective per instance; use a shared store when horizontally scaled.
+ *
+ * On Vercel: SOLACE_CLIENT_IP_HEADER=x-vercel-forwarded-for (see docs/deployment.md).
  */
+import { createHmac, randomBytes } from "node:crypto";
+import { isIP } from "node:net";
+
 interface Bucket {
   tokens: number;
   updated: number;
@@ -54,27 +59,54 @@ export function chargeExtra(clientKey: string, cost: number): void {
   bucket(clientKey).tokens -= cost;
 }
 
-const IPV4 = /^(\d{1,3}\.){3}\d{1,3}$/;
-const IPV6 = /^[0-9a-f:]{2,45}$/i;
-const validIp = (s: string) => IPV4.test(s) || (s.includes(":") && IPV6.test(s));
+/**
+ * Bucket keys never hold a raw IP: a keyed hash with a per-process random salt (the IPv4 space is
+ * small, so an unsalted hash would be reversible). Buckets are in-memory and per-process anyway.
+ */
+const SALT = randomBytes(32);
+const ipKey = (ip: string) => `ip:${createHmac("sha256", SALT).update(ip.toLowerCase()).digest("hex").slice(0, 32)}`;
 
+/** One warning per process and reason, never with the header value (it is a client IP). */
+const warned = new Set<string>();
+function warnOnce(reason: "missing" | "malformed", header: string) {
+  if (warned.has(reason)) return;
+  warned.add(reason);
+  console.warn(`[ratelimit] ${header} is configured but the request's value was ${reason}; using the shared bucket`);
+}
+
+/**
+ * Client identity for rate limiting. The header NAME comes only from server configuration
+ * (SOLACE_CLIENT_IP_HEADER), never from the request. Its VALUE must be exactly one valid IP:
+ *  - x-forwarded-for: the entry appended by the trusted proxy (SOLACE_TRUSTED_PROXY_HOPS from the end);
+ *  - any other header (x-vercel-forwarded-for, x-real-ip, cf-connecting-ip): a single IP; a list is
+ *    treated as malformed, because nothing says which entry would be trustworthy.
+ * Absent, empty or malformed values fall back to the shared bucket: strict, but never a bypass.
+ */
 export function clientKeyFrom(req: Request): string {
   const header = process.env.SOLACE_CLIENT_IP_HEADER?.trim().toLowerCase();
   if (!header) return "shared";
-  const raw = req.headers.get(header);
-  if (!raw) return "shared";
+  const raw = req.headers.get(header)?.trim();
+  if (!raw) {
+    warnOnce("missing", header);
+    return "shared";
+  }
   let ip: string | undefined;
   if (header === "x-forwarded-for") {
     const parts = raw.split(",").map((p) => p.trim()).filter(Boolean);
     const hops = Math.max(1, Number(process.env.SOLACE_TRUSTED_PROXY_HOPS) || 1);
     ip = parts[parts.length - hops];
   } else {
-    ip = raw.split(",")[0]?.trim();
+    ip = raw.includes(",") ? undefined : raw;
   }
-  return ip && validIp(ip) ? `ip:${ip.toLowerCase()}` : "shared";
+  if (!ip || ip.length > 45 || isIP(ip) === 0) {
+    warnOnce("malformed", header);
+    return "shared";
+  }
+  return ipKey(ip);
 }
 
 /** Test hook. */
 export function resetRateLimits() {
   buckets.clear();
+  warned.clear();
 }

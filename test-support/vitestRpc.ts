@@ -1,9 +1,10 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
+import { fileURLToPath } from "node:url";
 import { vi } from "vitest";
 import { emptyCassette, serveRpc, type Cassette, type NetworkKey } from "./cassette";
 
-export const REGISTRY_FIXTURE = new URL("../src/lib/tokens/__fixtures__/rhj-assets.json", import.meta.url).pathname;
+export const REGISTRY_FIXTURE = fileURLToPath(new URL("../src/lib/tokens/__fixtures__/rhj-assets.json", import.meta.url));
 
 const RPC_HOSTS: Record<string, NetworkKey> = {
   "rpc.mainnet.chain.robinhood.com": "mainnet",

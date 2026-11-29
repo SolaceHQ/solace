@@ -2,9 +2,10 @@
 import Link from "next/link";
 import { Activity, Blocks, Fuel, Gauge, Plus, ShieldCheck } from "lucide-react";
 import { NETWORKS } from "@/config/chains";
+import { LIVE_POLL_MS } from "@/config/polling";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { ProvenanceBadge, TimeAgo } from "@/components/ui/data";
-import { Button, EmptyState, ErrorState, LoadingBlock, Panel, Skeleton, cx } from "@/components/ui/primitives";
+import { Button, EmptyState, LoadingBlock, Panel, Skeleton, cx } from "@/components/ui/primitives";
 import { LiveStatus } from "@/components/ui/LiveStatus";
 import { BlockTxList } from "@/components/investigation/BlockTxList";
 import { RecentLookups } from "@/components/investigation/RecentLookups";
@@ -88,10 +89,17 @@ function BlockChart({ status }: { status: NetworkStatus }) {
 export default function OverviewPage() {
   const network = useNetwork();
   const n = NETWORKS[network];
-  const net = useApi<NetworkStatus>(`/api/v1/network?network=${network}`, { pollMs: 6000 });
+  const net = useApi<NetworkStatus>(`/api/v1/network?network=${network}`, { pollMs: LIVE_POLL_MS.network });
   const { data: s, error, loading, reload } = net;
-  const lb = useApi<BlockReport>(`/api/v1/block/latest?network=${network}`, { pollMs: 8000 });
+  const lb = useApi<BlockReport>(`/api/v1/block/latest?network=${network}`, { pollMs: LIVE_POLL_MS.latestBlock });
   const latest = lb.data;
+  // One failure (typically a rate limit) hitting both live requests is reported once, by the page status,
+  // whose Retry then reloads both. Different failures keep their own message and Retry.
+  const sameFailure = !!error && !!lb.error && error.code === lb.error.code && error.message === lb.error.message;
+  const retryLive = () => {
+    reload();
+    if (sameFailure) lb.reload();
+  };
   const stale = !!s && !!error;
   const none = !s && !loading;
   const investigations = useInvestigations();
@@ -115,20 +123,16 @@ export default function OverviewPage() {
           testId="network-live-status"
           network={network}
           host={s?.rpcHost}
+          fallbackReason={s?.fallbackReason}
           fetchedAt={s?.fetchedAt}
           updatedAt={net.updatedAt}
           refreshing={net.refreshing}
           error={error}
           hasData={!!s}
-          pollMs={6000}
-          onRetry={reload}
+          pollMs={LIVE_POLL_MS.network}
+          onRetry={retryLive}
         />
       </div>
-      {error && !s && (
-        <div className="mb-5">
-          <ErrorState title="Network status unavailable" message={error.message} code={error.code} onRetry={reload} />
-        </div>
-      )}
 
       <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
         <Stat icon={Blocks} label="Latest block" loading={loading && !s} unavailable={none} stale={stale} sub={s && <>Produced <TimeAgo ts={s.headTimestamp} /></>}>
@@ -158,7 +162,16 @@ export default function OverviewPage() {
         <div className="min-w-0 space-y-5">
           <Panel
             title="Network activity"
-            description={`Transactions per block, last ${s?.recentBlocks.length ?? 24} blocks on ${n.name}.`}
+            description={
+              s ? (
+                <>
+                  Transactions per block, last {s.recentBlocks.length} blocks up to #{s.recentBlocksHead.toLocaleString("en-US")} on {n.name}, retrieved{" "}
+                  <TimeAgo ts={Math.floor(Date.parse(s.recentBlocksFetchedAt) / 1000)} />. Refreshed less often than the head to stay within the RPC budget.
+                </>
+              ) : (
+                `Transactions per block for recent blocks on ${n.name}.`
+              )
+            }
             actions={<ProvenanceBadge value={s && !stale ? "verified" : "unavailable"} />}
           >
             {s ? (
@@ -185,13 +198,15 @@ export default function OverviewPage() {
                   testId="latest-live-status"
                   network={network}
                   host={latest?.source.rpcHost}
+                  fallbackReason={latest?.source.fallbackReason}
                   fetchedAt={latest?.source.fetchedAt}
                   updatedAt={lb.updatedAt}
                   refreshing={lb.refreshing}
                   error={lb.error}
                   hasData={!!latest}
-                  pollMs={8000}
+                  pollMs={LIVE_POLL_MS.latestBlock}
                   onRetry={lb.reload}
+                  errorShownAbove={sameFailure}
                 />
               </>
             }
@@ -204,7 +219,8 @@ export default function OverviewPage() {
             {latest ? (
               <BlockTxList block={latest} network={network} limit={6} />
             ) : lb.error ? (
-              <ErrorState title="Latest transactions unavailable" message={lb.error.message} code={lb.error.code} onRetry={lb.reload} />
+              // The reason and Retry are in this panel's status line (or the page status above for a shared failure).
+              <EmptyState title="Latest transactions unavailable">No transactions are shown until the latest block can be loaded.</EmptyState>
             ) : (
               <LoadingBlock rows={5} label="Loading the latest block" />
             )}

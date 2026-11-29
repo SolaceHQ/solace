@@ -2,13 +2,14 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { explorerLink } from "@/config/chains";
+import { explorerLink, rpcSourceLabel } from "@/config/chains";
+import { fallbackReasonText } from "@/components/ui/LiveStatus";
 import { FinalityPanel } from "@/components/investigation/FinalityPanel";
 import { SaveInvestigation } from "@/components/investigation/SaveInvestigation";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { BlockTxList } from "@/components/investigation/BlockTxList";
 import { Mono, ProvenanceBadge, TimeAgo } from "@/components/ui/data";
-import { CopyButton, ErrorState, ExternalLink, KV, LoadingBlock, Panel } from "@/components/ui/primitives";
+import { CopyButton, cx, ErrorState, ExternalLink, KV, LoadingBlock, Panel } from "@/components/ui/primitives";
 import { hrefBlock, useNetwork } from "@/lib/client/network";
 import { useApi } from "@/lib/client/useApi";
 import { formatAmount, formatUtc } from "@/lib/format/units";
@@ -67,6 +68,16 @@ export function BlockView() {
               <KV label="Blocks since">
                 <span className="tabular">{(b.head - b.number).toLocaleString("en-US")}</span>
                 <span className="block text-[12px] text-ink-3">L2 blocks, not a finality measure</span>
+              </KV>
+              <KV label="Source" className="col-span-2 xl:col-span-1">
+                <span data-testid="block-source" data-source={b.source.role}>
+                  <Mono className="break-all">{b.source.rpcHost}</Mono>
+                  <span className={cx("block text-[12px]", b.source.fallbackReason || !rpcSourceLabel(network, b.source.rpcHost).official ? "font-medium text-warn" : "text-ink-3")}>
+                    {b.source.fallbackReason
+                      ? `Fallback source. The primary RPC ${fallbackReasonText(b.source.fallbackReason)}.`
+                      : rpcSourceLabel(network, b.source.rpcHost).label}
+                  </span>
+                </span>
               </KV>
             </dl>
           </Panel>

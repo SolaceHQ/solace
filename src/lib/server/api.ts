@@ -21,7 +21,18 @@ export interface HandleOptions {
   cost: number;
   /** Hard cap on upstream JSON-RPC calls this request may make. */
   maxUpstreamCalls: number;
+  /**
+   * End-to-end deadline for all upstream work (primary, retries, fallback). When it passes,
+   * in-flight upstream fetches are cancelled and a classified TIMEOUT is returned.
+   */
+  deadlineMs?: number;
 }
+
+/**
+ * Deadline for live routes: below the browser client's 30 s timeout (CLIENT_TIMEOUT_MS), with a
+ * 5 s margin for the response to reach and render in the browser.
+ */
+export const LIVE_ROUTE_DEADLINE_MS = 25_000;
 
 /**
  * Shared handler:
@@ -37,13 +48,19 @@ export async function handle(req: Request, opts: HandleOptions, fn: (network: Ne
       "retry-after": String(rl.retryAfter),
     });
   }
-  const { budget, result } = runWithBudget(opts.maxUpstreamCalls, async () => {
-    const url = new URL(req.url);
-    const network = networkSchema.parse(url.searchParams.get("network") ?? undefined);
-    return fn(network);
-  });
+  const { budget, result, expired, clear } = runWithBudget(
+    opts.maxUpstreamCalls,
+    async () => {
+      const url = new URL(req.url);
+      const network = networkSchema.parse(url.searchParams.get("network") ?? undefined);
+      return fn(network);
+    },
+    opts.deadlineMs,
+  );
+  // If the deadline wins the race, the work's own (aborted) rejection must not go unhandled.
+  result.catch(() => {});
   try {
-    return json(await result, 200, { "x-solace-upstream-calls": String(budget.calls) });
+    return json(await Promise.race([result, expired]), 200, { "x-solace-upstream-calls": String(budget.calls) });
   } catch (e) {
     if (e instanceof z.ZodError) {
       return json({ error: { code: "INVALID_INPUT", message: e.issues[0]?.message ?? "Invalid input." } }, 400);
@@ -55,6 +72,7 @@ export async function handle(req: Request, opts: HandleOptions, fn: (network: Ne
     console.error("[api] unexpected error", e instanceof Error ? e.name : "unknown");
     return json({ error: { code: "INTERNAL", message: "Unexpected server error." } }, 500);
   } finally {
+    clear();
     // Post-charge: one token per upstream call beyond what the up-front cost covered.
     chargeExtra(client, budget.calls - opts.cost);
   }

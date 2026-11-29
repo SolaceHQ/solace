@@ -51,15 +51,106 @@ describe("C1: client identity cannot be spoofed", () => {
   it("with x-forwarded-for, uses the entry appended by the trusted proxy, not client-prepended ones", () => {
     process.env.SOLACE_CLIENT_IP_HEADER = "x-forwarded-for";
     process.env.SOLACE_TRUSTED_PROXY_HOPS = "1";
-    expect(clientKeyFrom(req("/", { "x-forwarded-for": "6.6.6.6, 203.0.113.9" }))).toBe("ip:203.0.113.9");
-    expect(clientKeyFrom(req("/", { "x-forwarded-for": "7.7.7.7, 203.0.113.9" }))).toBe("ip:203.0.113.9");
+    const k = (v: string) => clientKeyFrom(req("/", { "x-forwarded-for": v }));
+    expect(k("6.6.6.6, 203.0.113.9")).toBe(k("203.0.113.9"));
+    expect(k("7.7.7.7, 203.0.113.9")).toBe(k("203.0.113.9"));
+    expect(k("6.6.6.6, 203.0.113.9")).not.toBe(k("6.6.6.6"));
     process.env.SOLACE_TRUSTED_PROXY_HOPS = "2";
-    expect(clientKeyFrom(req("/", { "x-forwarded-for": "6.6.6.6, 198.51.100.4, 10.0.0.1" }))).toBe("ip:198.51.100.4");
+    expect(k("6.6.6.6, 198.51.100.4, 10.0.0.1")).toBe(k("198.51.100.4, 10.0.0.1"));
   });
   it("rejects malformed values", () => {
     process.env.SOLACE_CLIENT_IP_HEADER = "x-real-ip";
+    vi.spyOn(console, "warn").mockImplementation(() => {});
     expect(clientKeyFrom(req("/", { "x-real-ip": "not-an-ip; drop" }))).toBe("shared");
-    expect(clientKeyFrom(req("/", { "x-real-ip": "2001:db8::1" }))).toBe("ip:2001:db8::1");
+    expect(clientKeyFrom(req("/", { "x-real-ip": "2001:db8::1" }))).toMatch(/^ip:[0-9a-f]{32}$/);
+  });
+});
+
+describe("Vercel client IP (SOLACE_CLIENT_IP_HEADER=x-vercel-forwarded-for)", () => {
+  const vercel = (value?: string) => req("/", value === undefined ? {} : { "x-vercel-forwarded-for": value });
+  beforeEach(() => {
+    process.env.SOLACE_CLIENT_IP_HEADER = "x-vercel-forwarded-for";
+  });
+
+  it("a valid value gives each client its own bucket", () => {
+    process.env.SOLACE_RATE_CAPACITY = "5";
+    const a = clientKeyFrom(vercel("203.0.113.7"));
+    const b = clientKeyFrom(vercel("198.51.100.23"));
+    const v6 = clientKeyFrom(vercel("2001:db8::42"));
+    expect(new Set([a, b, v6, "shared"]).size).toBe(4);
+    expect(clientKeyFrom(vercel("203.0.113.7"))).toBe(a); // stable for the same client
+    expect(clientKeyFrom(vercel("2001:DB8::42"))).toBe(v6); // case-insensitive IPv6
+    for (let i = 0; i < 5; i++) expect(takeToken(a).ok).toBe(true);
+    expect(takeToken(a).ok).toBe(false); // a is exhausted...
+    expect(takeToken(b).ok).toBe(true); // ...b is unaffected
+    expect(takeToken("shared").ok).toBe(true);
+  });
+
+  it("end to end: one client exhausting its bucket does not rate-limit another", async () => {
+    process.env.SOLACE_RATE_CAPACITY = "3";
+    const call = (ip: string) => txGET(req("/api/v1/tx/0xdead", { "x-vercel-forwarded-for": ip }), { params: Promise.resolve({ hash: "0xdead" }) });
+    const first: number[] = [];
+    for (let i = 0; i < 6; i++) first.push((await call("203.0.113.7")).status);
+    expect(first).toContain(429);
+    expect((await call("198.51.100.23")).status).toBe(400); // invalid hash, but not rate limited
+  });
+
+  it.each([
+    ["missing", undefined],
+    ["empty", ""],
+    ["whitespace", "   "],
+    ["not an IP", "unknown"],
+    ["injection attempt", "203.0.113.7; drop"],
+    ["a list (which entry would be trustworthy is undefined)", "6.6.6.6, 203.0.113.7"],
+    ["IPv4 with port", "203.0.113.7:443"],
+    ["out-of-range octet", "999.0.113.7"],
+    ["bracketed IPv6", "[2001:db8::1]"],
+    ["oversized", "1".repeat(500)],
+  ])("%s value falls back to the shared bucket", (_name, value) => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    expect(clientKeyFrom(vercel(value))).toBe("shared");
+  });
+
+  it("the header name is server configuration only: nothing in the request can choose it", () => {
+    delete process.env.SOLACE_CLIENT_IP_HEADER;
+    const sneaky = new Request("http://localhost/api/v1/network?SOLACE_CLIENT_IP_HEADER=x-vercel-forwarded-for&header=x-vercel-forwarded-for", {
+      headers: { "x-vercel-forwarded-for": "203.0.113.7", "solace-client-ip-header": "x-vercel-forwarded-for", "x-client-ip-header": "x-vercel-forwarded-for" },
+    });
+    expect(clientKeyFrom(sneaky)).toBe("shared");
+    // With the server configured for Vercel, a different client-supplied header is ignored.
+    process.env.SOLACE_CLIENT_IP_HEADER = "x-vercel-forwarded-for";
+    expect(clientKeyFrom(req("/", { "x-real-ip": "203.0.113.7" }))).toBe("shared");
+  });
+
+  it("no raw client IP appears in bucket keys, logs, response bodies or headers", async () => {
+    const ip = "203.0.113.77";
+    const logs: string[] = [];
+    for (const level of ["log", "info", "warn", "error", "debug"] as const) {
+      vi.spyOn(console, level).mockImplementation((...a: unknown[]) => void logs.push(a.map(String).join(" ")));
+    }
+    expect(clientKeyFrom(vercel(ip))).not.toContain(ip);
+    process.env.SOLACE_RATE_CAPACITY = "2";
+    // Upstream failure (logs [rpc] and [api] lines), validation error, and rate limit.
+    vi.stubGlobal("fetch", async () => {
+      throw Object.assign(new TypeError("fetch failed"), { cause: { code: "ECONNRESET" } });
+    });
+    process.env.SOLACE_RPC_RETRY_BASE_MS = "1";
+    const responses = [
+      await handle(vercel(ip), { cost: 1, maxUpstreamCalls: 5 }, (n) => rpc(n, "eth_chainId")),
+      await txGET(req("/api/v1/tx/0xdead", { "x-vercel-forwarded-for": ip }), { params: Promise.resolve({ hash: "0xdead" }) }),
+      await txGET(req("/api/v1/tx/0xdead", { "x-vercel-forwarded-for": ip }), { params: Promise.resolve({ hash: "0xdead" }) }),
+    ];
+    expect(responses.map((r) => r.status)).toContain(429);
+    // Malformed value warnings must not echo the value either.
+    clientKeyFrom(vercel(`${ip}, 6.6.6.6`));
+    clientKeyFrom(req("/", {}));
+    for (const r of responses) {
+      expect(await r.text()).not.toContain(ip);
+      expect(JSON.stringify([...r.headers])).not.toContain(ip);
+    }
+    expect(logs.length).toBeGreaterThan(0);
+    expect(logs.join("\n")).not.toContain(ip);
+    expect(logs.join("\n")).not.toContain("6.6.6.6");
   });
   it("rotating spoofed headers no longer bypasses the limit (end to end through the route)", async () => {
     delete process.env.SOLACE_CLIENT_IP_HEADER;

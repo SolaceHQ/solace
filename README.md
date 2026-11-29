@@ -66,7 +66,7 @@ Cassettes pin the chain head, so every derived query is identical between record
 
 ## Security model
 
-- Rate limiting identifies clients only by a header the operator declares (`SOLACE_CLIENT_IP_HEADER`); see `.env.example`.
+- Rate limiting identifies clients only by a header the operator declares (`SOLACE_CLIENT_IP_HEADER`); see `.env.example`. On Vercel: `SOLACE_CLIENT_IP_HEADER=x-vercel-forwarded-for` (set it for Preview and Production; see [docs/deployment.md](docs/deployment.md)). The value must be a single valid IP; anything else uses the shared bucket. Raw client IPs are never logged or stored.
 - Each API request has a hard cap on upstream RPC calls, is post-charged for the calls it caused, and draws from a global upstream budget.
 - Upstream error text is never returned to clients; logs strip URLs and long tokens.
 - Documents carry a nonce-based CSP; API responses carry `default-src 'none'`. HSTS is set.

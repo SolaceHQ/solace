@@ -1,8 +1,10 @@
 import "server-only";
 import { NETWORKS, type NetworkId } from "@/config/chains";
 import { DataSourceError } from "@/lib/chain/errors";
-import { getBlock, getBlockReceipts, getHead, hexToNum, type RpcTx } from "@/lib/chain/reads";
-import { rpcHost } from "@/lib/chain/rpc";
+import { getBlock, getBlockReceipts, getHead, hexToNum, type RpcBlock, type RpcReceipt, type RpcTx } from "@/lib/chain/reads";
+import { withRpcFallback, type RpcSource } from "@/lib/chain/fallback";
+import { cache } from "@/lib/server/cache";
+import { LIVE_CACHE_MS } from "@/config/polling";
 import { lookupFunction } from "@/lib/decode/signatures";
 import type { Hex } from "@/lib/reconstruct/types";
 
@@ -34,24 +36,52 @@ export interface BlockReport {
   head: number;
   transactions: BlockTxRow[];
   receiptsAvailable: boolean;
-  source: { rpcHost: string; fetchedAt: string };
+  /** The one source every field of this report came from; role "fallback" is disclosed in the UI. */
+  source: RpcSource & { fetchedAt: string };
 }
 
 /** Arbitrum system transactions originate from 0x00...0a4b05 (ArbOS). Verified on chain. */
 const ARBOS = "0x00000000000000000000000000000000000a4b05";
 
+/**
+ * Block report. "latest" is the polled live view (Overview, Transactions): it reads the latest
+ * block directly (2 calls: block + receipts, no separate eth_blockNumber) and the whole report is
+ * cached for LIVE_CACHE_MS.latestBlock, so every view and client polling within that time shares
+ * one upstream fetch, and simultaneous requests join the one in flight.
+ */
 export async function blockReport(network: NetworkId, id: number | "latest"): Promise<BlockReport> {
-  const head = await getHead(network);
-  const num = id === "latest" ? head : id;
-  if (num > head) throw new DataSourceError("NOT_FOUND", `Block ${num} has not been produced yet (head is ${head}).`, "rpc", 404);
-  const block = await getBlock(network, num, true);
-  if (!block) throw new DataSourceError("NOT_FOUND", `Block ${num} not found on ${NETWORKS[network].name}.`, "rpc", 404);
-  let receipts: Awaited<ReturnType<typeof getBlockReceipts>> = null;
-  try {
-    receipts = await getBlockReceipts(network, num);
-  } catch {
-    receipts = null;
-  }
+  if (id === "latest") return cache.wrap(`blocklatest:${network}`, LIVE_CACHE_MS.latestBlock, () => readReport(network, "latest"));
+  return readReport(network, id);
+}
+
+async function readReport(network: NetworkId, id: number | "latest"): Promise<BlockReport> {
+  const { value, source } = await withRpcFallback(network, async (role) => {
+    let head: number;
+    let block: RpcBlock | null;
+    if (id === "latest") {
+      block = await getBlock(network, "latest", true, role);
+      if (!block) throw new DataSourceError("UPSTREAM_ERROR", "Could not read the latest block.", "rpc");
+      head = hexToNum(block.number);
+    } else {
+      head = await getHead(network, role);
+      if (id > head) throw new DataSourceError("NOT_FOUND", `Block ${id} has not been produced yet (head is ${head}).`, "rpc", 404);
+      block = await getBlock(network, id, true, role);
+      if (!block) throw new DataSourceError("NOT_FOUND", `Block ${id} not found on ${NETWORKS[network].name}.`, "rpc", 404);
+    }
+    const num = hexToNum(block.number);
+    let receipts: RpcReceipt[] | null = null;
+    try {
+      receipts = await getBlockReceipts(network, num, role);
+    } catch {
+      // Receipts are optional here: the report says receiptsAvailable=false and shows no status.
+      receipts = null;
+    }
+    return { head, block, receipts };
+  });
+  return toReport(network, value.head, value.block, value.receipts, source);
+}
+
+function toReport(network: NetworkId, head: number, block: RpcBlock, receipts: RpcReceipt[] | null, source: RpcSource): BlockReport {
   const byHash = new Map((receipts ?? []).map((r) => [r.transactionHash?.toLowerCase(), r]));
   const txs = (block.transactions as RpcTx[]).map((t): BlockTxRow => {
     const r = byHash.get(t.hash.toLowerCase());
@@ -84,6 +114,6 @@ export async function blockReport(network: NetworkId, id: number | "latest"): Pr
     head,
     transactions: txs,
     receiptsAvailable: receipts !== null,
-    source: { rpcHost: rpcHost(network), fetchedAt: new Date().toISOString() },
+    source: { ...source, fetchedAt: new Date().toISOString() },
   };
 }

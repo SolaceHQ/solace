@@ -1,7 +1,7 @@
 import "server-only";
 import { decodeFunctionResult, encodeFunctionData, hexToString, parseAbi, trim } from "viem";
 import { NETWORKS, type NetworkId } from "@/config/chains";
-import { rpc, rpcBatch } from "./rpc";
+import { rpc, rpcBatch, type RpcRole } from "./rpc";
 import { cache, TTL } from "@/lib/server/cache";
 import type { EntityKind, Hex, TokenMeta } from "@/lib/reconstruct/types";
 import { KNOWN_EVENTS } from "@/lib/decode/signatures";
@@ -58,8 +58,11 @@ export interface RpcBlock {
 export const hexToNum = (h: Hex | string | null | undefined) => (h ? Number.parseInt(h, 16) : 0);
 export const hexToBigStr = (h: Hex | string | null | undefined) => (h ? BigInt(h).toString() : "0");
 
-export async function getHead(network: NetworkId): Promise<number> {
-  return cache.wrap(`head:${network}`, TTL.head, async () => hexToNum(await rpc<Hex>(network, "eth_blockNumber")));
+/** Fallback-served data is cached under its own keys, so it can never later be presented as primary-sourced. */
+const roleKey = (role: RpcRole) => (role === "primary" ? "" : ":fb");
+
+export async function getHead(network: NetworkId, role: RpcRole = "primary"): Promise<number> {
+  return cache.wrap(`head:${network}${roleKey(role)}`, TTL.head, async () => hexToNum(await rpc<Hex>(network, "eth_blockNumber", [], role)));
 }
 
 export async function getTxAndReceipt(network: NetworkId, hash: Hex) {
@@ -79,17 +82,17 @@ export async function getTxAndReceipt(network: NetworkId, hash: Hex) {
   });
 }
 
-export async function getBlock(network: NetworkId, id: number | "latest", full = false): Promise<RpcBlock | null> {
+export async function getBlock(network: NetworkId, id: number | "latest", full = false, role: RpcRole = "primary"): Promise<RpcBlock | null> {
   const tag = id === "latest" ? "latest" : `0x${id.toString(16)}`;
-  const key = `block:${network}:${tag}:${full}`;
+  const key = `block:${network}:${tag}:${full}${roleKey(role)}`;
   return cache.wrap(key, id === "latest" ? TTL.head : TTL.immutable, () =>
-    rpc<RpcBlock | null>(network, "eth_getBlockByNumber", [tag, full]),
+    rpc<RpcBlock | null>(network, "eth_getBlockByNumber", [tag, full], role),
   );
 }
 
-export async function getBlockReceipts(network: NetworkId, num: number): Promise<RpcReceipt[] | null> {
-  return cache.wrap(`breceipts:${network}:${num}`, TTL.immutable, () =>
-    rpc<RpcReceipt[] | null>(network, "eth_getBlockReceipts", [`0x${num.toString(16)}`]),
+export async function getBlockReceipts(network: NetworkId, num: number, role: RpcRole = "primary"): Promise<RpcReceipt[] | null> {
+  return cache.wrap(`breceipts:${network}:${num}${roleKey(role)}`, TTL.immutable, () =>
+    rpc<RpcReceipt[] | null>(network, "eth_getBlockReceipts", [`0x${num.toString(16)}`], role),
   );
 }
 

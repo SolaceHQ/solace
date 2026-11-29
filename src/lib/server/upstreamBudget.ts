@@ -26,10 +26,15 @@ function refill(key: string) {
   return b;
 }
 
-export async function acquireUpstream(key: string, n: number): Promise<void> {
+/**
+ * @param requestDeadline absolute end of the calling request's deadline (Infinity when none).
+ *   Waiting never extends past it; if it is what stops the wait, the failure is a TIMEOUT.
+ */
+export async function acquireUpstream(key: string, n: number, requestDeadline = Infinity): Promise<void> {
   const { rate: RATE, burst: BURST, maxWaitMs } = conf();
   const cost = Math.min(n, BURST);
-  const deadline = Date.now() + maxWaitMs;
+  const busyDeadline = Date.now() + maxWaitMs;
+  const deadline = Math.min(busyDeadline, requestDeadline);
   for (;;) {
     const b = refill(key);
     if (b.tokens >= cost) {
@@ -38,6 +43,7 @@ export async function acquireUpstream(key: string, n: number): Promise<void> {
     }
     const waitMs = Math.ceil(((cost - b.tokens) / RATE) * 1000);
     if (Date.now() + waitMs > deadline) {
+      if (requestDeadline < busyDeadline) throw new DataSourceError("TIMEOUT", "Robinhood Chain RPC did not respond in time.", "rpc", 504);
       throw new DataSourceError("UPSTREAM_BUSY", "Solace is at its upstream chain query capacity. Retry in a few seconds.", "solace", 503);
     }
     await sleep(Math.min(waitMs, 250));

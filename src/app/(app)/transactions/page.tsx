@@ -3,7 +3,8 @@ import Link from "next/link";
 import { useState } from "react";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { BlockTxList } from "@/components/investigation/BlockTxList";
-import { Button, ErrorState, LoadingBlock, Panel } from "@/components/ui/primitives";
+import { Button, EmptyState, LoadingBlock, Panel } from "@/components/ui/primitives";
+import { LIVE_POLL_MS } from "@/config/polling";
 import { TimeAgo } from "@/components/ui/data";
 import { hrefBlock, useNetwork } from "@/lib/client/network";
 import { useApi } from "@/lib/client/useApi";
@@ -14,7 +15,7 @@ import { LiveStatus } from "@/components/ui/LiveStatus";
 export default function TransactionsPage() {
   const network = useNetwork();
   const [paused, setPaused] = useState(false);
-  const api = useApi<BlockReport>(`/api/v1/block/latest?network=${network}`, { pollMs: paused ? undefined : 5000 });
+  const api = useApi<BlockReport>(`/api/v1/block/latest?network=${network}`, { pollMs: paused ? undefined : LIVE_POLL_MS.latestBlock });
   const { data: b, error, loading, reload } = api;
   return (
     <>
@@ -52,14 +53,15 @@ export default function TransactionsPage() {
                 refreshing={api.refreshing}
                 error={error}
                 hasData={!!b}
-                pollMs={5000}
+                pollMs={LIVE_POLL_MS.latestBlock}
                 paused={paused}
                 onRetry={reload}
               />
             </>
           }
         >
-          {error && !b && <ErrorState title="Latest block unavailable" message={error.message} code={error.code} onRetry={reload} />}
+          {/* The failure, its reason and the one Retry live in the status line above; this only fills the empty panel. */}
+          {error && !b && <EmptyState title="Latest block unavailable">No transactions are shown until the latest block can be loaded.</EmptyState>}
           {loading && !b && <LoadingBlock rows={8} label="Loading the latest block" />}
           {b && (
             <div className={error ? "opacity-60" : undefined}>
