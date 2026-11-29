@@ -92,6 +92,16 @@ describe("pool state dependencies", () => {
     // Same actor but same direction after: no sandwich.
     expect(poolStateRelationships([t(1, 100)], [t(2, 99, { from: bot, to: A(0x98) }), t(3, 101, { from: bot, to: A(0x98) })]).some((r) => r.type === "possible-sandwich")).toBe(false);
   });
+  it("a shared router is not one actor: different users trading through it are not a sandwich", () => {
+    // This tx and both neighbours call the same router; the signers are all different.
+    const rels = poolStateRelationships([t(1, 100)], [t(2, 99, { from: A(0x50) }), t(3, 101, { from: A(0x51), dir: "1to0" })]);
+    expect(rels.some((r) => r.type === "possible-sandwich")).toBe(false);
+  });
+  it("one bot contract used by different signers around this swap is still flagged", () => {
+    const BOT = A(0x77);
+    const rels = poolStateRelationships([t(1, 100)], [t(2, 99, { from: A(0x60), to: BOT }), t(3, 101, { from: A(0x61), to: BOT, dir: "1to0" })]);
+    expect(rels.find((r) => r.type === "possible-sandwich")?.confidence).toBe("medium");
+  });
   it("swap direction follows each protocol's sign convention", () => {
     expect(swapDirection("v3.swap", { amount0: "5", amount1: "-4" })).toBe("0to1");
     expect(swapDirection("v4.swap", { amount0: "-5", amount1: "4" })).toBe("0to1");

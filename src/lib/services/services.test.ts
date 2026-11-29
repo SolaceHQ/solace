@@ -222,6 +222,32 @@ describe("related transactions (recorded mainnet)", () => {
   });
 });
 
+describe("reconstruction accuracy regressions (recorded mainnet)", () => {
+  it("a trade split across two WETH/USDG pools is one swap, not a multi-hop route", async () => {
+    session = useCassette(join(dir, "tx-split-route.json"), "WETH to USDG split across two pools (mainnet)");
+    const r = await reconstructTransaction("mainnet", "0x616469fc88b919d83d4a367cc85121d90563889c603a7537254f4cb2f598aa63");
+    expect(r.pools).toHaveLength(2);
+    expect(r.pools.every((p) => p.confidence === "high")).toBe(true);
+    const i = r.interpretations[0];
+    expect(i.type).toBe("swap");
+    expect(i.summary).toMatch(/swapped 0\.643329 WETH for 1,068\.582125 USDG \(split across 2 pools\)$/);
+    expect(i.rationale).toContain("route WETH → USDG split across 2 pools");
+    expect(i.rationale).not.toContain("USDG → USDG");
+  });
+
+  it("a Deposit event from an EIP-7702 wallet is not reported as wrapping ETH", async () => {
+    session = useCassette(join(dir, "tx-deposit-event-wallet.json"), "Deposit(address,uint256) emitted by an EIP-7702 wallet, not WETH (mainnet)");
+    const r = await reconstructTransaction("mainnet", "0x2c1cd865178064457e4c3d5c60cf7962fc48a0459ec1f2b7d482517ff3429f7a");
+    expect(r.entities.find((e) => e.address === "0x1111110f0f73c0b2ef09ec012eae758b3e03a902")?.kind).toBe("delegated");
+    expect(r.interpretations.some((i) => i.type === "wrap")).toBe(false);
+    const step = r.steps.find((s) => s.logIndex === 14);
+    expect(step?.title).toBe("Deposit event (WETH9 signature)");
+    expect(step?.detail).toMatch(/not interpreted as wrapping/);
+    // The swap itself is still reconstructed.
+    expect(r.interpretations[0].type).toBe("swap");
+  });
+});
+
 describe("block and network services (recorded mainnet)", () => {
   it("block report includes receipts status", async () => {
     session = useCassette(join(dir, "block.json"), "Block 124906898");

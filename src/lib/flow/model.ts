@@ -154,7 +154,12 @@ export function buildFlow(r: TxReconstruction, opts: { includeFee?: boolean } = 
           side,
           token: leg.token,
           amount: leg.amount,
-          reason: leg.token === null ? "Native ETH settled internally; internal transfers are not observable on this RPC." : "No transfer log matches this leg exactly (fee-on-transfer token or settlement through another contract).",
+          reason:
+            leg.token !== null
+              ? "No transfer log matches this leg exactly (fee-on-transfer token or settlement through another contract)."
+              : r.sources?.internalTransfers.status === "included"
+                ? "Native ETH settled internally, and no internal ETH transfer reported by Alchemy matches this leg exactly."
+                : "Native ETH settled internally; internal transfers are not observable on this RPC.",
         });
     }
     return { id: p.id, lane: p.pool, protocol: p.protocol, confidence: p.confidence, inRow, outRow, rationale: p.rationale, unshownLegs, logIndex: p.swapLogIndex };

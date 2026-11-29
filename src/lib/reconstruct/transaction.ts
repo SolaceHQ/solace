@@ -65,6 +65,8 @@ export interface Analysis {
   entitiesTruncated: boolean;
   /** Log indexes of TransferWithScaledUI events merged into a transfer. */
   scaledLogs: number[];
+  /** Log indexes of ERC-1155 TransferBatch events whose ids and values differ in length (not reconstructed). */
+  malformedBatches?: number[];
 }
 
 /** Internal ETH transfer reported by an indexed-data provider, already filtered to this transaction. */
@@ -81,6 +83,7 @@ const traceKey = (t: string | null) => (t ?? "").split("_").map((x) => x.padStar
 export function analyze(tx: RawTx, receipt: RawReceipt, internal: InternalTransferInput[] = []): Analysis {
   const logs = receipt.logs.map(decodeLog).sort((a, b) => a.index - b.index);
   const transfers: AssetTransfer[] = [];
+  const malformedBatches: number[] = [];
   const value = BigInt(tx.value || "0x0");
   const from = lc(tx.from);
   const to = tx.to ? lc(tx.to) : receipt.contractAddress ? lc(receipt.contractAddress) : null;
@@ -139,7 +142,12 @@ export function analyze(tx: RawTx, receipt: RawReceipt, internal: InternalTransf
       case "erc1155.transferBatch": {
         const ids = a.ids.replace(/^\[|\]$/g, "").split(",").map((s) => s.trim()).filter(Boolean);
         const vals = a.values.replace(/^\[|\]$/g, "").split(",").map((s) => s.trim()).filter(Boolean);
-        ids.forEach((id, i) => transfers.push(mk("erc1155", a.from, a.to, vals[i] ?? "0", id, `.${i}`)));
+        // The ABI allows mismatched arrays; pairing them would invent amounts, so none are reconstructed.
+        if (ids.length !== vals.length) {
+          malformedBatches.push(log.index);
+          break;
+        }
+        ids.forEach((id, i) => transfers.push(mk("erc1155", a.from, a.to, vals[i], id, `.${i}`)));
         break;
       }
     }
@@ -240,6 +248,7 @@ export function analyze(tx: RawTx, receipt: RawReceipt, internal: InternalTransf
     entityAddresses: ordered.slice(0, MAX_ENTITY_LOOKUPS),
     entitiesTruncated: ordered.length > MAX_ENTITY_LOOKUPS,
     scaledLogs: [...scaledLogs],
+    malformedBatches,
   };
 }
 
@@ -338,6 +347,37 @@ export function v4Legs(a: Record<string, string>, currency0: Hex, currency1: Hex
 }
 
 const SWAP_KEYS = new Set(["v2.swap", "v3.swap", "v4.swap"]);
+
+/**
+ * How resolved swaps (in log order) relate, from their legs only:
+ *  - "chain":    each swap's input token is the previous swap's output token (a multi-hop route;
+ *                amounts may differ, e.g. fee-on-transfer tokens), or a single swap;
+ *  - "split":    every swap has the same input and the same output token (one trade split across pools);
+ *  - "separate": anything else (independent swaps in one transaction).
+ */
+export function routeShape(
+  pools: Pick<PoolInteraction, "tokenIn" | "tokenOut">[],
+  isWrappedNative: (token: Hex) => "official" | "labelled" | null = () => null,
+): "chain" | "split" | "separate" {
+  if (pools.length <= 1) return "chain";
+  const [a] = pools;
+  if (pools.every((p) => p.tokenIn!.token === a.tokenIn!.token && p.tokenOut!.token === a.tokenOut!.token)) return "split";
+  if (pools.every((p, i) => i === 0 || hopLink(pools[i - 1].tokenOut!, p.tokenIn!, isWrappedNative) !== null)) return "chain";
+  return "separate";
+}
+
+/**
+ * Whether one hop's output feeds the next hop's input: the same token, or native ETH on one side and
+ * wrapped ETH on the other (the router wrapped or unwrapped between hops, which emits no event the RPC
+ * shows). That wrap link needs the official WETH, or a WETH-labelled token with exactly the same amount.
+ */
+function hopLink(out: { token: Hex | null; amount: string }, next: { token: Hex | null; amount: string }, isWrappedNative: (t: Hex) => "official" | "labelled" | null): "same" | "wrap" | null {
+  if (out.token === next.token) return "same";
+  const wrapped = out.token === null ? next.token : next.token === null ? out.token : null;
+  if (!wrapped || (out.token !== null && next.token !== null)) return null;
+  const w = isWrappedNative(wrapped);
+  return w === "official" || (w === "labelled" && out.amount === next.amount) ? "wrap" : null;
+}
 
 export function buildPools(input: Pick<ReconstructInput, "poolTokens" | "v4Pools" | "v4LookupFailed">, logs: DecodedLog[], transfers: AssetTransfer[]): PoolInteraction[] {
   const pools: PoolInteraction[] = [];
@@ -614,10 +654,11 @@ export function reconstruct(input: ReconstructInput): TxReconstruction {
         transferIds: [],
       });
     } else if (log.event) {
+      const notWrap = log.event.family === "weth" && !wrapEmitter(log.address, tokens, input.kinds);
       step({
         kind: "event",
-        title: log.event.label,
-        detail: describeEvent(log, tokens, fmt),
+        title: notWrap ? `${log.event.name} event (WETH9 signature)` : log.event.label,
+        detail: describeEvent(log, tokens, fmt, input.kinds),
         address: log.address,
         logIndex: log.index,
         provenance: "verified",
@@ -682,6 +723,10 @@ export function reconstruct(input: ReconstructInput): TxReconstruction {
   if (input.tokenRegistry?.source === "snapshot")
     limitations.push(`Robinhood's asset registry could not be reached; official stock token status uses the bundled registry snapshot from ${input.tokenRegistry.snapshotDate}. Tokens listed after that date show as unverified.`);
   if (input.v4LookupFailed) limitations.push("V4 pool currencies could not be resolved because the Initialize event lookup failed.");
+  if (analysis.malformedBatches?.length)
+    limitations.push(
+      `${analysis.malformedBatches.length} ERC-1155 batch transfer event${analysis.malformedBatches.length === 1 ? " lists" : "s list"} a different number of token ids and amounts (log ${analysis.malformedBatches.join(", ")}). Their movements are not reconstructed, because pairing them would invent amounts.`,
+    );
 
   return {
     schema: "solace.tx.v1",
@@ -724,6 +769,21 @@ export function reconstruct(input: ReconstructInput): TxReconstruction {
   };
 }
 
+/**
+ * Whether a WETH9-style Deposit/Withdrawal means wrapping native ETH. Any contract can emit those
+ * events (seen on mainnet from an EIP-7702 delegated wallet, tx 0x2c1cd865...), so they count as a
+ * wrap only when the emitter is the official token, or a contract that reports token metadata.
+ */
+export function wrapEmitter(addr: Hex, tokens: Record<string, TokenMeta>, kinds: Record<string, EntityKind>): "official" | "token" | null {
+  const m = tokens[addr];
+  if (m?.identity?.status === "official") return "official";
+  const kind = kinds[addr];
+  if (kind === "eoa" || kind === "delegated") return null;
+  return m && m.symbol !== null && m.decimals !== null ? "token" : null;
+}
+
+const KIND_TEXT: Record<string, string> = { eoa: "an account without code", delegated: "an EIP-7702 delegated wallet", contract: "a contract", unknown: "an account of unknown type" };
+
 function protocolName(p: PoolInteraction["protocol"]) {
   return p === "uniswap-v2" ? "V2-style" : p === "uniswap-v3" ? "V3-style" : "V4-style";
 }
@@ -732,8 +792,12 @@ export function shortAddr(a: string) {
   return `${a.slice(0, 6)}…${a.slice(-4)}`;
 }
 
-function describeEvent(log: DecodedLog, tokens: Record<string, TokenMeta>, fmt: (t: Hex | null, a: string) => string): string {
+function describeEvent(log: DecodedLog, tokens: Record<string, TokenMeta>, fmt: (t: Hex | null, a: string) => string, kinds: Record<string, EntityKind>): string {
   const a = argMap(log);
+  if ((log.event?.key === "weth.deposit" || log.event?.key === "weth.withdrawal") && !wrapEmitter(log.address, tokens, kinds)) {
+    const who = log.event.key === "weth.deposit" ? a.dst : a.src;
+    return `${log.event.name}(${who}, ${a.wad}) uses the WETH9 event signature, but it was emitted by ${log.address}, ${KIND_TEXT[kinds[log.address] ?? "unknown"]} that is not a recognised token contract. It is not interpreted as wrapping or unwrapping ETH.`;
+  }
   switch (log.event?.key) {
     case "erc20.approval":
       return `${a.owner} approved ${a.spender} to spend ${a.value === MAX_UINT256 ? `unlimited ${tokens[log.address]?.symbol ?? "tokens"}` : fmt(log.address, a.value)}.`;
@@ -834,9 +898,30 @@ function interpret(
         : "high";
     const first = resolved[0];
     const last = resolved[resolved.length - 1];
-    const routeTokens = [first.tokenIn!.token, ...resolved.map((p) => p.tokenOut!.token)];
-    const route = routeTokens.map((t) => (t === null ? input.nativeSymbol : (input.tokens[t]?.symbol ?? shortAddr(t)))).join(" → ");
-    const isCycle = resolved.length > 1 && first.tokenIn!.token === last.tokenOut!.token;
+    const sym = (t: Hex | null) => (t === null ? input.nativeSymbol : (input.tokens[t]?.symbol ?? shortAddr(t)));
+    // Route shape from the legs themselves, never assumed: a chain feeds each output into the next
+    // input; a split sends the same pair through several pools in parallel; anything else is
+    // separate swaps. (Regression: two parallel WETH->USDG pools were shown as "WETH -> USDG -> USDG".)
+    const isWrappedNative = (t: Hex): "official" | "labelled" | null => {
+      const m = input.tokens[t];
+      if (m?.symbol !== "WETH") return null;
+      return m.identity?.status === "official" ? "official" : "labelled";
+    };
+    const shape = routeShape(resolved, isWrappedNative);
+    const wrapHops = shape === "chain" ? resolved.filter((p, i) => i > 0 && hopLink(resolved[i - 1].tokenOut!, p.tokenIn!, isWrappedNative) === "wrap").length : 0;
+    const wrapNote = wrapHops
+      ? ` Between hops, native ETH and WETH were exchanged ${wrapHops === 1 ? "once" : `${wrapHops} times`} (inferred from matching amounts; wrapping inside a contract emits no event the RPC shows).`
+      : "";
+    const distinctPools = new Set(resolved.map((p) => `${p.pool}|${p.poolId ?? ""}`)).size;
+    const splitText = distinctPools > 1 ? `split across ${distinctPools} pools` : `in ${resolved.length} swaps through one pool`;
+    const route =
+      shape === "chain"
+        ? [first.tokenIn!.token, ...resolved.map((p) => p.tokenOut!.token)].map(sym).join(" → ")
+        : shape === "split"
+          ? `${sym(first.tokenIn!.token)} → ${sym(first.tokenOut!.token)} ${splitText}`
+          : resolved.map((p) => `${sym(p.tokenIn!.token)} → ${sym(p.tokenOut!.token)}`).join("; ");
+    const hops = shape === "chain" && resolved.length > 1;
+    const isCycle = hops && first.tokenIn!.token === last.tokenOut!.token;
     const nativeInvolved = spent.concat(got).some((c) => c.kind === "native") || resolved.some((p) => p.tokenIn!.token === null || p.tokenOut!.token === null);
     const internalIncluded = input.sources?.internalTransfers.status === "included";
     const nativeNote = !nativeInvolved
@@ -845,12 +930,12 @@ function interpret(
         ? " ETH movements beyond the top-level transaction value come from Alchemy's internal-transfer index (third party), not from event logs, so confidence is capped at medium."
         : " ETH movements beyond the top-level transaction value (refunds, unwrap payouts) are not observable on this RPC, so confidence is capped at medium.";
 
-    if (spent.length === 1 && got.length === 1) {
+    if (spent.length === 1 && got.length === 1 && shape !== "separate") {
       add({
-        type: resolved.length > 1 ? "multi-hop-swap" : "swap",
-        summary: `${actorLabel} swapped ${fmt(spent[0].token, abs(spent[0].delta))} for ${fmt(got[0].token, got[0].delta)}`,
+        type: hops ? "multi-hop-swap" : "swap",
+        summary: `${actorLabel} swapped ${fmt(spent[0].token, abs(spent[0].delta))} for ${fmt(got[0].token, got[0].delta)}${shape === "split" ? ` (${splitText})` : ""}`,
         confidence: actor === from && !nativeInvolved ? minConf : minConf === "high" ? "medium" : minConf,
-        rationale: `${resolved.length} pool swap${resolved.length > 1 ? "s" : ""} (route ${route}) and the ${actor === from ? "sender's" : "called contract's"} net token balance changes are consistent.${actor === from ? "" : " The sender's own token balances did not change, so the called contract is treated as the executing actor."}${nativeNote}`,
+        rationale: `${resolved.length} pool swap${resolved.length > 1 ? "s" : ""} (route ${route}) and the ${actor === from ? "sender's" : "called contract's"} net token balance changes are consistent.${actor === from ? "" : " The sender's own token balances did not change, so the called contract is treated as the executing actor."}${wrapNote}${nativeNote}`,
         evidence: [
           ...evidence,
           { kind: "transfer", ref: "netChanges", note: `${actorLabel} net balance changes derived from transfer logs` },
@@ -863,13 +948,26 @@ function interpret(
         summary: `Cyclic route ${route} across ${resolved.length} pools (${diff >= 0n ? "+" : ""}${fmt(first.tokenIn!.token, diff.toString())} at the route level)`,
         confidence: minConf === "high" ? "medium" : "low",
         rationale:
-          "The route starts and ends in the same asset. This pattern is consistent with arbitrage, but intent cannot be proven from logs alone. Route-level result excludes the transaction fee.",
+          `The route starts and ends in the same asset. This pattern is consistent with arbitrage, but intent cannot be proven from logs alone. Route-level result excludes the transaction fee.${wrapNote}`,
+        evidence,
+      });
+    } else if (shape === "separate") {
+      add({
+        type: "swap",
+        summary: `${resolved.length} separate swaps: ${resolved.map((p) => `${fmt(p.tokenIn!.token, p.tokenIn!.amount)} → ${fmt(p.tokenOut!.token, p.tokenOut!.amount)}`).join("; ")}`,
+        confidence: minConf === "high" ? "medium" : minConf,
+        rationale: "Each pool swap was reconstructed, but their legs do not connect into one route (one swap's output is not the next one's input), so they are reported as independent swaps rather than a single trade.",
         evidence,
       });
     } else {
+      // Totals for a split are the sum over its pools (same token in, same token out); for a chain,
+      // the first input and last output.
+      const sumOf = (side: "tokenIn" | "tokenOut") => resolved.reduce((s, p) => s + BigInt(p[side]!.amount), 0n).toString();
+      const inAmt = shape === "split" ? sumOf("tokenIn") : first.tokenIn!.amount;
+      const outAmt = shape === "split" ? sumOf("tokenOut") : last.tokenOut!.amount;
       add({
-        type: resolved.length > 1 ? "multi-hop-swap" : "swap",
-        summary: `Swap route ${route}: ${fmt(first.tokenIn!.token, first.tokenIn!.amount)} in, ${fmt(last.tokenOut!.token, last.tokenOut!.amount)} out`,
+        type: hops ? "multi-hop-swap" : "swap",
+        summary: `Swap route ${route}: ${fmt(first.tokenIn!.token, inAmt)} in, ${fmt(last.tokenOut!.token, outAmt)} out`,
         confidence: minConf === "high" ? "medium" : minConf,
         rationale:
           "Pool swaps were reconstructed, but the sender's own balance changes do not show a single in/out pair (output may go to another recipient, or settle in native ETH through internal transfers).",
@@ -948,14 +1046,21 @@ function interpret(
     });
   }
 
-  // Wrap / unwrap
+  // Wrap / unwrap: only for a token contract (any contract can emit WETH9-signature events).
   for (const l of logs) {
+    if (l.event?.key !== "weth.deposit" && l.event?.key !== "weth.withdrawal") continue;
+    const emitter = wrapEmitter(l.address, input.tokens, input.kinds);
+    if (!emitter) continue;
     const a = argMap(l);
-    if (l.event?.key === "weth.deposit") {
-      add({ type: "wrap", summary: `Wrapped ${formatAmount(a.wad, 18)} ${input.nativeSymbol} into ${input.tokens[l.address]?.symbol ?? shortAddr(l.address)}`, confidence: "medium", rationale: "Deposit event matches the WETH9 interface. Whether the contract is canonical wrapped ETH is not verified.", evidence: [{ kind: "log", ref: `log:${l.index}`, note: "Deposit event" }] });
-    } else if (l.event?.key === "weth.withdrawal") {
-      add({ type: "unwrap", summary: `Unwrapped ${formatAmount(a.wad, 18)} ${input.tokens[l.address]?.symbol ?? shortAddr(l.address)} to ${input.nativeSymbol}`, confidence: "medium", rationale: "Withdrawal event matches the WETH9 interface. Whether the contract is canonical wrapped ETH is not verified.", evidence: [{ kind: "log", ref: `log:${l.index}`, note: "Withdrawal event" }] });
-    }
+    const sym = input.tokens[l.address]?.symbol ?? shortAddr(l.address);
+    const why =
+      emitter === "official"
+        ? `${l.event.name} event emitted by the official ${sym} contract (Robinhood's published token list).`
+        : `${l.event.name} event matches the WETH9 interface and its emitter reports token metadata (${sym}), but it is not the official wrapped ETH, so that it wraps native ETH is not verified.`;
+    const evidence: Evidence[] = [{ kind: "log", ref: `log:${l.index}`, note: `${l.event.name} event` }];
+    if (l.event.key === "weth.deposit")
+      add({ type: "wrap", summary: `Wrapped ${formatAmount(a.wad, 18)} ${input.nativeSymbol} into ${sym}`, confidence: emitter === "official" ? "high" : "medium", rationale: why, evidence });
+    else add({ type: "unwrap", summary: `Unwrapped ${formatAmount(a.wad, 18)} ${sym} to ${input.nativeSymbol}`, confidence: emitter === "official" ? "high" : "medium", rationale: why, evidence });
   }
 
   // Simple transfers when nothing richer was found
@@ -1000,13 +1105,21 @@ function interpret(
     }
   }
 
+  // A plain value transfer (no calldata). The top-level value is verified whatever the recipient is;
+  // what the recipient's code did with it afterwards (delegated wallet, receive/fallback) is not observable.
   const value = BigInt(input.tx.value);
-  if (value > 0n && to && input.kinds[to] === "eoa" && input.tx.input === "0x") {
+  const toKind = to ? input.kinds[to] : undefined;
+  if (value > 0n && to && input.tx.input === "0x" && (toKind === "eoa" || toKind === "delegated" || (toKind === "contract" && !out.length))) {
     add({
       type: "native-transfer",
-      summary: `Sent ${fmt(null, value.toString())} to ${shortAddr(to)}`,
-      confidence: "high",
-      rationale: "Value transfer with no calldata to an address without bytecode.",
+      summary: `Sent ${fmt(null, value.toString())} to ${shortAddr(to)}${toKind === "delegated" ? " (EIP-7702 delegated wallet)" : toKind === "contract" ? " (contract)" : ""}`,
+      confidence: toKind === "contract" ? "medium" : "high",
+      rationale:
+        toKind === "eoa"
+          ? "Value transfer with no calldata to an address without bytecode."
+          : toKind === "delegated"
+            ? "Value transfer with no calldata to an account that delegates to code (EIP-7702). The ETH arrived; whatever its delegated code did on receipt is not observable without call tracing."
+            : "Value transfer with no calldata to a contract, so its receive or fallback function ran. The ETH arrived; any onward movement by the contract is not observable without call tracing.",
       evidence: [{ kind: "tx", ref: "tx.value", note: value.toString() }],
     });
   }

@@ -301,11 +301,14 @@ export function poolStateRelationships(self: PoolTouch[], others: PoolTouch[]): 
     // Sandwich pattern around this swap.
     if (s.kind === "swap" && s.dir) {
       const opposite = s.dir === "0to1" ? "1to0" : "0to1";
-      const actorOf = (t: PoolTouch) => [t.from, t.to].filter(Boolean) as string[];
+      // Same actor: the same signer, or the same called contract when that contract is not the one this
+      // transaction also called. A shared router (most retail swaps go through one) would otherwise make
+      // two unrelated users look like a single front-and-back actor.
+      const sameActor = (f: PoolTouch, b: PoolTouch) => f.from === b.from || (f.to !== null && f.to === b.to && f.to !== s.to);
       const fronts = earlier.filter((o) => o.kind === "swap" && o.dir === s.dir && o.from !== s.from);
       const backs = later.filter((o) => o.kind === "swap" && o.dir === opposite && o.from !== s.from);
       for (const f of fronts) {
-        const b = backs.find((x) => actorOf(x).some((a) => actorOf(f).includes(a)));
+        const b = backs.find((x) => sameActor(f, x));
         if (!b) continue;
         out.push({
           id: `sandwich:${pool}:${f.tx}:${b.tx}`,
@@ -317,7 +320,7 @@ export function poolStateRelationships(self: PoolTouch[], others: PoolTouch[]): 
           provenance: "inferred",
           confidence: "medium",
           rationale:
-            "Order and directions are verified from swap events. The pattern matches a sandwich, but profit and intent are not established, and the actor match uses the signer or the called contract.",
+            "Order and directions are verified from swap events. The pattern matches a sandwich, but profit and intent are not established. The actor match uses the signer, or a called contract other than the one this transaction used (a shared router is not treated as one actor).",
           evidence: [
             { side: "related", ref: `log:${f.at.logIndex}`, note: "Front swap, same direction" },
             { side: "this", ref: `log:${s.at.logIndex}`, note: "This swap" },
