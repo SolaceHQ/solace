@@ -22,6 +22,21 @@ Why this header: Vercel's request-header documentation
 forward external IPs", to prevent IP spoofing). It also notes that `x-forwarded-for` could be
 overwritten by a proxy placed on top of Vercel, while `x-vercel-forwarded-for` is not.
 
+Automatic default on Vercel: when `SOLACE_CLIENT_IP_HEADER` is not set and Solace runs on Vercel,
+it uses `x-vercel-forwarded-for` anyway. Vercel sets the `VERCEL=1` system variable at build and
+runtime (https://vercel.com/docs/environment-variables/system-environment-variables, last updated
+2026-07-15). That variable is tied to the project's "Enable access to System Environment Variables"
+setting. If that setting is off, `VERCEL` may be absent and Solace falls back to the shared bucket,
+so setting the variable explicitly (below) is still the reliable choice. `SOLACE_CLIENT_IP_HEADER=none`
+forces the shared bucket.
+
+Each client has two buckets of 120 tokens refilling at 2 per second. The "live" bucket covers
+network status, latest block and finality polling. The "investigation" bucket covers wallet,
+transaction and history requests. An expensive investigation can then never stop the live views,
+including those of other visitors sharing a bucket. A request's after-the-fact charge can leave a
+bucket at most one full bucket in debt, so even the most expensive single request blocks that client's
+investigations for about a minute at most.
+
 How Solace treats the value (`src/lib/server/rateLimit.ts`):
 
 - It must be exactly one valid IPv4 or IPv6 address. A comma-separated list, a port, brackets,

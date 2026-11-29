@@ -2,7 +2,7 @@ import "server-only";
 import { encodeFunctionData, parseAbi } from "viem";
 import type { NetworkId } from "@/config/chains";
 import type { Hex, TokenMeta } from "@/lib/reconstruct/types";
-import { rpcBatch } from "@/lib/chain/rpc";
+import { multicallView } from "@/lib/chain/multicall";
 import { cache, TTL } from "@/lib/server/cache";
 import { classifyToken } from "./identity";
 import { getRegistry, indexFor, type RegistryState } from "./registry";
@@ -19,7 +19,7 @@ async function readUids(network: NetworkId, addresses: Hex[]): Promise<Record<st
     return hit === undefined;
   });
   if (!missing.length) return out;
-  const res = await rpcBatch<Hex>(network, missing.map((a) => ({ method: "eth_call", params: [{ to: a, data: UID_DATA }, "latest"] })));
+  const res = await multicallView(network, missing.map((a) => ({ to: a, data: UID_DATA as Hex })));
   missing.forEach((a, i) => {
     const r = res[i];
     const v = r.ok && /^0x[0-9a-f]{64}$/i.test(r.value) ? r.value.toLowerCase() : null;

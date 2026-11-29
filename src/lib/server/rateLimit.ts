@@ -53,11 +53,26 @@ export function takeToken(clientKey: string, cost = 1): { ok: boolean; retryAfte
   return { ok: true, retryAfter: 0 };
 }
 
-/** Charge additional cost after the fact (may leave the bucket in debt). */
+/**
+ * Charge additional cost after the fact. The bucket may go into debt, but never by more than one
+ * full bucket: a single legitimate request (already bounded by its route's upstream cap) can lock a
+ * client out for at most about capacity / refill seconds, never for many minutes.
+ */
 export function chargeExtra(clientKey: string, cost: number): void {
   if (cost <= 0) return;
-  bucket(clientKey).tokens -= cost;
+  const b = bucket(clientKey);
+  b.tokens = Math.max(-cfg().capacity, b.tokens - cost);
 }
+
+/**
+ * Work classes get separate buckets per client. "live" is the cheap, server-cached polling that keeps
+ * dashboards current (network status, latest block, finality); "investigation" is on-demand analysis
+ * (wallet scans, transactions, history). An expensive investigation can then never rate-limit the live
+ * views, including those of other visitors who share a bucket because no client-IP header is set.
+ * Upstream load stays bounded by the global upstream budget either way.
+ */
+export type RateLane = "live" | "investigation";
+export const bucketKey = (client: string, lane: RateLane) => `${client}|${lane}`;
 
 /**
  * Bucket keys never hold a raw IP: a keyed hash with a per-process random salt (the IPv4 space is
@@ -76,14 +91,27 @@ function warnOnce(reason: "missing" | "malformed", header: string) {
 
 /**
  * Client identity for rate limiting. The header NAME comes only from server configuration
- * (SOLACE_CLIENT_IP_HEADER), never from the request. Its VALUE must be exactly one valid IP:
+ * (SOLACE_CLIENT_IP_HEADER, or the Vercel default above), never from the request. Its VALUE must be
+ * exactly one valid IP:
  *  - x-forwarded-for: the entry appended by the trusted proxy (SOLACE_TRUSTED_PROXY_HOPS from the end);
  *  - any other header (x-vercel-forwarded-for, x-real-ip, cf-connecting-ip): a single IP; a list is
  *    treated as malformed, because nothing says which entry would be trustworthy.
  * Absent, empty or malformed values fall back to the shared bucket: strict, but never a bypass.
  */
+/**
+ * The header to trust: SOLACE_CLIENT_IP_HEADER if set ("none" disables per-client identity); otherwise,
+ * only when actually running on Vercel (VERCEL=1, a system variable Vercel sets at runtime),
+ * x-vercel-forwarded-for, which Vercel's edge sets and does not let clients spoof. Anywhere else the
+ * same header could be client-supplied, so it is ignored and all clients share one bucket.
+ */
+function trustedHeader(): string | null {
+  const configured = process.env.SOLACE_CLIENT_IP_HEADER?.trim().toLowerCase();
+  if (configured) return configured === "none" ? null : configured;
+  return process.env.VERCEL === "1" ? "x-vercel-forwarded-for" : null;
+}
+
 export function clientKeyFrom(req: Request): string {
-  const header = process.env.SOLACE_CLIENT_IP_HEADER?.trim().toLowerCase();
+  const header = trustedHeader();
   if (!header) return "shared";
   const raw = req.headers.get(header)?.trim();
   if (!raw) {

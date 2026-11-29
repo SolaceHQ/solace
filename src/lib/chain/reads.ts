@@ -2,6 +2,7 @@ import "server-only";
 import { decodeFunctionResult, encodeFunctionData, hexToString, parseAbi, trim } from "viem";
 import { NETWORKS, type NetworkId } from "@/config/chains";
 import { rpc, rpcBatch, type RpcRole } from "./rpc";
+import { multicallView } from "./multicall";
 import { cache, TTL } from "@/lib/server/cache";
 import type { EntityKind, Hex, TokenMeta } from "@/lib/reconstruct/types";
 import { KNOWN_EVENTS } from "@/lib/decode/signatures";
@@ -167,13 +168,11 @@ export async function getTokenMetas(network: NetworkId, tokens: Hex[]): Promise<
     else missing.push(t);
   }
   if (!missing.length) return out;
-  const calls = missing.flatMap((t) =>
-    (["name", "symbol", "decimals"] as const).map((fn) => ({
-      method: "eth_call",
-      params: [{ to: t, data: encodeFunctionData({ abi: erc20Abi, functionName: fn }) }, "latest"],
-    })),
+  // One Multicall3 request for every token (3 views each) instead of 3 JSON-RPC calls per token.
+  const res = await multicallView(
+    network,
+    missing.flatMap((t) => (["name", "symbol", "decimals"] as const).map((fn) => ({ to: t, data: encodeFunctionData({ abi: erc20Abi, functionName: fn }) }))),
   );
-  const res = await rpcBatch<Hex>(network, calls, 30);
   missing.forEach((t, i) => {
     const [n, s, d] = res.slice(i * 3, i * 3 + 3);
     let decimals: number | null = null;

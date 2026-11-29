@@ -1,13 +1,13 @@
 import "server-only";
 import { z } from "zod";
 import { isDataSourceError } from "@/lib/chain/errors";
-import { chargeExtra, clientKeyFrom, takeToken } from "./rateLimit";
+import { bucketKey, chargeExtra, clientKeyFrom, takeToken, type RateLane } from "./rateLimit";
 import { runWithBudget } from "./requestContext";
 import { networkSchema } from "@/lib/validation";
 import type { NetworkId } from "@/config/chains";
 
 export interface ApiError {
-  error: { code: string; message: string };
+  error: { code: string; message: string; retryAfterSeconds?: number };
 }
 
 const json = (body: unknown, status = 200, extra: Record<string, string> = {}) =>
@@ -26,6 +26,8 @@ export interface HandleOptions {
    * in-flight upstream fetches are cancelled and a classified TIMEOUT is returned.
    */
   deadlineMs?: number;
+  /** Rate-limit bucket class (default "investigation"); see RateLane. */
+  lane?: RateLane;
 }
 
 /**
@@ -41,12 +43,15 @@ export const LIVE_ROUTE_DEADLINE_MS = 25_000;
  * - input validation and typed error mapping; stack traces and upstream text never leave the server
  */
 export async function handle(req: Request, opts: HandleOptions, fn: (network: NetworkId) => Promise<unknown>): Promise<Response> {
-  const client = clientKeyFrom(req);
+  const client = bucketKey(clientKeyFrom(req), opts.lane ?? "investigation");
   const rl = takeToken(client, opts.cost);
   if (!rl.ok) {
-    return json({ error: { code: "RATE_LIMITED", message: "Too many requests. Slow down and retry." } }, 429, {
-      "retry-after": String(rl.retryAfter),
-    });
+    const s = rl.retryAfter;
+    return json(
+      { error: { code: "RATE_LIMITED", message: `Too many requests from this client. Try again in ${s} second${s === 1 ? "" : "s"}.`, retryAfterSeconds: s } },
+      429,
+      { "retry-after": String(s) },
+    );
   }
   const { budget, result, expired, clear } = runWithBudget(
     opts.maxUpstreamCalls,

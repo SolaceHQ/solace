@@ -141,7 +141,8 @@ describe("token service (recorded mainnet)", () => {
     session = useCassette(join(dir, "token-impostor.json"), "Impostor USDG token");
     const t = await tokenReport("mainnet", "0x971ee6440297240871504a3b3a625c711e47b5fa");
     expect(t.meta?.identity?.risk?.level).toBe("high");
-    expect(session.calls.filter((c) => c.method === "eth_call").length).toBe(3); // name, symbol, decimals only
+    // name, symbol and decimals in one Multicall3 call; a uid() read would be a second, separate call.
+    expect(session.calls.filter((c) => c.method === "eth_call").length).toBe(1);
   });
   it("symbol search resolves only official tokens", async () => {
     session = useCassette(join(dir, "token-resolve.json"), "No RPC needed");

@@ -8,7 +8,16 @@
  * when replaying, so every derived request (head - n, scan windows) is identical.
  * State reads tagged "latest" (balances, code, eth_call) keep their tag.
  */
+import { decodeFunctionData, encodeFunctionResult, parseAbi } from "viem";
+
 export type NetworkKey = "mainnet" | "testnet" | "alchemy-mainnet";
+
+const MULTICALL3 = "0xca11bde05977b3631167028862be2a173976ca11";
+const aggregate3Abi = parseAbi([
+  "struct Call3 { address target; bool allowFailure; bytes callData; }",
+  "struct Result { bool success; bytes returnData; }",
+  "function aggregate3(Call3[] calls) payable returns (Result[] returnData)",
+]);
 
 export interface CassetteEntry {
   result?: unknown;
@@ -53,6 +62,31 @@ export interface ServeOptions {
   onMiss?: (key: string) => void;
 }
 
+function isAggregate3(req: RpcReq): boolean {
+  if (req.method !== "eth_call") return false;
+  const p = req.params?.[0] as { to?: unknown; data?: unknown } | undefined;
+  return typeof p?.to === "string" && p.to.toLowerCase() === MULTICALL3 && typeof p.data === "string" && p.data.startsWith("0x82ad56cb");
+}
+
+/**
+ * Multicall3 aggregate3 runs the same view calls at the same block as issuing them one by one, so
+ * it is served from (and in record mode recorded into) the cassette as those individual eth_calls.
+ * Cassettes stay call-by-call, and a sub-call missing from the cassette is a miss like any other.
+ */
+async function serveAggregate3(req: RpcReq, o: ServeOptions): Promise<unknown> {
+  const [call, tag] = req.params as [{ to: string; data: `0x${string}` }, unknown];
+  const { args } = decodeFunctionData({ abi: aggregate3Abi, data: call.data });
+  const subs: RpcReq[] = args[0].map((c, i) => ({ jsonrpc: "2.0", id: i + 1, method: "eth_call", params: [{ to: c.target.toLowerCase(), data: c.callData }, tag] }));
+  const res = await serveRpc(subs, o);
+  if (!Array.isArray(res)) return { jsonrpc: "2.0", id: req.id, error: (res as { error?: unknown })?.error ?? { code: -32603, message: "sub-call failed" } };
+  const results = subs.map((s) => {
+    const r = (res as { id: number | string; result?: unknown; error?: unknown }[]).find((x) => x && x.id === s.id);
+    const ok = !!r && !r.error && typeof r.result === "string";
+    return { success: ok, returnData: (ok ? r!.result : "0x") as `0x${string}` };
+  });
+  return { jsonrpc: "2.0", id: req.id, result: encodeFunctionResult({ abi: aggregate3Abi, functionName: "aggregate3", result: results }) };
+}
+
 /** Serve one JSON-RPC request body (single or batch) from / into a cassette. */
 export async function serveRpc(body: RpcReq | RpcReq[], o: ServeOptions): Promise<unknown> {
   const list = Array.isArray(body) ? body : [body];
@@ -67,6 +101,10 @@ export async function serveRpc(body: RpcReq | RpcReq[], o: ServeOptions): Promis
   const head = o.cassette.pinnedHead[o.network];
 
   for (const req of list) {
+    if (isAggregate3(req)) {
+      out.push(await serveAggregate3(req, o));
+      continue;
+    }
     if (req.method === "eth_blockNumber" && head !== undefined) {
       out.push({ jsonrpc: "2.0", id: req.id, result: `0x${head.toString(16)}` });
       continue;

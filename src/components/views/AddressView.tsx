@@ -149,7 +149,15 @@ export function AddressView() {
       {r && (
         <div className={cx("space-y-5 transition-opacity", refreshing && "opacity-60")}>
           <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-            <Panel title="Account state" description="Current state at the latest block." actions={<ProvenanceBadge value="verified" />}>
+            <Panel
+              title="Account state"
+              description={
+                <span data-testid="account-state-retrieved">
+                  State at the latest block when retrieved, <TimeAgo ts={Math.floor(Date.parse(r.source.fetchedAt) / 1000)} />.
+                </span>
+              }
+              actions={<ProvenanceBadge value="verified" />}
+            >
               <dl className="grid grid-cols-2 gap-4 sm:grid-cols-3">
                 <KV label={`${n.nativeSymbol} balance`}>
                   {r.balanceWei !== null ? (

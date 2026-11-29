@@ -26,6 +26,11 @@ export interface NetworkConfig {
   explorerApiUrl: string;
   /** Max block span accepted by eth_getLogs on the default RPC. */
   maxLogBlockSpan: number;
+  /**
+   * Multicall3 (canonical deployment). Verified 2026-11-29 on both networks: eth_getCode returns the
+   * standard 3,808-byte bytecode and getBlockNumber() executes. Used to read many view calls at once.
+   */
+  multicall3: `0x${string}`;
   docsUrl: string;
 }
 
@@ -40,6 +45,7 @@ export const NETWORKS: Record<NetworkId, NetworkConfig> = {
     explorerUrl: "https://robinhoodchain.blockscout.com",
     explorerApiUrl: "https://robinhoodchain.blockscout.com/api/v2",
     maxLogBlockSpan: 30_000,
+    multicall3: "0xca11bde05977b3631167028862be2a173976ca11",
     docsUrl: "https://docs.robinhood.com/chain/connecting/",
   },
   testnet: {
@@ -52,6 +58,7 @@ export const NETWORKS: Record<NetworkId, NetworkConfig> = {
     explorerUrl: "https://explorer.testnet.chain.robinhood.com",
     explorerApiUrl: "https://explorer.testnet.chain.robinhood.com/api/v2",
     maxLogBlockSpan: 30_000,
+    multicall3: "0xca11bde05977b3631167028862be2a173976ca11",
     docsUrl: "https://docs.robinhood.com/chain/connecting/",
   },
 };

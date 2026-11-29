@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { clientKeyFrom, resetRateLimits, takeToken } from "./rateLimit";
+import { bucketKey, chargeExtra, clientKeyFrom, resetRateLimits, takeToken } from "./rateLimit";
 import { handle } from "./api";
 import { cache, TtlCache } from "./cache";
 import { resetUpstreamBudget } from "./upstreamBudget";
@@ -63,6 +63,47 @@ describe("C1: client identity cannot be spoofed", () => {
     vi.spyOn(console, "warn").mockImplementation(() => {});
     expect(clientKeyFrom(req("/", { "x-real-ip": "not-an-ip; drop" }))).toBe("shared");
     expect(clientKeyFrom(req("/", { "x-real-ip": "2001:db8::1" }))).toMatch(/^ip:[0-9a-f]{32}$/);
+  });
+});
+
+describe("rate-limit debt is bounded", () => {
+  it("one very expensive request cannot lock a client out for more than about a minute", () => {
+    delete process.env.SOLACE_RATE_CAPACITY;
+    delete process.env.SOLACE_RATE_REFILL;
+    expect(takeToken("c1", 1).ok).toBe(true);
+    chargeExtra("c1", 10_000); // far beyond any route cap
+    const r = takeToken("c1", 1);
+    expect(r.ok).toBe(false);
+    expect(r.retryAfter).toBeLessThanOrEqual(Math.ceil((120 + 1) / 2)); // at most one bucket of debt
+    expect(takeToken("c2", 1).ok).toBe(true); // other clients unaffected
+  });
+});
+
+describe("client identity on Vercel without explicit configuration", () => {
+  const v = (ip?: string) => req("/", ip ? { "x-vercel-forwarded-for": ip } : {});
+  it("running on Vercel (VERCEL=1) uses x-vercel-forwarded-for automatically", () => {
+    delete process.env.SOLACE_CLIENT_IP_HEADER;
+    process.env.VERCEL = "1";
+    const a = clientKeyFrom(v("203.0.113.7"));
+    const b = clientKeyFrom(v("198.51.100.23"));
+    expect(a).not.toBe("shared");
+    expect(a).not.toBe(b);
+  });
+  it("not on Vercel, the same header is ignored (it could be client-supplied)", () => {
+    delete process.env.SOLACE_CLIENT_IP_HEADER;
+    delete process.env.VERCEL;
+    expect(clientKeyFrom(v("203.0.113.7"))).toBe("shared");
+  });
+  it("SOLACE_CLIENT_IP_HEADER=none forces the shared bucket even on Vercel", () => {
+    process.env.VERCEL = "1";
+    process.env.SOLACE_CLIENT_IP_HEADER = "none";
+    expect(clientKeyFrom(v("203.0.113.7"))).toBe("shared");
+  });
+  it("on Vercel with the header missing, requests fall back to the shared bucket", () => {
+    delete process.env.SOLACE_CLIENT_IP_HEADER;
+    process.env.VERCEL = "1";
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    expect(clientKeyFrom(v())).toBe("shared");
   });
 });
 
@@ -182,7 +223,8 @@ describe("C2: upstream amplification guards", () => {
     });
     expect(res.status).toBe(200);
     expect(res.headers.get("x-solace-upstream-calls")).toBe("60");
-    expect(takeToken("shared", 1).ok).toBe(false); // in debt after 60 calls against capacity 50
+    expect(takeToken(bucketKey("shared", "investigation"), 1).ok).toBe(false); // in debt after 60 calls against capacity 50
+    expect(takeToken(bucketKey("shared", "live"), 1).ok).toBe(true); // the live lane is a separate bucket
   });
   it("global upstream budget fails fast with UPSTREAM_BUSY instead of queueing", async () => {
     process.env.SOLACE_UPSTREAM_BURST = "5";

@@ -22,11 +22,13 @@ export const MAX_WALLET_WINDOWS = 4;
 /**
  * Upper bound of upstream calls one wallet scan can make, from the limits above:
  * head 1, balance + nonce 2, logs (windows x 2 directions x a full split tree of 1+2+4+8),
- * own account type 1, timestamps, token metadata (3 calls each), counterparty types,
- * own token metadata 3, and uid() for official tokens. The route's per-request cap is this bound.
+ * own account type 1, timestamps, token metadata, counterparty types, own token metadata, and
+ * uid() for official tokens. Metadata and uid() normally take one Multicall3 call each; the bound
+ * also covers the fallback to individual calls (3 per token) after a failed multicall attempt.
+ * The route's per-request cap is this bound.
  */
 export const WALLET_MAX_UPSTREAM_CALLS =
-  1 + 2 + MAX_WALLET_WINDOWS * 2 * (2 ** (MAX_SPLIT_DEPTH + 1) - 1) + 1 + MAX_TIMESTAMP_BLOCKS + MAX_TOKEN_METAS * 3 + MAX_COUNTERPARTY_KINDS + 3 + (MAX_TOKEN_METAS + 1);
+  1 + 2 + MAX_WALLET_WINDOWS * 2 * (2 ** (MAX_SPLIT_DEPTH + 1) - 1) + 1 + MAX_TIMESTAMP_BLOCKS + (1 + MAX_TOKEN_METAS * 3) + MAX_COUNTERPARTY_KINDS + (1 + 3) + (1 + MAX_TOKEN_METAS + 1);
 
 /** eth_getLogs that halves the range when the RPC's 10,000-result cap is exceeded (busy addresses). */
 async function getLogsSplitting(network: NetworkId, lo: number, hi: number, topics: (string | null)[], depth: number, windows: number): Promise<RawTransferLog[]> {
@@ -56,7 +58,19 @@ async function getLogsSplitting(network: NetworkId, lo: number, hi: number, topi
   }
 }
 
-export async function walletReport(
+/**
+ * Identical scans (same wallet, windows and starting point) within this window share one result:
+ * simultaneous requests join the in-flight scan and repeats are served from cache, costing no
+ * upstream calls. Short, because the report includes the current balance and nonce; the page shows
+ * when the report was retrieved.
+ */
+export const WALLET_REPORT_TTL_MS = 15_000;
+
+export async function walletReport(network: NetworkId, address: Hex, opts: { windows: number; before: number | null }): Promise<WalletReport> {
+  return cache.wrap(`wallet:${network}:${address}:${opts.windows}:${opts.before ?? "latest"}`, WALLET_REPORT_TTL_MS, () => buildWalletReport(network, address, opts));
+}
+
+async function buildWalletReport(
   network: NetworkId,
   address: Hex,
   opts: { windows: number; before: number | null },

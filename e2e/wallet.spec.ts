@@ -27,8 +27,30 @@ async function openHistory(page: Page) {
 }
 
 test.describe("wallet investigation", () => {
-  // These tests inject failures on purpose (a 503 history page, a 422 scan); nothing else may log errors.
-  test.use({ expectedConsoleErrors: [/status of (422|503)/] });
+  // These tests inject failures on purpose (a 503 history page, a 422 scan, a 429); nothing else may log errors.
+  test.use({ expectedConsoleErrors: [/status of (422|429|503)/] });
+
+  test("a rate-limited wallet scan says how long to wait, keeps its controls, and recovers on Retry", async ({ page }) => {
+    let limited = true;
+    await page.route("**/api/v1/address/*?*", (r: Route) => {
+      const u = new URL(r.request().url());
+      if (u.pathname.split("/").length !== 5 || !limited) return r.continue();
+      return r.fulfill({
+        status: 429,
+        contentType: "application/json",
+        headers: { "retry-after": "4" },
+        body: JSON.stringify({ error: { code: "RATE_LIMITED", message: "Too many requests from this client. Try again in 4 seconds.", retryAfterSeconds: 4 } }),
+      });
+    });
+    await page.goto(`/address/${EXECUTOR}?network=mainnet`);
+    await expect(page.getByText("Wallet scan failed")).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByText("Try again in 4 seconds.")).toBeVisible();
+    await expect(page.getByTestId("scan-error-controls").getByLabel("Windows")).toBeVisible();
+    limited = false;
+    await page.getByRole("button", { name: "Retry" }).click();
+    await expect(page.getByText("Scan coverage")).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByTestId("account-state-retrieved")).toContainText("State at the latest block when retrieved");
+  });
 
   test("switching history direction mid-load never shows the other direction's rows", async ({ page }) => {
     await page.route("**/api/v1/address/*/history*", async (r: Route) => {

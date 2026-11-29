@@ -105,7 +105,7 @@ test.describe("live-data failures are shown once per screen", () => {
     await expect(page.getByRole("button", { name: "Retry" })).toHaveCount(0);
   });
 
-  const limiter = { code: "RATE_LIMITED", message: "Too many requests. Slow down and retry." };
+  const limiter = { code: "RATE_LIMITED", message: "Too many requests from this client. Try again in 3 seconds.", retryAfterSeconds: 3 };
   const rateLimit = (r: import("@playwright/test").Route) =>
     r.fulfill({ status: 429, contentType: "application/json", headers: { "retry-after": "3" }, body: JSON.stringify({ error: limiter }) });
 
