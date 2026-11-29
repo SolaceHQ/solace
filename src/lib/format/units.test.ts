@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatAmount, formatUnitsStr } from "./units";
+import { formatAmount, formatSpan, formatUnitsStr } from "./units";
 import { classifyQuery } from "@/lib/validation";
 
 describe("units", () => {
@@ -12,6 +12,16 @@ describe("units", () => {
     expect(formatAmount("1234567890000000000000", 18)).toBe("1,234.56789");
     expect(formatAmount("420000000000", 18)).toBe("0.00000042");
     expect(formatAmount("123", null)).toBe("123 raw");
+  });
+});
+
+describe("scan span", () => {
+  it("reads as minutes, hours or days so a 2-hour scan is not mistaken for longer", () => {
+    expect(formatSpan(30)).toBe("about 1 minute");
+    expect(formatSpan(45 * 60)).toBe("about 45 minutes");
+    expect(formatSpan(7_560)).toBe("about 2.1 hours"); // 60,000 blocks at 126 ms
+    expect(formatSpan(4 * 3600)).toBe("about 4 hours");
+    expect(formatSpan(5 * 86400)).toBe("about 5 days");
   });
 });
 

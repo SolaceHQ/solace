@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ArrowDownLeft, ArrowUpRight } from "lucide-react";
 import type { NetworkId } from "@/config/chains";
 import type { WalletHistory as History } from "@/lib/services/history";
@@ -23,11 +23,24 @@ export function WalletHistory({ address, network, onUnavailable }: { address: st
   const [notes, setNotes] = useState<string[]>([]);
   const [state, setState] = useState<"loading" | "ready" | "more" | "error">("loading");
   const [error, setError] = useState<ApiFailure | null>(null);
+  /** The request that failed, so Retry repeats exactly it (and keeps pages already loaded). */
+  const [failed, setFailed] = useState<{ dir: "in" | "out"; from: string | null; append: boolean } | null>(null);
+  // Only the latest request may update the list: a slow response for the previous direction (or a
+  // superseded page) is dropped, so outgoing rows can never appear under "Incoming".
+  const seq = useRef(0);
 
   const load = async (dir: "in" | "out", from: string | null, append: boolean) => {
+    const mine = ++seq.current;
     setState(append ? "more" : "loading");
+    setError(null);
+    if (!append) {
+      // A new stream starts empty: rows of the other direction must not linger under this one's labels.
+      setRecords([]);
+      setCursor(null);
+    }
     try {
       const h = await apiGet<History>(`/api/v1/address/${address}/history?network=${network}&direction=${dir}${from ? `&cursor=${encodeURIComponent(from)}` : ""}`);
+      if (mine !== seq.current) return;
       if (!h.available) {
         onUnavailable(h.detail);
         return;
@@ -36,9 +49,12 @@ export function WalletHistory({ address, network, onUnavailable }: { address: st
       setTokens((t) => ({ ...t, ...h.tokens }));
       setCursor(h.nextCursor);
       setNotes(h.notes);
+      setFailed(null);
       setState("ready");
     } catch (e) {
+      if (mine !== seq.current) return;
       setError(e as ApiFailure);
+      setFailed({ dir, from, append });
       setState("error");
     }
   };
@@ -68,7 +84,14 @@ export function WalletHistory({ address, network, onUnavailable }: { address: st
         </span>
       </div>
       {state === "loading" && <LoadingBlock rows={6} label="Loading history" />}
-      {state === "error" && error && <ErrorState message={error.message} code={error.code} onRetry={() => load(direction, null, false)} />}
+      {state === "error" && error && (
+        <ErrorState
+          title={failed?.append ? "Could not load older transfers" : undefined}
+          message={error.message}
+          code={error.code}
+          onRetry={() => (failed ? load(failed.dir, failed.from, failed.append) : load(direction, null, false))}
+        />
+      )}
       {(state === "ready" || state === "more") && records.length === 0 && <EmptyState title={`No ${direction === "out" ? "outgoing" : "incoming"} transfers indexed for this address`} />}
       {records.length > 0 && state !== "loading" && (
         <ul className="divide-y divide-line rounded-lg border border-line">

@@ -12,24 +12,49 @@ import { DataSourceError, isDataSourceError } from "@/lib/chain/errors";
 const MAX_TRANSFERS = 500;
 const MAX_SPLIT_DEPTH = 3;
 const HEAD_MARGIN = 64;
+const MAX_TIMESTAMP_BLOCKS = 60;
+/** Metadata and account type are read for at most this many tokens / counterparties. */
+const MAX_TOKEN_METAS = 40;
+const MAX_COUNTERPARTY_KINDS = 40;
+const MAX_COUNTERPARTIES_LISTED = 100;
+export const MAX_WALLET_WINDOWS = 4;
+
+/**
+ * Upper bound of upstream calls one wallet scan can make, from the limits above:
+ * head 1, balance + nonce 2, logs (windows x 2 directions x a full split tree of 1+2+4+8),
+ * own account type 1, timestamps, token metadata (3 calls each), counterparty types,
+ * own token metadata 3, and uid() for official tokens. The route's per-request cap is this bound.
+ */
+export const WALLET_MAX_UPSTREAM_CALLS =
+  1 + 2 + MAX_WALLET_WINDOWS * 2 * (2 ** (MAX_SPLIT_DEPTH + 1) - 1) + 1 + MAX_TIMESTAMP_BLOCKS + MAX_TOKEN_METAS * 3 + MAX_COUNTERPARTY_KINDS + 3 + (MAX_TOKEN_METAS + 1);
 
 /** eth_getLogs that halves the range when the RPC's 10,000-result cap is exceeded (busy addresses). */
-async function getLogsSplitting(network: NetworkId, lo: number, hi: number, topics: (string | null)[], depth: number): Promise<RawTransferLog[]> {
+async function getLogsSplitting(network: NetworkId, lo: number, hi: number, topics: (string | null)[], depth: number, windows: number): Promise<RawTransferLog[]> {
   try {
     return await rpc<RawTransferLog[]>(network, "eth_getLogs", [{ fromBlock: `0x${lo.toString(16)}`, toBlock: `0x${hi.toString(16)}`, topics }]);
   } catch (e) {
     if (isDataSourceError(e) && e.code === "RANGE_TOO_LARGE" && depth < MAX_SPLIT_DEPTH && hi > lo) {
       const mid = Math.floor((lo + hi) / 2);
-      const [a, b] = await Promise.all([getLogsSplitting(network, lo, mid, topics, depth + 1), getLogsSplitting(network, mid + 1, hi, topics, depth + 1)]);
+      const [a, b] = await Promise.all([
+        getLogsSplitting(network, lo, mid, topics, depth + 1, windows),
+        getLogsSplitting(network, mid + 1, hi, topics, depth + 1, windows),
+      ]);
       return a.concat(b);
     }
     if (isDataSourceError(e) && e.code === "RANGE_TOO_LARGE") {
-      throw new DataSourceError("RANGE_TOO_LARGE", "This address has too many transfers to scan with the public RPC in this range. Reduce windows to 1.", "rpc", 422);
+      // Advice must be actionable at the current setting: with one window, fewer windows cannot help.
+      throw new DataSourceError(
+        "RANGE_TOO_LARGE",
+        windows > 1
+          ? "This address has more token transfers in this range than the public RPC returns, even after splitting it. Try fewer windows, or use Full history."
+          : "This address has more token transfers in this block window than the public RPC returns, even after splitting it. Use Full history for this address.",
+        "rpc",
+        422,
+      );
     }
     throw e;
   }
 }
-const MAX_TIMESTAMP_BLOCKS = 60;
 
 export async function walletReport(
   network: NetworkId,
@@ -60,7 +85,7 @@ export async function walletReport(
             [TOPIC.transfer, null, padded],
           ].map((topics) => {
             const key = `wlogs:${network}:${address}:${lo}:${hi}:${topics.length}`;
-            const fetcher = () => getLogsSplitting(network, lo, hi, topics, 0);
+            const fetcher = () => getLogsSplitting(network, lo, hi, topics, 0, opts.windows);
             // Windows entirely below the head minus a safety margin are immutable.
             return hi < head - 1000 ? cache.wrap(key, TTL.immutable, fetcher) : fetcher();
           }),
@@ -103,8 +128,8 @@ export async function walletReport(
   // Metadata for the most active tokens (flows are sorted by transfer count).
   const tokenAddrs = tokenFlows.map((f) => f.token);
   const [tokens, counterpartyKinds, selfToken] = await Promise.all([
-    getTokenMetas(network, tokenAddrs.slice(0, 40)),
-    getAccountKinds(network, counterparties.filter((c) => !c.isZero).slice(0, 40).map((c) => c.address)),
+    getTokenMetas(network, tokenAddrs.slice(0, MAX_TOKEN_METAS)),
+    getAccountKinds(network, counterparties.filter((c) => !c.isZero).slice(0, MAX_COUNTERPARTY_KINDS).map((c) => c.address)),
     kinds[address] === "contract" ? getTokenMetas(network, [address]) : Promise.resolve({} as Record<string, never>),
   ]);
   const identified = await attachIdentities(network, { ...tokens, ...(selfToken[address] ? { [address]: selfToken[address] } : {}) });
@@ -117,7 +142,9 @@ export async function walletReport(
   ];
   if (all.length > MAX_TRANSFERS)
     limitations.push(`The transfer list shows the most recent ${MAX_TRANSFERS} of ${all.length} transfers in range. Counterparties and token flows include all ${all.length}.`);
-  if (tokenAddrs.length > 40) limitations.push(`Token metadata was loaded for the 40 most active of ${tokenAddrs.length} tokens; others show raw amounts.`);
+  if (tokenAddrs.length > MAX_TOKEN_METAS) limitations.push(`Token metadata was loaded for the ${MAX_TOKEN_METAS} most active of ${tokenAddrs.length} tokens; others show raw amounts.`);
+  if (counterparties.length > MAX_COUNTERPARTIES_LISTED)
+    limitations.push(`The counterparty list shows the ${MAX_COUNTERPARTIES_LISTED} most active of ${counterparties.length} counterparties. Token flows and the transfer count include all of them.`);
 
   return {
     schema: "solace.wallet.v1",
@@ -141,9 +168,9 @@ export async function walletReport(
     },
     transfers,
     transfersTruncated: all.length > MAX_TRANSFERS,
-    counterparties: counterparties.slice(0, 100),
+    counterparties: counterparties.slice(0, MAX_COUNTERPARTIES_LISTED),
     tokenFlows,
-    totals: summary.totals,
+    totals: { ...summary.totals, counterparties: counterparties.length },
     tokens: Object.fromEntries(Object.entries(identified.tokens).filter(([a]) => a in tokens)),
     counterpartyKinds,
     limitations,

@@ -148,7 +148,7 @@ export function summarizeTransfers(all: WalletTransfer[], maxDisplayed: number) 
     transfers: all.slice(0, maxDisplayed),
     counterparties,
     tokenFlows,
-    totals: { transfers: all.length, displayed: Math.min(all.length, maxDisplayed) },
+    totals: { transfers: all.length, displayed: Math.min(all.length, maxDisplayed), counterparties: counterparties.length },
   };
 }
 
@@ -178,8 +178,11 @@ export interface WalletReport {
   tokenFlows: TokenFlow[];
   tokens: Record<string, TokenMeta>;
   counterpartyKinds: Record<string, "eoa" | "delegated" | "contract" | "unknown">;
-  /** Totals over all transfers in range (counterparties and token flows are computed from these). */
-  totals: { transfers: number; displayed: number };
+  /**
+   * Totals over all transfers in range (counterparties and token flows are computed from these).
+   * `counterparties` is the full count; the `counterparties` list may be limited to the most active.
+   */
+  totals: { transfers: number; displayed: number; counterparties: number };
   limitations: string[];
   tokenRegistry: TokenRegistryInfo | null;
   source: { rpcHost: string; fetchedAt: string };

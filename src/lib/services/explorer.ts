@@ -1,7 +1,31 @@
 import "server-only";
 import { NETWORKS, type NetworkId } from "@/config/chains";
 import type { Hex } from "@/lib/reconstruct/types";
+import { z } from "zod";
 import { cache } from "@/lib/server/cache";
+
+const hash = z.string().regex(/^0x[0-9a-fA-F]{64}$/);
+const addressRef = z.object({ hash: z.string().regex(/^0x[0-9a-fA-F]{40}$/) }).nullable().optional();
+const pageSchema = z.object({
+  items: z
+    .array(
+      z.object({
+        hash,
+        block_number: z.number().int().nonnegative().nullable().optional(),
+        block: z.number().int().nonnegative().nullable().optional(),
+        timestamp: z.string().nullable().optional(),
+        from: addressRef,
+        to: addressRef,
+        value: z.string().regex(/^\d+$/).optional(),
+        status: z.string().nullable().optional(),
+        result: z.string().optional(),
+        method: z.string().max(100).nullable().optional(),
+      }),
+    )
+    .max(1000)
+    .optional(),
+  next_page_params: z.record(z.string(), z.union([z.string(), z.number()]).nullable()).nullable().optional(),
+});
 
 /**
  * Optional enrichment from the official Blockscout explorer API (v2).
@@ -62,21 +86,16 @@ export async function explorerAddressTxs(
               : `Explorer API responded with HTTP ${res.status}.`,
       };
     }
-    const body = (await res.json()) as {
-      items?: {
-        hash: string;
-        block_number?: number | null;
-        block?: number | null;
-        timestamp?: string | null;
-        from?: { hash: string } | null;
-        to?: { hash: string } | null;
-        value?: string;
-        status?: string | null;
-        result?: string;
-        method?: string | null;
-      }[];
-      next_page_params?: Record<string, string | number> | null;
-    };
+    // Third-party data: validated before use. A malformed page is reported as unavailable, never guessed at.
+    let parsed: z.infer<typeof pageSchema>;
+    try {
+      const r = pageSchema.safeParse(await res.json());
+      if (!r.success) return { available: false, source, reason: "Explorer API returned data in an unexpected format." };
+      parsed = r.data;
+    } catch {
+      return { available: false, source, reason: "Explorer API returned a malformed response." };
+    }
+    const body = parsed;
     const items = (body.items ?? []).map(
       (i): ExplorerTx => ({
         hash: i.hash.toLowerCase() as Hex,
@@ -90,7 +109,7 @@ export async function explorerAddressTxs(
       }),
     );
     const next = body.next_page_params
-      ? Object.fromEntries(Object.entries(body.next_page_params).map(([k, v]) => [k, String(v)]))
+      ? Object.fromEntries(Object.entries(body.next_page_params).filter(([, v]) => v !== null).map(([k, v]) => [k, String(v)]))
       : null;
     return { available: true, source, items, nextPageParams: next };
   });

@@ -47,6 +47,14 @@ export function timeAgo(unixSeconds: number, now = Date.now()): string {
   return `${Math.floor(h / 24)}d ago`;
 }
 
+/** Approximate length of a time span, for scan coverage ("about 2.1 hours"). */
+export function formatSpan(seconds: number): string {
+  const s = Math.max(0, seconds);
+  if (s < 90 * 60) return `about ${Math.max(1, Math.round(s / 60))} minute${Math.round(s / 60) === 1 ? "" : "s"}`;
+  if (s < 48 * 3600) return `about ${(s / 3600).toFixed(1).replace(/\.0$/, "")} hours`;
+  return `about ${Math.round(s / 86400)} days`;
+}
+
 export function formatUtc(unixSeconds: number): string {
   return new Date(unixSeconds * 1000).toISOString().replace("T", " ").replace(/\.\d+Z$/, " UTC");
 }

@@ -22,6 +22,8 @@ export type WalletHistory =
   | { schema: "solace.history.v1"; available: false; network: NetworkId; address: Hex; direction: "in" | "out"; reason: FallbackReason; detail: string };
 
 const PAGE = 50;
+/** Token metadata is read for at most this many distinct tokens per page (route cap depends on it). */
+export const HISTORY_TOKEN_LIMIT = 30;
 
 /** Full transfer history for one direction from the optional provider; explicit fallback otherwise. */
 export async function walletHistory(network: NetworkId, address: Hex, direction: "in" | "out", cursor: string | null): Promise<WalletHistory> {
@@ -30,7 +32,8 @@ export async function walletHistory(network: NetworkId, address: Hex, direction:
   if (!provider) return { schema: "solace.history.v1", available: false, network, address, direction, reason: "not-configured", detail: FALLBACK_TEXT["not-configured"] };
   const res = await provider.transfersFor(address, direction, cursor, PAGE);
   if (!res.ok) return { schema: "solace.history.v1", available: false, network, address, direction, reason: res.reason, detail: FALLBACK_TEXT[res.reason] ?? res.detail };
-  const tokenAddrs = [...new Set(res.data.records.map((r) => r.token).filter((t): t is Hex => !!t))].slice(0, 30);
+  const allTokens = [...new Set(res.data.records.map((r) => r.token).filter((t): t is Hex => !!t))];
+  const tokenAddrs = allTokens.slice(0, HISTORY_TOKEN_LIMIT);
   const metas = tokenAddrs.length ? await getTokenMetas(network, tokenAddrs) : {};
   const { tokens } = await attachIdentities(network, metas);
   return {
@@ -46,6 +49,9 @@ export async function walletHistory(network: NetworkId, address: Hex, direction:
     notes: [
       "Indexed by Alchemy's Transfers API (third-party index). Amounts are raw integers from the provider; token metadata and official status are read by Solace.",
       "Internal ETH transfers are included as reported by the provider. Contract calls that move no value do not appear.",
+      ...(allTokens.length > HISTORY_TOKEN_LIMIT
+        ? [`Token metadata was loaded for ${HISTORY_TOKEN_LIMIT} of the ${allTokens.length} tokens on this page; the others show raw amounts.`]
+        : []),
     ],
   };
 }

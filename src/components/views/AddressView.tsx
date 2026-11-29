@@ -14,7 +14,7 @@ import { useNetwork } from "@/lib/client/network";
 import { useApi } from "@/lib/client/useApi";
 import { findInvestigation, recordHistory, useInvestigations, usePrefs } from "@/lib/client/storage";
 import { download, walletReportMarkdown } from "@/lib/client/report";
-import { formatAmount, formatUtc, shortHex } from "@/lib/format/units";
+import { formatAmount, formatSpan, formatUtc, shortHex } from "@/lib/format/units";
 import type { WalletReport } from "@/lib/reconstruct/wallet";
 import type { ExplorerResult } from "@/lib/services/explorer";
 
@@ -46,6 +46,44 @@ export function AddressView() {
     );
   }
   const n = NETWORKS[network];
+  const counterpartyTotal = r ? (r.totals.counterparties ?? r.counterparties.length) : 0;
+
+  // Scan controls are shared by the coverage panel and the error state, so a failed scan (for example
+  // "Scan earlier" into a range with too many transfers) never leaves the user without a way back.
+  const windowsControl = (
+    <label className="flex items-center gap-2 text-[13px] text-ink-2">
+      Windows
+      <select
+        value={w}
+        onChange={(e) => {
+          setWindows(Number(e.target.value));
+          setBefore(null);
+          setHistory([]);
+        }}
+        className="h-8 rounded-md border border-line-strong bg-surface px-2 text-[13px]"
+      >
+        {[1, 2, 3, 4].map((x) => (
+          <option key={x} value={x}>
+            {x}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+  const newerButton = (
+    <Button
+      size="sm"
+      disabled={!history.length || refreshing}
+      onClick={() => {
+        const h = [...history];
+        const prev = h.pop();
+        setHistory(h);
+        setBefore(prev === undefined || prev === -1 ? null : prev);
+      }}
+    >
+      <ChevronLeft className="size-3.5" strokeWidth={1.75} /> Newer
+    </Button>
+  );
 
   return (
     <>
@@ -79,13 +117,28 @@ export function AddressView() {
                   { label: "JSON report", onSelect: () => download(`solace-wallet-${address.slice(0, 10)}.json`, JSON.stringify(r, null, 2), "application/json") },
                 ]}
               />
-              <SaveInvestigation kind="address" refId={address} network={network} defaultTitle={`${r.token?.symbol ? `${r.token.symbol} contract` : r.kind === "contract" ? "Contract" : "Wallet"} ${shortHex(address)}`} summary={`${r.totals.transfers} transfers, ${r.counterparties.length} counterparties in scanned range`} />
+              <SaveInvestigation kind="address" refId={address} network={network} defaultTitle={`${r.token?.symbol ? `${r.token.symbol} contract` : r.kind === "contract" ? "Contract" : "Wallet"} ${shortHex(address)}`} summary={`${r.totals.transfers} transfers, ${counterpartyTotal} counterparties in scanned range`} />
             </>
           )
         }
       />
 
-      {error && <ErrorState title="Wallet scan failed" message={error.message} code={error.code} onRetry={reload} />}
+      {error && (
+        <div className="mb-5 space-y-4">
+          <ErrorState title="Wallet scan failed" message={error.message} code={error.code} onRetry={reload} />
+          {!r && (
+            <div className="flex flex-wrap items-center gap-3" data-testid="scan-error-controls">
+              {windowsControl}
+              {newerButton}
+            </div>
+          )}
+          {!r && error.code === "RANGE_TOO_LARGE" && (
+            <Panel title="Full history" description="The token-transfer scan could not cover this range. Indexed history does not have that limit.">
+              <HistoryTab address={address} />
+            </Panel>
+          )}
+        </div>
+      )}
       {loading && !r && (
         <Panel title="Scanning transfer history">
           <p className="mb-4 text-[13px] text-ink-3">Querying Robinhood Chain logs in {w} window{w > 1 ? "s" : ""} of {n.maxLogBlockSpan.toLocaleString("en-US")} blocks…</p>
@@ -121,26 +174,7 @@ export function AddressView() {
             <Panel
               title="Scan coverage"
               description="Activity below is limited to this block range."
-              actions={
-                <label className="flex items-center gap-2 text-[13px] text-ink-2">
-                  Windows
-                  <select
-                    value={w}
-                    onChange={(e) => {
-                      setWindows(Number(e.target.value));
-                      setBefore(null);
-                      setHistory([]);
-                    }}
-                    className="h-8 rounded-md border border-line-strong bg-surface px-2 text-[13px]"
-                  >
-                    {[1, 2, 3, 4].map((x) => (
-                      <option key={x} value={x}>
-                        {x}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              }
+              actions={windowsControl}
             >
               <dl className="grid grid-cols-2 gap-4">
                 <KV label="From block">
@@ -153,18 +187,7 @@ export function AddressView() {
                 </KV>
               </dl>
               <div className="mt-4 flex flex-wrap items-center gap-2">
-                <Button
-                  size="sm"
-                  disabled={!history.length || refreshing}
-                  onClick={() => {
-                    const h = [...history];
-                    const prev = h.pop();
-                    setHistory(h);
-                    setBefore(prev === undefined || prev === -1 ? null : prev);
-                  }}
-                >
-                  <ChevronLeft className="size-3.5" strokeWidth={1.75} /> Newer
-                </Button>
+                {newerButton}
                 <Button
                   size="sm"
                   disabled={r.scan.nextBefore === null || refreshing}
@@ -175,9 +198,10 @@ export function AddressView() {
                 >
                   Scan earlier <ChevronRight className="size-3.5" strokeWidth={1.75} />
                 </Button>
-                <span className="text-[12px] text-ink-3">
+                <span className="text-[12px] text-ink-3" data-testid="scan-span">
                   {(r.scan.toBlock - r.scan.fromBlock + 1).toLocaleString("en-US")} blocks
-                  {r.scan.fromTimestamp && r.scan.toTimestamp ? `, about ${Math.max(1, Math.round((r.scan.toTimestamp - r.scan.fromTimestamp) / 60))} minutes` : ""}
+                  {r.scan.fromTimestamp && r.scan.toTimestamp ? `, ${formatSpan(r.scan.toTimestamp - r.scan.fromTimestamp)}` : ""}
+                  {r.scan.complete ? ", back to the first block" : ""}
                 </span>
               </div>
             </Panel>
@@ -192,7 +216,7 @@ export function AddressView() {
               className="mb-5"
               tabs={[
                 { id: "transfers", label: "Token transfers", count: r.totals.transfers },
-                { id: "counterparties", label: "Counterparties", count: r.counterparties.length },
+                { id: "counterparties", label: "Counterparties", count: counterpartyTotal },
                 { id: "flows", label: "Token flows", count: r.tokenFlows.length },
                 { id: "history", label: "Full history" },
               ]}
@@ -256,7 +280,13 @@ function TransfersTable({ r }: { r: WalletReport }) {
   if (!r.transfers.length)
     return (
       <EmptyState title="No token transfers in this range">
-        No ERC-20 or ERC-721 transfers to or from this address between blocks {r.scan.fromBlock.toLocaleString("en-US")} and {r.scan.toBlock.toLocaleString("en-US")}. Use &quot;Scan earlier&quot; or increase windows.
+        <span data-testid="transfers-empty">
+          No ERC-20 or ERC-721 transfers to or from this address between blocks {r.scan.fromBlock.toLocaleString("en-US")} and {r.scan.toBlock.toLocaleString("en-US")}
+          {r.scan.fromTimestamp && r.scan.toTimestamp ? ` (${formatSpan(r.scan.toTimestamp - r.scan.fromTimestamp)})` : ""}.{" "}
+          {r.scan.complete
+            ? "Token transfers were scanned back to the first block. Native ETH is not part of this scan; the Full history tab covers it."
+            : "This is not the whole history: older activity is outside this range, and native ETH is not part of this scan. Use “Scan earlier”, more windows, or the Full history tab."}
+        </span>
       </EmptyState>
     );
   return (
@@ -388,6 +418,11 @@ function Counterparties({ r }: { r: WalletReport }) {
           </tbody>
         </table>
       </div>
+      {(r.totals.counterparties ?? r.counterparties.length) > r.counterparties.length && (
+        <p role="note" className="rounded-lg bg-warn-soft px-3 py-2 text-[13px] text-warn" data-testid="counterparties-limited">
+          Showing the {r.counterparties.length} most active of {(r.totals.counterparties ?? 0).toLocaleString("en-US")} counterparties in this range. Token flows and transfer counts include all of them.
+        </p>
+      )}
       <p className="text-[12px] text-ink-3">A counterparty is any address on the other side of a token transfer. Routers and pools appear here; this does not imply common ownership.</p>
     </div>
   );

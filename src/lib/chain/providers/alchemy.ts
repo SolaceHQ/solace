@@ -49,14 +49,22 @@ const transferSchema = z.object({
 });
 const transfersResultSchema = z.object({ transfers: z.array(z.unknown()).max(1000), pageKey: z.string().max(500).optional() });
 
-function normalize(raw: unknown): TransferRecord | null {
+/**
+ * One provider transfer to one or more records, or null when it fails validation.
+ * - ERC-1155 batch transfers carry several {tokenId, value} pairs: each becomes its own record
+ *   (uniqueId suffixed #<index>), so no token id or amount is dropped.
+ * - A value transfer (ETH, internal ETH, ERC-20) without an amount is malformed: it is rejected,
+ *   never shown as 0.
+ */
+/** Hex quantity to a decimal string; null for an empty quantity ("0x"), which is not a number. */
+const int = (h: string): string | null => (/^0x[0-9a-fA-F]+$/.test(h) ? BigInt(h).toString() : null);
+
+function normalize(raw: unknown): TransferRecord[] | null {
   const r = transferSchema.safeParse(raw);
   if (!r.success) return null;
   const t = r.data;
   const ts = t.metadata?.blockTimestamp ? Math.floor(Date.parse(t.metadata.blockTimestamp) / 1000) : null;
-  const tokenId = t.erc721TokenId ?? t.tokenId ?? t.erc1155Metadata?.[0]?.tokenId ?? null;
-  return {
-    uniqueId: t.uniqueId,
+  const base = {
     hash: lc(t.hash),
     blockNumber: Number.parseInt(t.blockNum, 16),
     timestamp: ts !== null && Number.isFinite(ts) ? ts : null,
@@ -64,10 +72,22 @@ function normalize(raw: unknown): TransferRecord | null {
     from: lc(t.from),
     to: t.to ? lc(t.to) : null,
     token: t.category === "external" || t.category === "internal" ? null : t.rawContract.address ? lc(t.rawContract.address) : null,
-    amount: t.category === "erc721" ? "1" : BigInt(t.erc1155Metadata?.[0]?.value ?? t.rawContract.value ?? "0x0").toString(),
-    tokenId: tokenId ? BigInt(tokenId).toString() : null,
     traceAddress: t.category === "internal" ? (t.uniqueId.split(":internal:")[1] ?? null) : null,
   };
+  if (t.category === "erc1155") {
+    const items = (t.erc1155Metadata ?? []).map((m) => ({ amount: int(m.value), tokenId: int(m.tokenId) }));
+    if (!items.length || items.some((m) => m.amount === null || m.tokenId === null)) return null;
+    return items.map((m, i) => ({ ...base, uniqueId: items.length > 1 ? `${t.uniqueId}#${i}` : t.uniqueId, amount: m.amount!, tokenId: m.tokenId! }));
+  }
+  if (t.category === "erc721") {
+    const id = t.erc721TokenId ?? t.tokenId ?? null;
+    const tokenId = id === null ? null : int(id);
+    if (id !== null && tokenId === null) return null;
+    return [{ ...base, uniqueId: t.uniqueId, amount: "1", tokenId }];
+  }
+  const amount = t.rawContract.value === null ? null : int(t.rawContract.value);
+  if (amount === null) return null;
+  return [{ ...base, uniqueId: t.uniqueId, amount, tokenId: null }];
 }
 
 interface State {
@@ -186,7 +206,7 @@ function parseTransfers(result: unknown): TransferPage {
   if (!r.success) throw new ProviderError("malformed-response", "Alchemy transfer response did not match the expected shape.");
   const records = r.data.transfers.map(normalize);
   if (records.some((x) => x === null)) throw new ProviderError("malformed-response", "An Alchemy transfer record failed validation.");
-  return { records: records as TransferRecord[], nextCursor: r.data.pageKey ?? null };
+  return { records: (records as TransferRecord[][]).flat(), nextCursor: r.data.pageKey ?? null };
 }
 
 export function alchemyTransferHistory(network: NetworkId, head: number): TransferHistorySource | null {
