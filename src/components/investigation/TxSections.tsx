@@ -317,7 +317,11 @@ export function AssetFlow({ r, network, onEvidence }: { r: TxReconstruction; net
               </tbody>
             </table>
           </div>
-          <p className="mt-2 text-[12px] text-ink-3">Sum of reconstructed transfers per address. Excludes the transaction fee and any internal ETH transfers.</p>
+          <p className="mt-2 text-[12px] text-ink-3" data-testid="net-changes-scope">
+            {r.transfers.some((t) => t.internal)
+              ? "Sum of reconstructed transfers per address, including internal ETH reported by Alchemy (third-party index). Excludes the transaction fee."
+              : "Sum of reconstructed transfers per address. Excludes the transaction fee. Internal ETH transfers are not included because they are not observable on this RPC."}
+          </p>
         </section>
       )}
 
@@ -358,7 +362,7 @@ export function AssetFlow({ r, network, onEvidence }: { r: TxReconstruction; net
                     </span>
                   ) : t.kind === "erc1155" ? (
                     <span>
-                      {t.amount} × id {t.tokenId}
+                      {t.amount} × id {t.tokenId} <span className="text-ink-2">{r.tokens[t.token!]?.symbol ?? `${t.token!.slice(0, 6)}…${t.token!.slice(-4)}`}</span>
                     </span>
                   ) : (
                     <span className="flex flex-col items-start sm:items-end">

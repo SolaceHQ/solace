@@ -3,7 +3,7 @@ import { useMemo, useState } from "react";
 import { ArrowRight, Info, Repeat, X } from "lucide-react";
 import type { NetworkId } from "@/config/chains";
 import type { TxReconstruction } from "@/lib/reconstruct/types";
-import { buildFlow, type FlowRow, type Lane, type LaneRole } from "@/lib/flow/model";
+import { buildFlow, flowAmountText, provenanceText, type FlowRow, type Lane, type LaneRole } from "@/lib/flow/model";
 import { formatAmount, shortHex } from "@/lib/format/units";
 import { AddressLink, ConfidenceBadge, KIND_LABEL, Mono, ProvenanceBadge, TokenAmount } from "@/components/ui/data";
 import { TokenBadge } from "@/components/ui/TokenBadge";
@@ -14,6 +14,7 @@ const PALETTE = ["#1a7340", "#8a5a00", "#2f6b70", "#4c5560", "#9a3b52", "#5e5a1f
 const ROLE_LABEL: Record<LaneRole, string> = {
   sender: "Sender",
   called: "Called contract",
+  created: "Created contract",
   pool: "Pool",
   "pool-manager": "Pool manager",
   token: "Token contract",
@@ -49,11 +50,12 @@ export function AssetFlowDiagram({ r, network, onEvidence }: { r: TxReconstructi
 
   const color = (asset: string) => (asset === "native" ? "#121513" : PALETTE[flow.assets.indexOf(asset) % PALETTE.length]);
   const symbol = (asset: string) => (asset === "native" ? "ETH" : (r.tokens[asset]?.symbol ?? shortHex(asset, 6, 4)));
-  const amountText = (row: FlowRow) => {
-    if (row.tokenId) return `#${row.tokenId.length > 10 ? `${row.tokenId.slice(0, 8)}…` : row.tokenId} ${symbol(row.asset)}`;
-    const dec = row.token ? (r.tokens[row.token]?.decimals ?? null) : 18;
-    return `${formatAmount(row.amount, dec, 4)} ${symbol(row.asset)}`;
-  };
+  const amountText = (row: FlowRow) => flowAmountText(row, r.tokens);
+  // What the evidence behind the drawn movements actually is (not a blanket "verified").
+  const hasIndexed = flow.rows.some((x) => x.provenance === "indexed");
+  const hasConfirmedInternal = flow.rows.some((x) => x.internal && x.provenance === "verified");
+  const hasFee = showFee && flow.rows.some((x) => x.kind === "fee");
+  const hasInternal = flow.rows.some((x) => x.internal);
 
   const visibleRows = flow.rows.filter((x) => (x.kind === "fee" ? showFee : !hidden.has(x.asset)));
   const rows = showAll ? visibleRows : visibleRows.slice(0, MAX_ROWS);
@@ -71,7 +73,13 @@ export function AssetFlowDiagram({ r, network, onEvidence }: { r: TxReconstructi
   const related = (row: FlowRow) => !sel || (sel.type === "row" ? sel.id === row.id || (selRow?.swapId && selRow.swapId === row.swapId) : row.from === sel.id || row.to === sel.id);
 
   const laneTitle = (l: Lane) =>
-    l.address ? (r.tokens[l.address]?.symbol ? `${r.tokens[l.address]!.symbol} token` : ROLE_LABEL[l.role]) : ROLE_LABEL[l.role];
+    l.address
+      ? r.tokens[l.address]?.symbol
+        ? `${r.tokens[l.address]!.symbol} token`
+        : l.role === "called" && l.kind === "delegated"
+          ? "Called wallet (EIP-7702)"
+          : ROLE_LABEL[l.role]
+      : ROLE_LABEL[l.role];
 
   if (!flow.rows.length) return null;
 
@@ -79,10 +87,36 @@ export function AssetFlowDiagram({ r, network, onEvidence }: { r: TxReconstructi
     <section aria-labelledby="flow-diagram-title" data-testid="flow-diagram">
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <h3 id="flow-diagram-title" className="flex items-center gap-2 text-sm font-semibold text-ink">
-          Flow diagram <ProvenanceBadge value="verified" />
+          Flow diagram
         </h3>
-        <span className="text-[12px] text-ink-3">Movements in execution order. Select an arrow or participant to inspect it.</span>
+        <span className="flex flex-wrap items-center gap-1.5" data-testid="flow-provenance">
+          <ProvenanceBadge value="verified" />
+          {hasIndexed && <ProvenanceBadge value="indexed" />}
+          {hasFee && <ProvenanceBadge value="derived" />}
+        </span>
+        <span className="text-[12px] text-ink-3">
+          {hasInternal
+            ? "Event-log movements in execution order, then internal ETH (its position relative to events is not observable)."
+            : "Movements in execution order."}{" "}
+          Select an arrow or participant to inspect it.
+        </span>
       </div>
+      <p className="mb-3 flex flex-wrap gap-x-4 gap-y-1 text-[12px] text-ink-3" data-testid="flow-legend">
+        <span>
+          <span aria-hidden className="mr-1 inline-block w-5 border-t-2 border-ink-2 align-middle" />
+          Solid: verified event log or transaction value{hasConfirmedInternal ? ", or internal ETH confirmed by balances" : ""}
+        </span>
+        {hasIndexed && (
+          <span>
+            <span aria-hidden className="mr-1 inline-block w-5 border-t-2 border-dotted border-ink-2 align-middle" />
+            Dotted: internal ETH indexed by Alchemy, not independently confirmed
+          </span>
+        )}
+        <span>
+          <span aria-hidden className="mr-1 inline-block w-5 border-t-2 border-dashed border-ink-2 align-middle" />
+          Dashed: mint, burn{hasFee ? ", or the network fee (derived from the receipt)" : ""}
+        </span>
+      </p>
 
       {/* Asset legend doubles as a filter */}
       <div className="mb-3 flex flex-wrap items-center gap-1.5" role="group" aria-label="Assets shown">
@@ -128,7 +162,7 @@ export function AssetFlowDiagram({ r, network, onEvidence }: { r: TxReconstructi
           className="block"
         >
           <defs>
-            {[...flow.assets, "native", "fee"].map((a) => (
+            {[...new Set([...flow.assets, "native", "fee"])].map((a) => (
               <marker key={a} id={`arrow-${a}`} viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
                 <path d="M0 0 L10 5 L0 10 z" fill={a === "fee" ? "var(--text-3)" : color(a)} />
               </marker>
@@ -186,7 +220,11 @@ export function AssetFlowDiagram({ r, network, onEvidence }: { r: TxReconstructi
             const c = fee ? "var(--text-3)" : color(row.asset);
             const active = sel?.type === "row" && sel.id === row.id;
             const dim = !related(row);
-            const label = `${KIND_TEXT[row.kind]}: ${amountText(row)} from ${row.from} to ${row.to}`;
+            const endpoint = (id: string) => {
+              const l = flow.lanes.find((x) => x.id === id);
+              return l?.address ? `${laneTitle(l)} ${l.address}` : l ? laneTitle(l) : id;
+            };
+            const label = `${KIND_TEXT[row.kind]}: ${amountText(row)} from ${endpoint(row.from)} to ${endpoint(row.to)}, ${provenanceText(row)}`;
             return (
               <g
                 key={row.id}
@@ -252,6 +290,7 @@ export function AssetFlowDiagram({ r, network, onEvidence }: { r: TxReconstructi
                 <span className="mt-1 block text-sm font-medium" style={{ color: row.kind === "fee" ? undefined : color(row.asset) }}>
                   {amountText(row)}
                 </span>
+                <span className="sr-only">, {provenanceText(row)}</span>
                 <span className="mt-1 flex flex-wrap items-center gap-1 text-[12px] text-ink-2">
                   {laneTitle(fl)} <Mono className="text-ink-3">{fl.address ? shortHex(fl.address, 6, 4) : ""}</Mono>
                   <ArrowRight className="size-3 text-ink-3" strokeWidth={1.75} aria-label="to" />
@@ -311,7 +350,11 @@ function RowDetails({ row, r, network, flowSwaps, onEvidence }: { row: FlowRow; 
       <dd>{ep(row.to)}</dd>
       <dt className="text-ink-3">Amount</dt>
       <dd>
-        {row.tokenId ? (
+        {row.assetKind === "erc1155" ? (
+          <span>
+            {row.amount} × token id #{row.tokenId} (ERC-1155)
+          </span>
+        ) : row.tokenId ? (
           <span>NFT #{row.tokenId}</span>
         ) : (
           <TokenAmount amount={row.amount} token={row.token} tokens={r.tokens} />
@@ -404,6 +447,17 @@ function LaneDetails({ lane, r, network, rows, symbol }: { lane: Lane; r: TxReco
                 <span className="sr-only">{symbol(asset)}</span>
               </span>
             ))}
+            <span className="block text-[12px] text-ink-3" data-testid="lane-net-scope">
+              Sum of the movements drawn{rows.some((x) => x.tokenId && (x.from === lane.id || x.to === lane.id)) ? " for fungible assets (NFT and ERC-1155 movements are listed, not netted)" : ""}, excluding the network fee.
+            </span>
+          </dd>
+        </>
+      )}
+      {lane.address === r.from && BigInt(r.fee.feeWei) > 0n && (
+        <>
+          <dt className="text-ink-3">Network fee</dt>
+          <dd className="text-ink-2" data-testid="lane-fee">
+            <TokenAmount amount={r.fee.feeWei} token={null} tokens={r.tokens} /> paid separately by the sender (derived from the receipt).
           </dd>
         </>
       )}

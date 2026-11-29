@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { analyze, reconstruct } from "@/lib/reconstruct/transaction";
-import { buildFlow } from "./model";
+import { buildFlow, flowAmountText, provenanceText, type FlowRow } from "./model";
 
 function load(name: string) {
   const f = JSON.parse(readFileSync(join(__dirname, "..", "reconstruct", "__fixtures__", `${name}.json`), "utf8"));
@@ -77,6 +77,65 @@ describe("asset flow model: only reconstructed movements are drawn", () => {
 
   it("the fee can be excluded", () => {
     expect(buildFlow(load("native"), { includeFee: false }).rows.map((x) => x.kind)).toEqual(["native"]);
+  });
+});
+
+describe("participants are named for what they are", () => {
+  it("a plain ETH send to an account without code goes to a recipient, not a 'called contract'", () => {
+    const r = load("native");
+    expect(r.entities.find((e) => e.address === r.to)?.kind).toBe("eoa");
+    expect(buildFlow(r).lanes.map((l) => l.role)).toEqual(["sender", "recipient", "fee"]);
+  });
+
+  it("a contract called by the transaction keeps the called-contract role", () => {
+    expect(buildFlow(load("v3swap")).lanes.find((l) => l.id === load("v3swap").to)?.role).toBe("called");
+  });
+
+  it("a deployment's target is the created contract", () => {
+    const f = JSON.parse(readFileSync(join(__dirname, "..", "reconstruct", "__fixtures__", "native.json"), "utf8"));
+    const created = "0x00000000000000000000000000000000000c0de0";
+    const tx = { ...f.tx, to: null };
+    const receipt = { ...f.receipt, contractAddress: created };
+    const r = reconstruct({
+      network: "mainnet", chainId: 4663, nativeSymbol: "ETH", tx, receipt, blockTimestamp: f.blockTimestamp, head: f.head,
+      analysis: analyze(tx, receipt), kinds: { ...f.kinds, [created]: "contract" }, tokens: {}, poolTokens: {}, v4Pools: {}, v4LookupFailed: false, rpcHost: "test", fetchedAt: "t",
+    });
+    expect(buildFlow(r).lanes.find((l) => l.id === created)?.role).toBe("created");
+  });
+});
+
+describe("movement labels keep the amount that moved", () => {
+  const T = "0x00000000000000000000000000000000000000aa";
+  const tokens = { [T]: { address: T as `0x${string}`, name: "Game", symbol: "GAME", decimals: 0, source: "contract-call" as const } };
+  const row = (over: Partial<FlowRow>) => ({ asset: T, assetKind: "erc20" as const, token: T as `0x${string}`, amount: "5", tokenId: null, ...over });
+  it("an ERC-1155 movement shows its quantity, not just the id like an NFT", () => {
+    expect(flowAmountText(row({ assetKind: "erc1155", tokenId: "7" }), tokens)).toBe("5 × #7 GAME");
+  });
+  it("an ERC-721 movement shows the token id", () => {
+    expect(flowAmountText(row({ assetKind: "erc721", amount: "1", tokenId: "7" }), tokens)).toBe("#7 GAME");
+  });
+  it("fungible and native amounts are formatted with their decimals", () => {
+    expect(flowAmountText(row({}), tokens)).toBe("5 GAME");
+    expect(flowAmountText({ asset: "native", assetKind: "native", token: null, amount: "1500000000000000000", tokenId: null }, tokens)).toBe("1.5 ETH");
+  });
+  it("every row's rows carry the asset standard of the transfer they draw", () => {
+    const r = load("arbitrage");
+    const f = buildFlow(r);
+    for (const x of f.rows) {
+      const t = r.transfers.find((y) => y.id === x.transferId);
+      expect(x.assetKind).toBe(t ? t.kind : "native");
+    }
+  });
+});
+
+describe("each movement states its evidence", () => {
+  const base = { kind: "transfer" as const, provenance: "verified" as const, logIndex: 3, internal: null };
+  it("in words a screen reader can announce", () => {
+    expect(provenanceText(base)).toBe("verified by event log 3");
+    expect(provenanceText({ ...base, kind: "native", logIndex: null })).toBe("verified top-level transaction value");
+    expect(provenanceText({ ...base, kind: "fee", provenance: "derived" as never, logIndex: null })).toBe("derived from the receipt");
+    expect(provenanceText({ ...base, kind: "internal", provenance: "indexed" as never, logIndex: null, internal: { source: "alchemy", traceAddress: "0", crossCheck: "not-checked" } })).toMatch(/not independently confirmed/);
+    expect(provenanceText({ ...base, kind: "internal", logIndex: null, internal: { source: "alchemy", traceAddress: "0", crossCheck: "confirmed" } })).toMatch(/confirmed by archive balances/);
   });
 });
 

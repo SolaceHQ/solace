@@ -10,9 +10,10 @@
  * fee derived from the receipt. Swap legs without a matching transfer log (native ETH settled
  * internally, routed legs) are reported as notes, never drawn as edges.
  */
-import type { AssetTransfer, EntityKind, Hex, PoolInteraction, TxReconstruction } from "@/lib/reconstruct/types";
+import type { AssetTransfer, EntityKind, Hex, PoolInteraction, TokenMeta, TxReconstruction } from "@/lib/reconstruct/types";
+import { formatAmount } from "@/lib/format/units";
 
-export type LaneRole = "sender" | "called" | "pool" | "pool-manager" | "token" | "recipient" | "other" | "mint" | "burn" | "fee";
+export type LaneRole = "sender" | "called" | "created" | "pool" | "pool-manager" | "token" | "recipient" | "other" | "mint" | "burn" | "fee";
 
 export interface Lane {
   id: string; // address, or "mint" | "burn" | "fee"
@@ -32,6 +33,8 @@ export interface FlowRow {
   from: string; // lane id
   to: string; // lane id
   asset: string; // token address or "native"
+  /** Asset standard, so an ERC-1155 quantity is never drawn like a single NFT. "native" for ETH and the fee. */
+  assetKind: AssetTransfer["kind"];
   token: Hex | null;
   amount: string;
   tokenId: string | null;
@@ -68,6 +71,31 @@ export interface FlowModel {
 const ZERO = "0x0000000000000000000000000000000000000000";
 export const assetKey = (token: Hex | null) => token ?? "native";
 
+/**
+ * Label for a movement. ERC-1155 keeps its quantity ("5 × #7 GAME"): drawing it like an NFT would
+ * hide how many units moved. ERC-721 shows the token id; fungible assets their formatted amount.
+ */
+export function flowAmountText(
+  row: Pick<FlowRow, "asset" | "assetKind" | "token" | "amount" | "tokenId">,
+  tokens: Record<string, TokenMeta>,
+  nativeSymbol = "ETH",
+): string {
+  const sym = row.asset === "native" ? nativeSymbol : (tokens[row.asset]?.symbol ?? `${row.asset.slice(0, 6)}…${row.asset.slice(-4)}`);
+  const id = row.tokenId ? (row.tokenId.length > 10 ? `${row.tokenId.slice(0, 8)}…` : row.tokenId) : "";
+  if (row.assetKind === "erc1155") return `${row.amount} × #${id} ${sym}`;
+  if (row.assetKind === "erc721") return `#${id} ${sym}`;
+  const dec = row.token ? (tokens[row.token]?.decimals ?? null) : 18;
+  return `${formatAmount(row.amount, dec, 4)} ${sym}`;
+}
+
+/** Where a movement's evidence comes from, in words (for screen readers and the legend). */
+export function provenanceText(row: Pick<FlowRow, "kind" | "provenance" | "logIndex" | "internal">): string {
+  if (row.kind === "fee") return "derived from the receipt";
+  if (row.internal) return row.provenance === "verified" ? "internal ETH reported by Alchemy, confirmed by archive balances" : "internal ETH reported by Alchemy, not independently confirmed";
+  if (row.logIndex !== null) return `verified by event log ${row.logIndex}`;
+  return "verified top-level transaction value";
+}
+
 export function buildFlow(r: TxReconstruction, opts: { includeFee?: boolean } = {}): FlowModel {
   const includeFee = opts.includeFee ?? true;
   const rows: FlowRow[] = [];
@@ -97,7 +125,7 @@ export function buildFlow(r: TxReconstruction, opts: { includeFee?: boolean } = 
 
   const native = r.transfers.find((t) => t.kind === "native" && !t.internal);
   if (native) {
-    push({ id: native.id, kind: "native", from: native.from, to: native.to, asset: "native", token: null, amount: native.amount, tokenId: null, scaled: null, logIndex: null, provenance: "verified", swapId: null, transferId: native.id, internal: null });
+    push({ id: native.id, kind: "native", from: native.from, to: native.to, asset: "native", assetKind: "native", token: null, amount: native.amount, tokenId: null, scaled: null, logIndex: null, provenance: "verified", swapId: null, transferId: native.id, internal: null });
   }
   const logged = r.transfers.filter((t): t is AssetTransfer & { logIndex: number } => t.logIndex !== null).sort((a, b) => a.logIndex - b.logIndex || a.id.localeCompare(b.id));
   for (const t of logged) {
@@ -109,6 +137,7 @@ export function buildFlow(r: TxReconstruction, opts: { includeFee?: boolean } = 
       from: laneFor(t.from, t.flag, "from"),
       to: laneFor(t.to, t.flag, "to"),
       asset: assetKey(t.token),
+      assetKind: t.kind,
       token: t.token,
       amount: t.amount,
       tokenId: t.kind === "erc721" || t.kind === "erc1155" ? t.tokenId : null,
@@ -128,6 +157,7 @@ export function buildFlow(r: TxReconstruction, opts: { includeFee?: boolean } = 
       from: t.from,
       to: t.to,
       asset: "native",
+      assetKind: "native",
       token: null,
       amount: t.amount,
       tokenId: null,
@@ -140,7 +170,7 @@ export function buildFlow(r: TxReconstruction, opts: { includeFee?: boolean } = 
     });
   }
   if (includeFee && BigInt(r.fee.feeWei) > 0n) {
-    push({ id: "fee", kind: "fee", from: r.from, to: "fee", asset: "native", token: null, amount: r.fee.feeWei, tokenId: null, scaled: null, logIndex: null, provenance: "derived", swapId: null, transferId: null, internal: null });
+    push({ id: "fee", kind: "fee", from: r.from, to: "fee", asset: "native", assetKind: "native", token: null, amount: r.fee.feeWei, tokenId: null, scaled: null, logIndex: null, provenance: "derived", swapId: null, transferId: null, internal: null });
   }
 
   // Swap marks, with legs the event describes but no transfer shows.
@@ -203,8 +233,24 @@ export function buildFlow(r: TxReconstruction, opts: { includeFee?: boolean } = 
   const lanes: Lane[] = ordered.map((id) => {
     if (pseudo.includes(id)) return { id, address: null, role: id as LaneRole, kind: null, net: {} };
     const a = id as Hex;
+    // The transaction's target is a "called contract" only when it has code: a plain value transfer to an
+    // account without code goes to a recipient, and a deployment's target is the created contract.
     const role: LaneRole =
-      a === r.from ? "sender" : a === r.to ? "called" : poolIds.has(a) ? (r.pools.find((p) => p.pool === a)?.protocol === "uniswap-v4" ? "pool-manager" : "pool") : tokenIds.has(a) ? "token" : "other";
+      a === r.from
+        ? "sender"
+        : a === r.contractCreated
+          ? "created"
+          : a === r.to
+            ? kindOf.get(a) === "eoa"
+              ? "recipient"
+              : "called"
+            : poolIds.has(a)
+              ? r.pools.find((p) => p.pool === a)?.protocol === "uniswap-v4"
+                ? "pool-manager"
+                : "pool"
+              : tokenIds.has(a)
+                ? "token"
+                : "other";
     return { id, address: a, role, kind: kindOf.get(a) ?? null, net: net(id) };
   });
 
