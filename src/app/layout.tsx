@@ -12,10 +12,10 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#f7f8f7",
+  themeColor: "#ffffff",
   width: "device-width",
   initialScale: 1,
-  // Lets env(safe-area-inset-*) report the home-indicator area so the bottom bar and page padding clear it.
+  // Lets env(safe-area-inset-*) report the device safe areas.
   viewportFit: "cover",
 };
 

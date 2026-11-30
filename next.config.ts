@@ -14,6 +14,18 @@ const securityHeaders = [
 const nextConfig: NextConfig = {
   poweredByHeader: false,
   reactStrictMode: true,
+  // PGlite (embedded Postgres for local development and tests) loads its WebAssembly and data files
+  // from its own package directory, which breaks when bundled. pg is left to Node for the same reason.
+  serverExternalPackages: ["@electric-sql/pglite", "pg"],
+  // The on-chain tools moved under /chain when Solace became an agent investigation platform.
+  // Old links keep working (query strings such as ?network= are carried over).
+  async redirects() {
+    const moved = ["blocks", "transactions", "wallets", "settings", "integrations", "roadmap"];
+    return [
+      ...moved.map((p) => ({ source: `/${p}`, destination: `/chain/${p}`, permanent: false })),
+      { source: "/investigations", destination: "/chain/saved", permanent: false },
+    ];
+  },
   async headers() {
     return [
       { source: "/:path*", headers: securityHeaders },

@@ -10,6 +10,7 @@ import { createServer } from "node:http";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { emptyCassette, serveRpc, type Cassette, type NetworkKey } from "../test-support/cassette";
+import { SAMPLE_CONVERSATION, SAMPLE_EVENTS } from "../src/lib/agents/fixtures";
 
 const PORT = Number(process.env.MOCK_RPC_PORT) || 8545;
 const FILE = join(__dirname, "cassettes", "e2e.json");
@@ -43,6 +44,19 @@ createServer(async (req, res) => {
     // Official Robinhood asset registry, recorded 2026-11-28 (src/lib/tokens/__fixtures__/rhj-assets.json).
     res.writeHead(200, { "content-type": "application/json" }).end(readFileSync(join(__dirname, "..", "src", "lib", "tokens", "__fixtures__", "rhj-assets.json")));
     return;
+  }
+  if (url.pathname.startsWith("/api/v1/")) {
+    // OpenHands Cloud API stand-in (documented schema; see src/lib/agents/fixtures.ts).
+    // Keys: "e2e-good-key" works, "e2e-empty-key" works with no conversations, anything else is rejected.
+    const key = String(req.headers["x-access-token"] ?? "");
+    const json = (status: number, body: unknown) => res.writeHead(status, { "content-type": "application/json" }).end(JSON.stringify(body));
+    if (key !== "e2e-good-key" && key !== "e2e-empty-key") return json(401, { detail: "Unauthorized" });
+    const empty = key === "e2e-empty-key";
+    if (url.pathname === "/api/v1/users/me") return json(200, { id: "user-e2e", email: "agent-owner@example.com" });
+    if (url.pathname === "/api/v1/app-conversations/search") return json(200, { items: empty ? [] : [SAMPLE_CONVERSATION], next_page_id: null });
+    if (url.pathname === "/api/v1/app-conversations") return json(200, empty ? [] : [SAMPLE_CONVERSATION]);
+    if (url.pathname === `/api/v1/conversation/${SAMPLE_CONVERSATION.id}/events/search`) return json(200, { items: SAMPLE_EVENTS, next_page_id: null });
+    return json(404, { detail: "Not found" });
   }
   if (url.pathname.startsWith("/explorer/")) {
     res.writeHead(403, { "content-type": "text/html" }).end("<html><title>Just a moment...</title></html>");

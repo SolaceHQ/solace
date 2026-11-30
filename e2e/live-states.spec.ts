@@ -9,7 +9,7 @@ test.describe("live chain-data states", () => {
   test("no data: stats say Unavailable with the reason and a working Retry, never an endless skeleton", async ({ page }) => {
     let down = true;
     await page.route("**/api/v1/network?*", (r) => (down ? fail(r) : r.continue()));
-    await page.goto("/?network=mainnet");
+    await page.goto("/chain?network=mainnet");
     const status = page.getByTestId("network-live-status");
     await expect(status).toHaveAttribute("data-state", "unavailable");
     await expect(status).toContainText("Simulated RPC outage.");
@@ -24,7 +24,7 @@ test.describe("live chain-data states", () => {
   test("failed refresh after success: values are marked stale, not presented as current", async ({ page }) => {
     let down = false;
     await page.route("**/api/v1/network?*", (r) => (down ? fail(r) : r.continue()));
-    await page.goto("/?network=mainnet");
+    await page.goto("/chain?network=mainnet");
     const status = page.getByTestId("network-live-status");
     await expect(status).toHaveAttribute("data-state", /live|updating/);
     down = true;
@@ -49,7 +49,7 @@ test.describe("live chain-data states", () => {
     await page.route("**/api/v1/block/**", (r) =>
       asFallback(r, (j) => ({ ...j, source: { ...(j.source as object), rpcHost: "fallback.example", role: "fallback", fallbackReason: "UPSTREAM_ERROR" } })),
     );
-    await page.goto("/?network=mainnet");
+    await page.goto("/chain?network=mainnet");
     const status = page.getByTestId("network-live-status");
     await expect(status).toHaveAttribute("data-source", "fallback");
     await expect(status).toContainText("Fallback source: fallback.example. The primary RPC did not respond in time.");
@@ -63,14 +63,14 @@ test.describe("live chain-data states", () => {
   });
 
   test("primary-served data is labelled as the primary source", async ({ page }) => {
-    await page.goto("/?network=mainnet");
+    await page.goto("/chain?network=mainnet");
     await expect(page.getByTestId("network-live-status")).toHaveAttribute("data-source", "primary");
     await page.goto("/block/latest?network=mainnet");
     await expect(page.getByTestId("block-source")).toHaveAttribute("data-source", "primary");
   });
 
   test("transaction feed discloses its source; a non-Robinhood RPC is labelled as operator-configured", async ({ page }) => {
-    await page.goto("/transactions?network=mainnet");
+    await page.goto("/chain/transactions?network=mainnet");
     const status = page.getByTestId("tx-feed-live-status");
     await expect(status).toHaveAttribute("data-state", /live|updating/, { timeout: 30_000 });
     // The e2e server points at a local mock RPC, so it must not be presented as the Robinhood endpoint.
@@ -92,7 +92,7 @@ test.describe("live-data failures are shown once per screen", () => {
         ? r.fulfill({ status: 429, contentType: "application/json", headers: { "retry-after": "3" }, body: JSON.stringify({ error: { code: "RATE_LIMITED", message } }) })
         : r.continue(),
     );
-    await page.goto("/transactions?network=mainnet");
+    await page.goto("/chain/transactions?network=mainnet");
     const status = page.getByTestId("tx-feed-live-status");
     await expect(status).toHaveAttribute("data-state", "unavailable");
     await expect(status).toHaveAttribute("role", "status");
@@ -113,7 +113,7 @@ test.describe("live-data failures are shown once per screen", () => {
     let limited = true;
     await page.route("**/api/v1/network?*", (r) => (limited ? rateLimit(r) : r.continue()));
     await page.route("**/api/v1/block/latest?*", (r) => (limited ? rateLimit(r) : r.continue()));
-    await page.goto("/?network=mainnet");
+    await page.goto("/chain?network=mainnet");
     const net = page.getByTestId("network-live-status");
     const latest = page.getByTestId("latest-live-status");
     await expect(net).toHaveAttribute("data-state", "unavailable");
@@ -137,7 +137,7 @@ test.describe("live-data failures are shown once per screen", () => {
     await page.route("**/api/v1/block/latest?*", (r) =>
       down ? r.fulfill({ status: 503, contentType: "application/json", body: JSON.stringify({ error: { code: "UPSTREAM_ERROR", message: "Simulated RPC outage." } }) }) : r.continue(),
     );
-    await page.goto("/?network=mainnet");
+    await page.goto("/chain?network=mainnet");
     const latest = page.getByTestId("latest-live-status");
     await expect(page.getByTestId("network-live-status")).toHaveAttribute("data-state", /live|updating/);
     await expect(latest).toHaveAttribute("data-state", "unavailable");
@@ -152,7 +152,7 @@ test.describe("live-data failures are shown once per screen", () => {
   test("Blocks: a rate limit is reported once, in one accessible status, with one Retry that recovers", async ({ page }) => {
     let limited = true;
     await page.route("**/api/v1/network?*", (r) => (limited ? rateLimit(r) : r.continue()));
-    await page.goto("/blocks?network=mainnet");
+    await page.goto("/chain/blocks?network=mainnet");
     const status = page.getByTestId("blocks-live-status");
     await expect(status).toHaveAttribute("data-state", "unavailable");
     await expect(status).toHaveAttribute("role", "status");

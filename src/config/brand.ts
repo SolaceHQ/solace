@@ -4,7 +4,7 @@
  */
 export const brand = {
   name: "Solace",
-  tagline: "Execution reconstruction for Robinhood Chain",
+  tagline: "AI agent intelligence and investigation",
   description:
-    "Reconstruct, trace and explain on-chain activity on Robinhood Chain from raw chain data, with every conclusion tied to evidence.",
+    "Investigate what your AI agents do: reconstruct executions, trace tool calls, and find failures, anomalies and unexpected behaviour, with every finding tied to evidence.",
 } as const;

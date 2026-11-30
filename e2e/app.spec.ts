@@ -4,7 +4,7 @@ import { test, expect, openTx, TX, EXECUTOR } from "./fixtures";
 test.describe.configure({ mode: "serial" });
 
 test("search validates input, supports the / hotkey and opens an explicit-network permalink", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/chain");
   await page.fill("#global-search", "hello world");
   await page.press("#global-search", "Enter");
   await expect(page.getByRole("alert").filter({ hasText: "Enter a transaction hash" })).toBeVisible();
@@ -44,7 +44,7 @@ test("transaction investigation: tabs, evidence jump, export, save, copy link", 
   await page.getByRole("button", { name: "Copy link" }).click();
   expect(await page.evaluate(() => navigator.clipboard.readText())).toContain(`/tx/${TX.arbitrage}?network=mainnet`);
 
-  await page.goto("/investigations");
+  await page.goto("/chain/saved");
   await expect(page.getByText("Executor route, follow up.")).toBeVisible();
   await page.fill('input[placeholder="Search titles, notes, hashes"]', "zzzz");
   await expect(page.getByText("No investigations match")).toBeVisible();
@@ -87,21 +87,21 @@ test("wallet investigation: coverage, aggregates, graph, honest explorer state, 
 });
 
 test("network switch updates the URL and verifies the testnet chain id", async ({ page }) => {
-  await page.goto("/");
-  await page.locator("aside select").selectOption("testnet");
+  await page.goto("/chain");
+  await page.getByTestId("chain-toolbar").locator("select").selectOption("testnet");
   await expect(page).toHaveURL(/network=testnet/);
   await expect(page.getByText("ID 46630 verified")).toBeVisible({ timeout: 30_000 });
-  await page.locator("aside select").selectOption("mainnet");
+  await page.getByTestId("chain-toolbar").locator("select").selectOption("mainnet");
   await expect(page.getByText("ID 4663 verified")).toBeVisible({ timeout: 30_000 });
 });
 
 test("H5: an entity permalink without a network resolves to mainnet even with a testnet preference", async ({ page }) => {
-  await page.goto("/settings");
+  await page.goto("/chain/settings");
   await page.getByRole("radio", { name: /Testnet/ }).check();
   await page.goto(`/tx/${TX.arbitrage}`);
   await expect(page.getByText(/swapped/).first()).toBeVisible({ timeout: 30_000 });
   await expect(page.getByText("Transaction not found")).toHaveCount(0);
-  await page.goto("/settings");
+  await page.goto("/chain/settings");
   await page.getByRole("radio", { name: /Chain ID 4663$/ }).check();
 });
 
@@ -136,8 +136,15 @@ test("M6: entity pages render server metadata with a single title", async ({ req
   expect(addr).toContain("<title>Address 0xbce4…68bb · Solace</title>");
 });
 
+test("old explorer paths redirect to the on-chain tools, keeping the network", async ({ page }) => {
+  for (const [from, to] of [["/transactions?network=testnet", "/chain/transactions?network=testnet"], ["/wallets", "/chain/wallets"], ["/blocks", "/chain/blocks"], ["/investigations", "/chain/saved"], ["/settings", "/chain/settings"], ["/integrations", "/chain/integrations"], ["/roadmap", "/chain/roadmap"]]) {
+    await page.goto(from);
+    expect(new URL(page.url()).pathname + new URL(page.url()).search).toBe(to);
+  }
+});
+
 test("all pages render without errors or horizontal overflow", async ({ page }) => {
-  for (const p of ["/", "/transactions", "/wallets", "/blocks", "/investigations", "/integrations", "/settings", "/docs", "/roadmap"]) {
+  for (const p of ["/", "/pricing", "/login", "/signup", "/forgot-password", "/chain", "/chain/transactions", "/chain/wallets", "/chain/blocks", "/chain/saved", "/chain/integrations", "/chain/settings", "/docs", "/chain/roadmap"]) {
     await page.goto(p);
     await page.waitForLoadState("networkidle");
     expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), p).toBeLessThanOrEqual(0);

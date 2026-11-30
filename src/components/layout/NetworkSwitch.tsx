@@ -16,7 +16,7 @@ export function NetworkSwitch({ className }: { className?: string }) {
     const next = new URLSearchParams(sp.toString());
     next.set("network", n);
     // Entity pages are network-specific; return to the section root when switching.
-    const root = /^\/(tx|address|block)\//.test(pathname) ? "/" : pathname;
+    const root = /^\/(tx|address|block)\//.test(pathname) ? "/chain" : pathname;
     const qs = next.toString();
     router.push(qs ? `${root}?${qs}` : root);
   };

@@ -32,7 +32,7 @@ test.describe("verified token identity", () => {
   });
 
   test("searching a ticker opens the official token; unknown tickers are not guessed", async ({ page }) => {
-    await page.goto("/");
+    await page.goto("/chain");
     await page.fill("#global-search", "nvda");
     await page.press("#global-search", "Enter");
     await expect(page).toHaveURL(new RegExp(`/address/${TOKENS.nvda}\\?network=mainnet`));

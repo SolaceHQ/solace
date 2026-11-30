@@ -68,3 +68,29 @@ All optional; see `.env.example`. None of them is needed for a first deployment:
 - `SOLACE_ALCHEMY_*`: indexed-data provider.
 
 A paid provider needs the owner's approval.
+
+## Accounts and the agent workspace
+
+Signing up, logging in, onboarding and the workspace need a database and two secrets. Without
+`DATABASE_URL`, a Vercel deployment still serves the public site and the on-chain tools, but sign-up
+and log-in say that accounts are not available yet.
+
+| Variable | Required | Purpose |
+| --- | --- | --- |
+| `DATABASE_URL` | Production | Postgres (for example a Neon free-tier database). Tables are created on first use. |
+| `SOLACE_SECRET_KEY` | Production | Encrypts stored agent API keys (AES-256-GCM). Long random string; keep it stable. |
+| `SOLACE_APP_URL` | Production | Public origin for password-reset links and the Google redirect URI. |
+| `RESEND_API_KEY`, `EMAIL_FROM` | For password reset | Resend (free tier). Without them, reset says email is not configured. |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | For Google sign-in | OAuth client. Redirect URI: `{SOLACE_APP_URL}/api/auth/google/callback`. The button is hidden until both are set. |
+| `NEXT_PUBLIC_SOLACE_X_URL` | No | Official X account. The "Follow us on X" button stays hidden until it is set. |
+
+Never set `SOLACE_TEST_OUTBOX` or `SOLACE_ALLOW_LOCAL_AGENT_URL` outside tests and local development
+(both are ignored on Vercel). Creating the database, the Resend account and the Google OAuth client are
+owner decisions; none is needed for the public site.
+
+### Agent integrations
+
+OpenHands Cloud is the only connectable integration and is marked experimental: it follows the
+published OpenHands Cloud API reference but has not yet been verified against a live account. Solace
+only calls `https://app.all-hands.dev` with a user's key (no arbitrary URLs, so the server cannot be
+pointed at internal addresses) and only sends read requests.

@@ -1,29 +1,30 @@
 @import "tailwindcss";
 
 /*
- * Solace design tokens. Light mode is the product default.
- * Accent is a restrained green; semantic colours carry provenance meaning.
+ * Solace design tokens (approved direction: white background, near-black type, forest-green
+ * primary, restrained pale-green highlights, subtle blue analytical surfaces, red/orange for
+ * failures and warnings). Every text/background pair below meets WCAG AA (checked by security.test.ts).
  */
 :root {
-  --bg: #f7f8f7;
+  --bg: #ffffff;
   --surface: #ffffff;
-  --surface-2: #f3f5f3;
-  --border: #e4e7e4;
-  --border-strong: #d3d8d4;
-  --text: #121513;
-  --text-2: #464d48;
-  --text-3: #646b66; /* >= 4.85:1 on every surface token (WCAG AA) */
-  --accent: #1c6b3e;
-  --accent-hover: #175a34;
-  --accent-text: #1a7340;
-  --accent-soft: #eaf5ee;
-  --accent-ring: #9bd1b0;
+  --surface-2: #f6f7f6;
+  --border: #e6e8e7;
+  --border-strong: #d5d9d7;
+  --text: #0e1210;
+  --text-2: #3c443f;
+  --text-3: #5c645f;
+  --accent: #1d4f33; /* forest green: primary buttons */
+  --accent-hover: #163d27;
+  --accent-text: #1b6a3d;
+  --accent-soft: #e7f5ec; /* pale-green highlight */
+  --accent-ring: #9fd4b2;
   --danger: #b42318;
   --danger-soft: #fdeeec;
-  --warn: #8a5a00;
-  --warn-soft: #fdf5e3;
-  --info: #3d4a42;
-  --info-soft: #eef1ef;
+  --warn: #9c4205; /* orange-brown for warnings */
+  --warn-soft: #fff3e6;
+  --info: #24518f; /* analytical blue */
+  --info-soft: #eaf1fb;
 }
 
 @theme inline {
@@ -53,32 +54,9 @@
 html {
   color-scheme: light;
   -webkit-text-size-adjust: 100%;
-  /* Keep focused or scrolled-to content clear of the sticky header and the mobile bottom bar. */
+  /* Keep focused or scrolled-to content clear of the sticky header. */
   scroll-padding-top: 5rem;
-  scroll-padding-bottom: calc(var(--mobile-nav-h) + env(safe-area-inset-bottom) + 1rem);
-}
-
-/* Mobile bottom navigation height. Compact on short (landscape) viewports. */
-:root {
-  --mobile-nav-h: 4rem;
-}
-@media (max-height: 480px) {
-  :root {
-    --mobile-nav-h: 3rem;
-  }
-}
-
-/* Page bottom spacing that always clears the fixed mobile bottom bar and the device safe area. */
-.pb-mobile-nav {
-  padding-bottom: calc(var(--mobile-nav-h) + env(safe-area-inset-bottom) + 2rem);
-}
-@media (min-width: 1024px) {
-  html {
-    scroll-padding-bottom: 1rem;
-  }
-  .pb-mobile-nav {
-    padding-bottom: 3rem;
-  }
+  scroll-padding-bottom: 1rem;
 }
 
 body {
