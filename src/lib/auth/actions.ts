@@ -43,7 +43,8 @@ async function clientThrottle(action: string, max: number): Promise<string | nul
 
 function failure(e: unknown, values?: Record<string, string>): FormState {
   if (e instanceof DatabaseNotConfigured) return { error: NO_DB, values };
-  console.error("[auth] action failed:", (e as Error)?.name ?? "error");
+  // Name and message only (never form values), so failures are diagnosable without exposing credentials.
+  console.error("[auth] action failed:", (e as Error)?.name ?? "Error", String((e as Error)?.message ?? "").slice(0, 300));
   return { error: "Something went wrong on our side. Try again.", values };
 }
 

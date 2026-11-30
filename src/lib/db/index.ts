@@ -1,4 +1,6 @@
 import "server-only";
+import { mkdirSync } from "node:fs";
+import { dirname, resolve } from "node:path";
 import { SCHEMA } from "./schema";
 
 /**
@@ -32,7 +34,14 @@ async function open(): Promise<Db> {
   }
   if (process.env.VERCEL === "1") throw new DatabaseNotConfigured();
   const { PGlite } = await import("@electric-sql/pglite");
-  const pg = process.env.SOLACE_DB === "memory" ? new PGlite() : new PGlite(process.env.SOLACE_DB_DIR || ".data/pglite");
+  let pg: InstanceType<typeof PGlite>;
+  if (process.env.SOLACE_DB === "memory") pg = new PGlite();
+  else {
+    // PGlite creates only the last directory of the path, so create its parents (e.g. .data/) first.
+    const dir = resolve(process.env.SOLACE_DB_DIR || ".data/pglite");
+    mkdirSync(dirname(dir), { recursive: true });
+    pg = new PGlite(dir);
+  }
   const db: Db = { query: async (sql, params = []) => (await pg.query(sql, params as unknown[])).rows as never };
   await migrate(db);
   return db;
