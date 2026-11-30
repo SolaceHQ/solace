@@ -110,12 +110,12 @@ describe("investigations from real agent events", () => {
     await verifyAgent(u.id, a.id);
     const id = await investigateConversation(u.id, a.id, SAMPLE_CONVERSATION.id);
     const inv = await getInvestigation(u.id, id);
-    expect(inv).toMatchObject({ status: "completed", name: "Fix failing config writer", eventsCount: 14, findingsCount: 5, maxSeverity: "high", agentName: "OH" });
+    expect(inv).toMatchObject({ status: "completed", name: "Fix failing config writer", eventsCount: 14, findingsCount: 3, maxSeverity: "high", agentName: "OH" });
     expect(calls.filter((c) => c.includes("/events/search"))).toHaveLength(2);
     expect(await overviewMetrics(u.id)).toEqual({ agentsObserved: 1, investigations: 1, eventsReconstructed: 14, flaggedExecutions: 1 });
-    expect((await agentStats(u.id)).get(a.id)).toMatchObject({ executions: 1, failures: inv!.report!.stats.failures, anomalies: 5 });
+    expect((await agentStats(u.id)).get(a.id)).toMatchObject({ executions: 1, failures: inv!.report!.stats.failures, anomalies: 3 });
     const signals = await listSignals(u.id);
-    expect(signals[0]).toMatchObject({ investigationId: id, finding: { severity: "high", rule: "execution-error" } });
+    expect(signals[0]).toMatchObject({ investigationId: id, finding: { severity: "high", rule: "run-ended-with-error" } });
     expect((await listActivity(u.id)).map((x) => x.kind)).toEqual(["investigation-created", "agent-verified", "agent-connected"]);
   });
 

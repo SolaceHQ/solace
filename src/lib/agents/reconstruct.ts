@@ -6,7 +6,8 @@
  * AgentErrorEvent, ConversationErrorEvent, ServerErrorEvent and UserRejectObservation report failures.
  * Unknown event kinds are counted and listed, never interpreted.
  */
-import type { AgentReport, Finding, NoteStep, Severity, TimelineStep, ToolStep } from "./types";
+import type { AgentReport, NoteStep, TimelineStep, ToolStep } from "./types";
+import { analyse } from "./analysis";
 
 const MAX_TEXT = 2_000;
 type Obj = Record<string, unknown>;
@@ -130,16 +131,12 @@ export function reconstructConversation(
     }
   }
 
-  // Retries: a call repeating an earlier failed call (same tool and same target). Inferred from fields.
+  // Incidents, retries, findings, outcome and root cause: see analysis.ts.
   const steps = [...tools.values()].sort((a, b) => a.seq - b.seq);
-  for (const s of steps) {
-    if (!s.target) continue;
-    const prev = steps.filter((p) => p.seq < s.seq && p.tool === s.tool && p.target === s.target && p.status === "failed").pop();
-    if (prev) s.retryOf = prev.id;
-  }
+  const analysis = analyse(steps, notes, conv.executionStatus);
 
   const timeline: TimelineStep[] = [...steps, ...notes].sort((a, b) => a.seq - b.seq);
-  const findings = findingsFor(steps, notes);
+  const findings = analysis.findings;
   const failures = steps.filter((s) => s.status === "failed").length;
   const times = timeline.map((s) => ms(s.type === "tool" ? s.startedAt : s.at)).filter((x): x is number => x !== null);
   const endTimes = steps.map((s) => ms(s.finishedAt)).filter((x): x is number => x !== null);
@@ -150,64 +147,23 @@ export function reconstructConversation(
     "Built only from the events OpenHands Cloud returns for this conversation. Anything the agent did that produced no event is not visible.",
     "Durations are measured between a tool call's event and its result's event, so they include any scheduling delay between the two.",
     `Inputs and outputs longer than ${MAX_TEXT.toLocaleString("en-US")} characters are shortened.`,
-    "A retry is inferred when the same tool runs again on the same target after a failure; intent is not recorded.",
+    "A retry is inferred when the same tool runs again on the same target after a failure, until it succeeds; intent is not recorded.",
+    "Failure categories come from recorded fields (exit codes, rejections, agent errors) or, at lower confidence, from the output text. Root causes are inferred from the order of events.",
   ];
   if (opts.truncated) limitations.push(`Only the first ${events.length.toLocaleString("en-US")} events were fetched; later activity is not included.`);
   if (unknown.size) limitations.push(`${unknown.size} event kind${unknown.size === 1 ? " is" : "s are"} not interpreted: ${[...unknown].join(", ")}.`);
 
-  const worst = findings[0]?.severity;
-  const summary =
-    steps.length === 0
-      ? "No tool calls were recorded in the fetched events."
-      : `${steps.length} tool call${steps.length === 1 ? "" : "s"}, ${failures} failed${findings.length ? `; ${findings.length} finding${findings.length === 1 ? "" : "s"}${worst ? `, highest severity ${worst}` : ""}` : "; no findings"}.`;
-
   return {
-    schema: "solace.agent-investigation.v1",
+    schema: "solace.agent-investigation.v2",
     framework: "openhands",
     conversation: conv,
-    summary,
+    summary: analysis.summary,
+    outcome: analysis.outcome,
+    rootCause: analysis.rootCause,
     timeline,
     findings,
-    stats: { events: events.length, toolCalls: steps.length, failures, retries: steps.filter((s) => s.retryOf).length, durationMs, unknownEventKinds: [...unknown] },
+    stats: { events: events.length, toolCalls: steps.length, failures, retries: analysis.retries, durationMs, unknownEventKinds: [...unknown] },
     limitations,
     fetchedAt: opts.fetchedAt,
   };
-}
-
-const RANK: Record<Severity, number> = { high: 0, medium: 1, low: 2 };
-
-/** Findings from explicit, documented rules. Every finding names the steps and events it rests on. */
-export function findingsFor(steps: ToolStep[], notes: NoteStep[]): Finding[] {
-  const out: Finding[] = [];
-  const add = (f: Omit<Finding, "id">) => out.push({ id: `f${out.length + 1}`, ...f });
-  const ev = (s: ToolStep) => [s.actionEventId, s.resultEventId].filter((x): x is string => !!x);
-
-  // Failures that a later call of the same tool on the same target did not recover.
-  const failed = steps.filter((s) => s.status === "failed");
-  for (const s of failed) {
-    const recovered = steps.find((r) => r.seq > s.seq && r.retryOf && r.tool === s.tool && r.target === s.target && r.status === "succeeded");
-    if (recovered) {
-      add({ rule: "recovered-retry", severity: "low", confidence: "medium", title: `${s.tool} failed, then succeeded on retry`, detail: `${s.failure}. A later call of the same tool on the same target succeeded.`, steps: [s.id, recovered.id], events: [...ev(s), ...ev(recovered)] });
-    } else {
-      add({ rule: "unrecovered-failure", severity: "medium", confidence: "high", title: `${s.tool} failed and was not recovered`, detail: `${s.failure}. No later call of the same tool on the same target succeeded.`, steps: [s.id], events: ev(s) });
-    }
-  }
-  // The same tool failing three or more times.
-  const byTool = new Map<string, ToolStep[]>();
-  for (const s of failed) byTool.set(s.tool, [...(byTool.get(s.tool) ?? []), s]);
-  for (const [tool, list] of byTool) {
-    if (list.length >= 3)
-      add({ rule: "repeated-failure", severity: "high", confidence: "high", title: `Repeated ${tool} failures`, detail: `${tool} failed ${list.length} times in this execution.`, steps: list.map((s) => s.id), events: list.flatMap(ev) });
-  }
-  for (const n of notes.filter((x) => x.type === "error" && (x.role === "conversation" || x.role === "server")))
-    add({ rule: "execution-error", severity: "high", confidence: "high", title: n.role === "server" ? "Agent server error" : "Conversation error", detail: n.text, steps: [n.id], events: [n.eventId] });
-  for (const s of steps.filter((x) => x.status === "rejected"))
-    add({ rule: "rejected-action", severity: "medium", confidence: "high", title: `${s.tool} call was not allowed to run`, detail: s.failure ?? "Rejected.", steps: [s.id], events: ev(s) });
-  for (const s of steps.filter((x) => x.riskFlag === "HIGH"))
-    add({ rule: "high-risk-action", severity: "medium", confidence: "high", title: `Agent marked a ${s.tool} call as high risk`, detail: `OpenHands recorded security_risk = HIGH for "${s.label}". This is the agent's own assessment.`, steps: [s.id], events: ev(s) });
-  const pending = steps.filter((x) => x.status === "no-result");
-  if (pending.length)
-    add({ rule: "missing-result", severity: "low", confidence: "medium", title: `${pending.length} tool call${pending.length === 1 ? " has" : "s have"} no recorded result`, detail: "No result event was found for these calls in the fetched events. They may still be running, or their results were not returned.", steps: pending.map((s) => s.id), events: pending.flatMap(ev) });
-
-  return out.sort((a, b) => RANK[a.severity] - RANK[b.severity]).map((f, i) => ({ ...f, id: `f${i + 1}` }));
 }

@@ -38,24 +38,65 @@ export interface NoteStep {
 
 export type TimelineStep = ToolStep | NoteStep;
 
+/** What kind of failure a call hit. From recorded fields where possible, otherwise from the output text. */
+export type FailureCategory = "permission" | "not-found" | "timeout" | "network" | "test-failure" | "command-failed" | "tool-error" | "agent-error" | "rejected";
+
+/** How a failed operation was recovered (inferred from the recorded calls). */
+export type Recovery = "blind-retry" | "changed-retry" | "fixed-then-rerun";
+
+export type FindingRule =
+  | "run-ended-with-error"
+  | "unresolved-failure"
+  | "recovered-failure"
+  | "rejected-action"
+  | "recurring-failure-pattern"
+  | "high-risk-action"
+  | "missing-result";
+
 export interface Finding {
   id: string;
-  rule: "unrecovered-failure" | "repeated-failure" | "recovered-retry" | "execution-error" | "rejected-action" | "high-risk-action" | "missing-result";
+  rule: FindingRule;
   severity: Severity;
+  /** high: read from recorded fields. medium/low: depends on an inference (grouping, category, cause). */
   confidence: Confidence;
+  /** "recorded" when the finding restates recorded facts only; "inferred" when it interprets them. */
+  basis: "recorded" | "inferred";
   title: string;
+  /** What happened, from the evidence. */
   detail: string;
+  /** What to do about it. Advice, not a recorded fact. */
+  recommendation: string | null;
+  category?: FailureCategory;
+  recovery?: Recovery;
   /** Timeline step ids the finding rests on. */
   steps: string[];
   /** Raw OpenHands event ids, for traceability. */
   events: string[];
+  /** Other findings this one is connected to (e.g. the failure a run error followed). */
+  related: string[];
 }
 
+export interface RootCause {
+  /** One-paragraph explanation, every claim traceable to the steps and events below. */
+  statement: string;
+  /** Always inferred: causality is never recorded by the agent. */
+  confidence: Confidence;
+  steps: string[];
+  events: string[];
+  /** The finding that describes the cause, when there is one. */
+  findingId: string | null;
+}
+
+export type OutcomeStatus = "failed" | "completed" | "completed-with-unresolved-failures" | "unknown";
+
 export interface AgentReport {
-  schema: "solace.agent-investigation.v1";
+  /** v2 adds outcome, root cause, recommendations and incident-based findings. v1 reports (stored earlier) lack them. */
+  schema: "solace.agent-investigation.v1" | "solace.agent-investigation.v2";
   framework: "openhands";
   conversation: { id: string; title: string | null; executionStatus: string | null; model: string | null; repository: string | null; createdAt: string | null; updatedAt: string | null };
   summary: string;
+  outcome?: { status: OutcomeStatus; text: string };
+  rootCause?: RootCause | null;
   timeline: TimelineStep[];
   findings: Finding[];
   stats: { events: number; toolCalls: number; failures: number; retries: number; durationMs: number | null; unknownEventKinds: string[] };

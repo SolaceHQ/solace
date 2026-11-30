@@ -31,14 +31,24 @@ export default function DocsPage() {
             each call and its result. Each call is marked succeeded, failed, rejected or no result recorded.
           </P>
           <H>Findings</H>
+          <P>
+            Failed calls are grouped into incidents: calls with the same tool and target belong to one incident from the first failure until an attempt
+            succeeds or the run ends. One problem is one finding, however many attempts it took. Each finding has a recommendation.
+          </P>
           <ul className="mt-1.5 list-disc space-y-1 pl-5 text-[13.5px] text-ink-2">
-            <li><b className="text-ink">Execution error</b> (high): the conversation or agent server recorded an error.</li>
-            <li><b className="text-ink">Repeated failure</b> (high): the same tool failed several times in one execution.</li>
-            <li><b className="text-ink">Unrecovered failure</b> (medium): a call failed and no later call of the same tool on the same target succeeded.</li>
-            <li><b className="text-ink">Rejected action</b> and <b className="text-ink">high-risk action</b> (medium): a call was not allowed to run, or the agent itself recorded it as high risk.</li>
-            <li><b className="text-ink">Recovered by retry</b> and <b className="text-ink">missing result</b> (low).</li>
+            <li><b className="text-ink">Run ended with an error</b> (high): the conversation or agent server recorded an error, linked to the last unresolved problem before it.</li>
+            <li><b className="text-ink">Unresolved failure</b> (high when the run ended on it, otherwise medium): an operation whose last attempt failed.</li>
+            <li><b className="text-ink">Recovered failure</b> (low; medium when identical retries were wasted, or a permission or not-found error cleared without any change): recorded as an identical retry, a changed retry, or fixed then re-ran.</li>
+            <li><b className="text-ink">Blocked action</b> (medium): a call was rejected by the user or a hook.</li>
+            <li><b className="text-ink">Recurring pattern</b> (medium): the same kind of failure on two or more different operations, pointing to a shared cause.</li>
+            <li><b className="text-ink">High-risk action</b> and <b className="text-ink">missing result</b>: the agent&apos;s own HIGH risk rating (folded into another finding when one covers the call), and calls with no recorded result.</li>
           </ul>
-          <P>Every finding lists the timeline steps and raw event ids it rests on, with a confidence level. Retries are inferred (same tool and target after a failure); everything else is read from recorded fields.</P>
+          <P>
+            Failures are categorised (permission, not found, timeout, network, tests failed, command failed, tool or agent error, rejected) from recorded
+            fields where possible, otherwise from the output text at lower confidence. The probable root cause is the latest unresolved failure before an
+            error ending; it is always marked as inferred, because the agent does not record why it stopped. Every finding lists the timeline steps and raw
+            event ids it rests on, and each step links back to the findings that cite it.
+          </P>
           <H>Limits</H>
           <P>Anything the agent did without producing an event is invisible. Long inputs and outputs are shortened to 2,000 characters. Very long conversations are read up to 500 events, and the report says so.</P>
           <H>Your workspace and your data</H>

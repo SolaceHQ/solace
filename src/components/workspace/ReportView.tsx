@@ -1,17 +1,24 @@
 import { AlertTriangle, Check, CircleSlash, MessageSquare, RotateCcw, X } from "lucide-react";
 import { cx } from "@/components/ui/cx";
-import type { AgentReport, Finding, TimelineStep, ToolStep } from "@/lib/agents/types";
-import { Card, ConfidenceText, SeverityBadge, When, duration } from "./ui";
+import type { AgentReport, TimelineStep, ToolStep } from "@/lib/agents/types";
+import { Card, ConfidenceText, Prose, SeverityBadge, When, duration } from "./ui";
 
-const RULE_LABEL: Record<Finding["rule"], string> = {
+/** Labels for current rules, and for rules in investigations stored before the v2 analysis. */
+const RULE_LABEL: Record<string, string> = {
+  "run-ended-with-error": "Run ended with an error",
+  "unresolved-failure": "Unresolved failure",
+  "recovered-failure": "Recovered failure",
+  "rejected-action": "Blocked action",
+  "recurring-failure-pattern": "Recurring pattern",
+  "high-risk-action": "High-risk action",
+  "missing-result": "Missing result",
   "unrecovered-failure": "Unrecovered failure",
   "repeated-failure": "Repeated failure",
   "recovered-retry": "Recovered by retry",
   "execution-error": "Execution error",
-  "rejected-action": "Rejected action",
-  "high-risk-action": "High-risk action",
-  "missing-result": "Missing result",
 };
+
+const RECOVERY_LABEL: Record<string, string> = { "blind-retry": "identical retry", "changed-retry": "changed retry", "fixed-then-rerun": "fixed, then re-ran" };
 
 const STEP_STATUS: Record<ToolStep["status"], { label: string; cls: string; icon: typeof Check }> = {
   succeeded: { label: "Succeeded", cls: "border-accent-text bg-accent-soft text-accent-text", icon: Check },
@@ -34,7 +41,22 @@ function Pre({ label, text }: { label: string; text: string | null }) {
   );
 }
 
-function Step({ s, byId }: { s: TimelineStep; byId: Map<string, TimelineStep> }) {
+function CitedBy({ ids }: { ids: string[] | undefined }) {
+  if (!ids?.length) return null;
+  return (
+    <span className="text-[12px] text-ink-3">
+      {" · cited by "}
+      {ids.map((id, i) => (
+        <span key={id}>
+          {i > 0 && ", "}
+          <a href={`#${id}`} className="font-medium text-accent-text hover:underline">{id}</a>
+        </span>
+      ))}
+    </span>
+  );
+}
+
+function Step({ s, byId, cited }: { s: TimelineStep; byId: Map<string, TimelineStep>; cited: Map<string, string[]> }) {
   if (s.type !== "tool") {
     const err = s.type === "error";
     return (
@@ -47,7 +69,7 @@ function Step({ s, byId }: { s: TimelineStep; byId: Map<string, TimelineStep> })
             #{s.seq} · {err ? <span className="font-medium text-danger">Error</span> : `Message from ${s.role}`} {s.at && <>· <When at={s.at} /></>}
           </p>
           <p className={cx("mt-1 whitespace-pre-wrap break-words text-[14px]", err ? "text-danger" : "text-ink-2")}>{s.text}</p>
-          <p className="mt-1 font-mono text-[11.5px] text-ink-3">event {s.eventId}</p>
+          <p className="mt-1 font-mono text-[11.5px] text-ink-3">event {s.eventId}<CitedBy ids={cited.get(s.id)} /></p>
         </div>
       </li>
     );
@@ -83,6 +105,7 @@ function Step({ s, byId }: { s: TimelineStep; byId: Map<string, TimelineStep> })
           call {s.id}
           {s.actionEventId && <> · action event {s.actionEventId}</>}
           {s.resultEventId && <> · result event {s.resultEventId}</>}
+          <CitedBy ids={cited.get(s.id)} />
         </p>
       </div>
     </li>
@@ -92,11 +115,38 @@ function Step({ s, byId }: { s: TimelineStep; byId: Map<string, TimelineStep> })
 /** Full investigation: summary, findings (each linked to its evidence), timeline, limitations. */
 export function ReportView({ report }: { report: AgentReport }) {
   const byId = new Map(report.timeline.map((s) => [s.id, s]));
+  const cited = new Map<string, string[]>();
+  for (const f of report.findings) for (const id of f.steps) cited.set(id, [...(cited.get(id) ?? []), f.id]);
+  const rc = report.rootCause;
   const st = report.stats;
   return (
     <div className="grid gap-6">
       <Card title="Summary">
-        <p className="text-[15px] leading-relaxed text-ink">{report.summary}</p>
+        <p className="text-[15px] leading-relaxed text-ink"><Prose text={report.summary} /></p>
+        {rc && (
+          <div className="mt-4 rounded-lg border border-line p-3.5" data-testid="root-cause">
+            <p className="flex flex-wrap items-center gap-2 text-[13px] font-semibold text-ink">
+              Probable root cause <ConfidenceText confidence={rc.confidence} />
+              <span className="text-[12px] font-normal text-ink-3">· inferred</span>
+            </p>
+            <p className="mt-1 text-[14px] leading-relaxed text-ink-2"><Prose text={rc.statement} /></p>
+            <p className="mt-1.5 text-[13px] text-ink-3">
+              Evidence:{" "}
+              {rc.steps.map((id, i) => (
+                <span key={id}>
+                  {i > 0 && ", "}
+                  <a href={`#${stepAnchor(id)}`} className="font-medium text-accent-text hover:underline">step #{byId.get(id)?.seq ?? "?"}</a>
+                </span>
+              ))}
+              {rc.findingId && (
+                <>
+                  {" · "}
+                  <a href={`#${rc.findingId}`} className="font-medium text-accent-text hover:underline">finding {rc.findingId}</a>
+                </>
+              )}
+            </p>
+          </div>
+        )}
         <dl className="mt-4 grid grid-cols-2 gap-3 text-[13px] sm:grid-cols-5">
           {[
             ["Events", st.events],
@@ -122,11 +172,18 @@ export function ReportView({ report }: { report: AgentReport }) {
               <li key={f.id} id={f.id} className="scroll-mt-24 rounded-lg border border-line p-4 target:border-accent target:ring-2 target:ring-accent-ring">
                 <div className="flex flex-wrap items-center gap-2">
                   <SeverityBadge severity={f.severity} />
-                  <span className="text-[12.5px] font-medium text-ink-2">{RULE_LABEL[f.rule]}</span>
+                  <span className="text-[12.5px] font-medium text-ink-2">{RULE_LABEL[f.rule] ?? f.rule}</span>
                   <ConfidenceText confidence={f.confidence} />
+                  {f.basis === "inferred" && <span className="text-[12px] text-ink-3">· inferred</span>}
+                  {f.recovery && <span className="text-[12px] text-ink-3">· {RECOVERY_LABEL[f.recovery]}</span>}
                 </div>
-                <p className="mt-2 text-[15px] font-semibold text-ink">{f.title}</p>
-                <p className="mt-1 text-[14px] text-ink-2">{f.detail}</p>
+                <p className="mt-2 text-[15px] font-semibold text-ink"><Prose text={f.title} /></p>
+                <p className="mt-1 text-[14px] text-ink-2"><Prose text={f.detail} /></p>
+                {f.recommendation && (
+                  <p className="mt-2 rounded-md bg-accent-soft px-3 py-2 text-[13.5px] text-ink" data-testid="recommendation">
+                    <b className="font-semibold">Recommendation:</b> <Prose text={f.recommendation} />
+                  </p>
+                )}
                 <p className="mt-2 text-[13px] text-ink-3">
                   Evidence:{" "}
                   {f.steps.map((id, i) => {
@@ -142,6 +199,17 @@ export function ReportView({ report }: { report: AgentReport }) {
                     );
                   })}
                   {f.events.length > 0 && <span className="font-mono text-[11.5px]"> · events {f.events.join(", ")}</span>}
+                  {f.related?.length ? (
+                    <span>
+                      {" · related "}
+                      {f.related.map((id, i) => (
+                        <span key={id}>
+                          {i > 0 && ", "}
+                          <a href={`#${id}`} className="font-medium text-accent-text hover:underline">{id}</a>
+                        </span>
+                      ))}
+                    </span>
+                  ) : null}
                 </p>
               </li>
             ))}
@@ -155,7 +223,7 @@ export function ReportView({ report }: { report: AgentReport }) {
         ) : (
           <ol className="relative before:absolute before:bottom-3 before:left-[13px] before:top-3 before:w-px before:bg-line-strong" data-testid="timeline">
             {report.timeline.map((s) => (
-              <Step key={s.id} s={s} byId={byId} />
+              <Step key={s.id} s={s} byId={byId} cited={cited} />
             ))}
           </ol>
         )}

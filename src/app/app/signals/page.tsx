@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Card, ConfidenceText, Empty, LinkButton, SeverityBadge, When, WsHeader } from "@/components/workspace/ui";
+import { Card, ConfidenceText, Empty, LinkButton, Prose, SeverityBadge, When, WsHeader } from "@/components/workspace/ui";
 import { currentWorkspace } from "@/lib/workspace/identity";
 import { listSignals } from "@/lib/workspace/service";
 
@@ -26,8 +26,9 @@ export default async function SignalsPage() {
                   <ConfidenceText confidence={s.finding.confidence} />
                   <span className="text-[12.5px] text-ink-3">· <When at={s.at} /></span>
                 </div>
-                <p className="mt-1.5 text-[15px] font-semibold text-ink">{s.finding.title}</p>
-                <p className="mt-0.5 text-[14px] text-ink-2">{s.finding.detail}</p>
+                <p className="mt-1.5 text-[15px] font-semibold text-ink"><Prose text={s.finding.title} /></p>
+                <p className="mt-0.5 text-[14px] text-ink-2"><Prose text={s.finding.detail} /></p>
+                {s.finding.recommendation && <p className="mt-1 text-[13.5px] text-ink"><b className="font-semibold">Recommendation:</b> <Prose text={s.finding.recommendation} /></p>}
                 <p className="mt-2 text-[13px]">
                   <Link href={`/app/investigations/${s.investigationId}#${s.finding.id}`} className="font-medium text-accent-text hover:underline">
                     View evidence in “{s.investigationName}”

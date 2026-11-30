@@ -74,7 +74,14 @@ test("every workspace page opens directly without an account, and reading stores
   await page.goto("/app");
   await page.getByTestId("get-started").getByRole("link", { name: "View example" }).click();
   await expect(page.getByTestId("example-banner")).toContainText("not from a real agent");
-  await expect(page.getByTestId("findings").locator("li")).toHaveCount(5);
+  await expect(page.getByTestId("findings").locator("li")).toHaveCount(3);
+  // Root cause, recommendations and two-way evidence links.
+  await expect(page.getByTestId("root-cause")).toContainText("npm test failed at step #5");
+  await expect(page.getByTestId("recommendation")).toHaveCount(3);
+  await page.getByTestId("root-cause").getByRole("link", { name: "finding f2" }).click();
+  await expect(page).toHaveURL(/#f2$/);
+  await page.getByTestId("timeline").getByRole("link", { name: "f3" }).first().click();
+  await expect(page).toHaveURL(/#f3$/);
   // Unknown ids are plain 404s.
   expect((await page.goto("/app/investigations/inv_doesnotexist"))!.status()).toBe(404);
   expect((await page.goto("/app/agents/agt_doesnotexist"))!.status()).toBe(404);
@@ -104,7 +111,7 @@ test("connect, verify (failure then success), investigate: the whole workflow wi
   // A working key.
   const invPath = await investigated(page);
   await expect(page.getByRole("heading", { level: 1, name: "Fix failing config writer" })).toBeVisible();
-  await expect(page.getByTestId("findings").locator("li")).toHaveCount(5);
+  await expect(page.getByTestId("findings").locator("li")).toHaveCount(3);
   await expect(page.getByTestId("timeline").locator('[data-step-status="failed"]').first()).toBeVisible();
   await page.getByTestId("findings").locator("li").first().getByRole("link", { name: /step #/ }).first().click();
   await expect(page).toHaveURL(/#step-/);
@@ -129,7 +136,7 @@ test("connect, verify (failure then success), investigate: the whole workflow wi
   await nav.getByRole("link", { name: "Agents" }).click();
   await expect(page.getByTestId("agents-table").locator("tbody tr")).toHaveCount(2);
   await nav.getByRole("link", { name: "Signals" }).click();
-  await expect(page.getByTestId("signals").locator("li")).toHaveCount(5);
+  await expect(page.getByTestId("signals").locator("li")).toHaveCount(3);
   await page.getByTestId("signals").locator("li").first().getByRole("link", { name: /View evidence/ }).click();
   await expect(page).toHaveURL(new RegExp(`${invPath}#f1$`));
   await nav.getByRole("link", { name: "Activity" }).click();

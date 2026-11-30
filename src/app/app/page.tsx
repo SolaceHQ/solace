@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { ExecutionPreview, EXAMPLE_STEPS, type PreviewStep } from "@/components/site/ExecutionPreview";
-import { AgentStatusBadge, Card, Empty, FormNotice, InvestigationStatusBadge, LinkButton, Metric, SeverityBadge, When } from "@/components/workspace/ui";
+import { AgentStatusBadge, Card, Empty, FormNotice, InvestigationStatusBadge, LinkButton, Metric, Prose, SeverityBadge, When } from "@/components/workspace/ui";
 import { currentWorkspace } from "@/lib/workspace/identity";
 import type { ToolStep } from "@/lib/agents/types";
 import { getInvestigation, listAgents, listInvestigations, listSignals, overviewMetrics } from "@/lib/workspace/service";
@@ -101,7 +101,7 @@ export default async function OverviewPage({ searchParams }: PageProps<"/app">) 
                     <Link href={`/app/investigations/${s.investigationId}#${s.finding.id}`} className="flex items-start gap-3 py-3 hover:bg-surface-2 sm:px-2">
                       <SeverityBadge severity={s.finding.severity} />
                       <span className="min-w-0">
-                        <span className="block text-[14px] font-medium text-ink">{s.finding.title}</span>
+                        <span className="block text-[14px] font-medium text-ink"><Prose text={s.finding.title} /></span>
                         <span className="block truncate text-[12.5px] text-ink-3">{s.investigationName}</span>
                       </span>
                     </Link>
