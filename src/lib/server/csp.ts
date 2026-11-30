@@ -5,14 +5,17 @@
  * styles; style injection is far lower risk than script injection.
  * The browser talks only to this origin (all chain access is proxied by the API).
  */
-export function buildDocumentCsp(nonce: string, dev: boolean): string {
+export function buildDocumentCsp(nonce: string, dev: boolean, turnstile = false): string {
+  // Cloudflare Turnstile's widget runs in an iframe from challenges.cloudflare.com; allowed only when configured.
+  const cf = turnstile ? " https://challenges.cloudflare.com" : "";
   return [
     "default-src 'self'",
     `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${dev ? " 'unsafe-eval'" : ""}`,
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: blob:",
     "font-src 'self'",
-    `connect-src 'self'${dev ? " ws: wss:" : ""}`,
+    `connect-src 'self'${cf}${dev ? " ws: wss:" : ""}`,
+    `frame-src ${turnstile ? "https://challenges.cloudflare.com" : "'none'"}`,
     "object-src 'none'",
     "base-uri 'self'",
     "form-action 'self'",

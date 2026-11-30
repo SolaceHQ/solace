@@ -43,10 +43,9 @@ export default defineConfig({
         SOLACE_RATE_REFILL: "1000",
         SOLACE_UPSTREAM_RPS: "100000",
         SOLACE_UPSTREAM_BURST: "100000",
-        // Accounts: in-memory database, test outbox for reset emails, a throwaway encryption key,
-        // and the mock OpenHands API on the mock server (http://127.0.0.1 allowed for tests only).
+        // Anonymous workspaces: in-memory database, a throwaway encryption key, and the mock
+        // OpenHands API on the mock server (http://127.0.0.1 allowed for tests only).
         SOLACE_DB: "memory",
-        SOLACE_TEST_OUTBOX: "1",
         SOLACE_SECRET_KEY: "e2e-only-secret-key-not-used-anywhere-else-0000",
         SOLACE_ALLOW_LOCAL_AGENT_URL: "1",
       },

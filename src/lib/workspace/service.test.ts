@@ -1,13 +1,19 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { resetDbForTests, db } from "@/lib/db";
-import { createUser } from "@/lib/auth/users";
 import { SAMPLE_CONVERSATION, SAMPLE_EVENTS } from "@/lib/agents/fixtures";
 import { validBaseUrl } from "@/lib/agents/openhands";
 import {
-  addAgent, getInvestigation, investigateConversation, listActivity, listAgents, listInvestigations, listSignals, onboardingStep, overviewMetrics, setOnboardingStep, verifyAgent, agentConversations, removeAgent, agentStats,
+  addAgent, getInvestigation, investigateConversation, listActivity, listAgents, listInvestigations, listSignals, overviewMetrics, verifyAgent, agentConversations, removeAgent, agentStats,
 } from "./service";
 
 const ENV = { ...process.env };
+/** An anonymous workspace row, as the cookie-based identity layer would create it. */
+let wsSeq = 0;
+async function newWorkspace() {
+  const id = `ws_test${wsSeq++}`;
+  await (await db()).query("INSERT INTO workspaces (id, token_hash, expires_at) VALUES ($1, $2, now() + interval '30 days')", [id, `hash-${id}`]);
+  return { id };
+}
 const BASE = "https://oh.test";
 let acceptHeader: "x-access-token" | "bearer" | "none" = "x-access-token";
 let down = false;
@@ -57,7 +63,7 @@ describe("OpenHands connections", () => {
   });
 
   it("stores the key encrypted, starts pending, and becomes connected only after a real check", async () => {
-    const u = await createUser("u@example.com", "a long password", null);
+    const u = await newWorkspace();
     const a = await addAgent(u.id, { name: "My OpenHands", baseUrl: BASE, apiKey: "good-key" });
     expect(a.status).toBe("pending");
     const [row] = await (await db()).query<{ secret_enc: string }>("SELECT secret_enc FROM agents WHERE id = $1", [a.id]);
@@ -70,7 +76,7 @@ describe("OpenHands connections", () => {
 
   it("falls back to the Bearer header the docs' guide shows, and remembers it", async () => {
     acceptHeader = "bearer";
-    const u = await createUser("u@example.com", "a long password", null);
+    const u = await newWorkspace();
     const a = await addAgent(u.id, { name: "OH", baseUrl: BASE, apiKey: "good-key" });
     expect((await verifyAgent(u.id, a.id)).agent.status).toBe("connected");
     await agentConversations(u.id, a.id);
@@ -78,7 +84,7 @@ describe("OpenHands connections", () => {
   });
 
   it("a wrong key is a failed connection with troubleshooting, never shown as connected", async () => {
-    const u = await createUser("u@example.com", "a long password", null);
+    const u = await newWorkspace();
     const a = await addAgent(u.id, { name: "OH", baseUrl: BASE, apiKey: "bad-key" });
     const v = await verifyAgent(u.id, a.id);
     expect(v.agent.status).toBe("failed");
@@ -91,7 +97,7 @@ describe("OpenHands connections", () => {
 
   it("an unreachable server is reported as such", async () => {
     down = true;
-    const u = await createUser("u@example.com", "a long password", null);
+    const u = await newWorkspace();
     const a = await addAgent(u.id, { name: "OH", baseUrl: BASE, apiKey: "good-key" });
     expect((await verifyAgent(u.id, a.id)).problem?.kind).toBe("unreachable");
   });
@@ -99,7 +105,7 @@ describe("OpenHands connections", () => {
 
 describe("investigations from real agent events", () => {
   it("fetches all pages of events, reconstructs, stores, and feeds metrics, signals and activity", async () => {
-    const u = await createUser("u@example.com", "a long password", null);
+    const u = await newWorkspace();
     const a = await addAgent(u.id, { name: "OH", baseUrl: BASE, apiKey: "good-key" });
     await verifyAgent(u.id, a.id);
     const id = await investigateConversation(u.id, a.id, SAMPLE_CONVERSATION.id);
@@ -114,7 +120,7 @@ describe("investigations from real agent events", () => {
   });
 
   it("a failed fetch is stored as a failed investigation with the reason, not as an empty success", async () => {
-    const u = await createUser("u@example.com", "a long password", null);
+    const u = await newWorkspace();
     const a = await addAgent(u.id, { name: "OH", baseUrl: BASE, apiKey: "good-key" });
     await verifyAgent(u.id, a.id);
     down = true;
@@ -123,9 +129,9 @@ describe("investigations from real agent events", () => {
     expect((await overviewMetrics(u.id)).investigations).toBe(0);
   });
 
-  it("each user sees only their own agents and investigations", async () => {
-    const u = await createUser("u@example.com", "a long password", null);
-    const other = await createUser("o@example.com", "a long password", null);
+  it("each workspace sees only its own agents and investigations", async () => {
+    const u = await newWorkspace();
+    const other = await newWorkspace();
     const a = await addAgent(u.id, { name: "OH", baseUrl: BASE, apiKey: "good-key" });
     await verifyAgent(u.id, a.id);
     const id = await investigateConversation(u.id, a.id, SAMPLE_CONVERSATION.id);
@@ -135,14 +141,5 @@ describe("investigations from real agent events", () => {
     await expect(investigateConversation(other.id, a.id, SAMPLE_CONVERSATION.id)).rejects.toThrow(/not connected/);
     await removeAgent(other.id, a.id); // no effect on someone else's agent
     expect(await listAgents(u.id)).toHaveLength(1);
-  });
-});
-
-describe("onboarding progress", () => {
-  it("starts at welcome and resumes where the user left off", async () => {
-    const u = await createUser("u@example.com", "a long password", null);
-    expect(await onboardingStep(u.id)).toBe("welcome");
-    await setOnboardingStep(u.id, "verify");
-    expect(await onboardingStep(u.id)).toBe("verify");
   });
 });

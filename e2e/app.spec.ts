@@ -144,7 +144,7 @@ test("old explorer paths redirect to the on-chain tools, keeping the network", a
 });
 
 test("all pages render without errors or horizontal overflow", async ({ page }) => {
-  for (const p of ["/", "/pricing", "/login", "/signup", "/forgot-password", "/chain", "/chain/transactions", "/chain/wallets", "/chain/blocks", "/chain/saved", "/chain/integrations", "/chain/settings", "/docs", "/chain/roadmap"]) {
+  for (const p of ["/", "/pricing", "/app", "/app/connect", "/app/investigations/example", "/chain", "/chain/transactions", "/chain/wallets", "/chain/blocks", "/chain/saved", "/chain/integrations", "/chain/settings", "/docs", "/chain/roadmap"]) {
     await page.goto(p);
     await page.waitForLoadState("networkidle");
     expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), p).toBeLessThanOrEqual(0);

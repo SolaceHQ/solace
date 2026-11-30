@@ -1,16 +1,15 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { AgentStatusBadge, Card, Empty, LinkButton, When, WsHeader } from "@/components/workspace/ui";
-import { FormNotice } from "@/components/auth/forms";
-import { requireUser } from "@/lib/auth/session";
+import { AgentStatusBadge, Card, Empty, FormNotice, LinkButton, When, WsHeader } from "@/components/workspace/ui";
+import { currentWorkspace } from "@/lib/workspace/identity";
 import { agentStats, listAgents } from "@/lib/workspace/service";
 
 export const metadata: Metadata = { title: "Agents" };
 
 export default async function AgentsPage({ searchParams }: PageProps<"/app/agents">) {
-  const user = await requireUser("/app/agents");
+  const ws = await currentWorkspace();
   const sp = await searchParams;
-  const [agents, stats] = await Promise.all([listAgents(user.id), agentStats(user.id)]);
+  const [agents, stats] = ws ? await Promise.all([listAgents(ws.id), agentStats(ws.id)]) : [[], new Map()];
 
   return (
     <>

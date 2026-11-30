@@ -1,30 +1,17 @@
 import "server-only";
 import { db } from "@/lib/db";
-import { decryptSecret, encryptSecret, newId } from "@/lib/auth/crypto";
+import { decryptSecret, encryptSecret, newId } from "@/lib/security/crypto";
 import { fetchEvents, getConversation, listConversations, OpenHandsError, verifyConnection, type AuthHeader, type Connection, type Conversation } from "@/lib/agents/openhands";
 import { reconstructConversation } from "@/lib/agents/reconstruct";
 import type { AgentReport, Finding, Severity } from "@/lib/agents/types";
 
 /**
- * Workspace data. Every query is scoped to the signed-in user's id. Nothing here invents data:
+ * Workspace data. Every query is scoped to the caller's anonymous workspace id (from its cookie). Nothing here invents data:
  * counts, lists and findings come only from stored records and fetched agent events.
  */
 
-// ---------------- onboarding ----------------
-export const ONBOARDING_STEPS = ["welcome", "connect", "verify", "investigate", "done"] as const;
-export type OnboardingStep = (typeof ONBOARDING_STEPS)[number];
-
-export async function onboardingStep(userId: string): Promise<OnboardingStep> {
-  const [r] = await (await db()).query<{ step: string }>("SELECT step FROM onboarding WHERE user_id = $1", [userId]);
-  return (ONBOARDING_STEPS as readonly string[]).includes(r?.step ?? "") ? (r!.step as OnboardingStep) : "welcome";
-}
-
-export async function setOnboardingStep(userId: string, step: OnboardingStep) {
-  await (await db()).query("INSERT INTO onboarding (user_id, step, updated_at) VALUES ($1, $2, now()) ON CONFLICT (user_id) DO UPDATE SET step = $2, updated_at = now()", [userId, step]);
-}
-
 // ---------------- activity ----------------
-export type ActivityKind = "account-created" | "agent-connected" | "agent-verified" | "agent-failed" | "agent-removed" | "investigation-created" | "investigation-failed";
+export type ActivityKind = "agent-connected" | "agent-verified" | "agent-failed" | "agent-removed" | "investigation-created" | "investigation-failed";
 export interface Activity {
   id: string;
   kind: ActivityKind;
@@ -34,14 +21,14 @@ export interface Activity {
   at: string;
 }
 
-export async function logActivity(userId: string, kind: ActivityKind, summary: string, refs: { agentId?: string; investigationId?: string } = {}) {
-  await (await db()).query("INSERT INTO activity (id, user_id, agent_id, investigation_id, kind, summary) VALUES ($1, $2, $3, $4, $5, $6)", [newId("act"), userId, refs.agentId ?? null, refs.investigationId ?? null, kind, summary]);
+export async function logActivity(workspaceId: string, kind: ActivityKind, summary: string, refs: { agentId?: string; investigationId?: string } = {}) {
+  await (await db()).query("INSERT INTO activity (id, workspace_id, agent_id, investigation_id, kind, summary) VALUES ($1, $2, $3, $4, $5, $6)", [newId("act"), workspaceId, refs.agentId ?? null, refs.investigationId ?? null, kind, summary]);
 }
 
-export async function listActivity(userId: string, limit = 100): Promise<Activity[]> {
+export async function listActivity(workspaceId: string, limit = 100): Promise<Activity[]> {
   const rows = await (await db()).query<{ id: string; kind: ActivityKind; summary: string; agent_id: string | null; investigation_id: string | null; at: string | Date }>(
-    "SELECT * FROM activity WHERE user_id = $1 ORDER BY at DESC LIMIT $2",
-    [userId, limit],
+    "SELECT * FROM activity WHERE workspace_id = $1 ORDER BY at DESC LIMIT $2",
+    [workspaceId, limit],
   );
   return rows.map((r) => ({ id: r.id, kind: r.kind, summary: r.summary, agentId: r.agent_id, investigationId: r.investigation_id, at: new Date(r.at).toISOString() }));
 }
@@ -79,30 +66,36 @@ const toAgent = (r: AgentRow): Agent => ({
   problem: r.status === "failed" && r.status_kind && r.status_kind in HELP ? { kind: r.status_kind as Troubleshooting["kind"], detail: r.status_detail ?? "", steps: HELP[r.status_kind as Troubleshooting["kind"]] } : null,
 });
 
-export async function listAgents(userId: string): Promise<Agent[]> {
-  return (await (await db()).query<AgentRow>("SELECT * FROM agents WHERE user_id = $1 ORDER BY created_at", [userId])).map(toAgent);
+export async function listAgents(workspaceId: string): Promise<Agent[]> {
+  return (await (await db()).query<AgentRow>("SELECT * FROM agents WHERE workspace_id = $1 ORDER BY created_at", [workspaceId])).map(toAgent);
 }
 
-async function agentRow(userId: string, agentId: string): Promise<AgentRow | null> {
-  const [r] = await (await db()).query<AgentRow>("SELECT * FROM agents WHERE id = $1 AND user_id = $2", [agentId, userId]);
+async function agentRow(workspaceId: string, agentId: string): Promise<AgentRow | null> {
+  const [r] = await (await db()).query<AgentRow>("SELECT * FROM agents WHERE id = $1 AND workspace_id = $2", [agentId, workspaceId]);
   return r ?? null;
 }
 
-export async function getAgent(userId: string, agentId: string): Promise<Agent | null> {
-  const r = await agentRow(userId, agentId);
+export async function getAgent(workspaceId: string, agentId: string): Promise<Agent | null> {
+  const r = await agentRow(workspaceId, agentId);
   return r ? toAgent(r) : null;
 }
 
 const connectionOf = (r: AgentRow): Connection => ({ baseUrl: r.base_url, apiKey: decryptSecret(r.secret_enc), authHeader: (r.auth_header as AuthHeader | null) ?? null });
 
+/** At most this many agent connections per workspace (abuse limit). */
+export const MAX_AGENTS_PER_WORKSPACE = 5;
+export class AgentLimitReached extends Error {}
+
 /** Store a new OpenHands connection (pending until verified). The key is encrypted before storage. */
-export async function addAgent(userId: string, input: { name: string; baseUrl: string; apiKey: string }): Promise<Agent> {
+export async function addAgent(workspaceId: string, input: { name: string; baseUrl: string; apiKey: string }): Promise<Agent> {
+  const [{ n }] = await (await db()).query<{ n: string | number }>("SELECT count(*) AS n FROM agents WHERE workspace_id = $1", [workspaceId]);
+  if (Number(n) >= MAX_AGENTS_PER_WORKSPACE) throw new AgentLimitReached(`A workspace can hold at most ${MAX_AGENTS_PER_WORKSPACE} agent connections. Remove one first.`);
   const id = newId("agt");
   const [r] = await (await db()).query<AgentRow>(
-    "INSERT INTO agents (id, user_id, name, framework, base_url, secret_enc, status, status_detail) VALUES ($1, $2, $3, 'openhands', $4, $5, 'pending', 'Not verified yet.') RETURNING *",
-    [id, userId, input.name, input.baseUrl, encryptSecret(input.apiKey)],
+    "INSERT INTO agents (id, workspace_id, name, framework, base_url, secret_enc, status, status_detail) VALUES ($1, $2, $3, 'openhands', $4, $5, 'pending', 'Not verified yet.') RETURNING *",
+    [id, workspaceId, input.name, input.baseUrl, encryptSecret(input.apiKey)],
   );
-  await logActivity(userId, "agent-connected", `Added OpenHands connection "${input.name}"`, { agentId: id });
+  await logActivity(workspaceId, "agent-connected", `Added OpenHands connection "${input.name}"`, { agentId: id });
   return toAgent(r);
 }
 
@@ -121,39 +114,39 @@ const HELP: Record<OpenHandsError["info"]["kind"], string[]> = {
 };
 
 /** Verify a stored connection against OpenHands (GET /api/v1/users/me) and record the outcome. */
-export async function verifyAgent(userId: string, agentId: string): Promise<{ agent: Agent; problem: Troubleshooting | null }> {
-  const r = await agentRow(userId, agentId);
+export async function verifyAgent(workspaceId: string, agentId: string): Promise<{ agent: Agent; problem: Troubleshooting | null }> {
+  const r = await agentRow(workspaceId, agentId);
   if (!r) throw new Error("Agent not found.");
   const d = await db();
   try {
     const { authHeader, account } = await verifyConnection({ baseUrl: r.base_url, apiKey: decryptSecret(r.secret_enc) });
     const [u] = await d.query<AgentRow>(
-      "UPDATE agents SET status = 'connected', status_detail = NULL, status_kind = NULL, auth_header = $3, account_label = $4, last_verified_at = now() WHERE id = $1 AND user_id = $2 RETURNING *",
-      [agentId, userId, authHeader, account],
+      "UPDATE agents SET status = 'connected', status_detail = NULL, status_kind = NULL, auth_header = $3, account_label = $4, last_verified_at = now() WHERE id = $1 AND workspace_id = $2 RETURNING *",
+      [agentId, workspaceId, authHeader, account],
     );
-    await logActivity(userId, "agent-verified", `Verified OpenHands connection "${r.name}"${account ? ` (${account})` : ""}`, { agentId });
+    await logActivity(workspaceId, "agent-verified", `Verified OpenHands connection "${r.name}"${account ? ` (${account})` : ""}`, { agentId });
     return { agent: toAgent(u), problem: null };
   } catch (e) {
     if (!(e instanceof OpenHandsError)) throw e;
-    const [u] = await d.query<AgentRow>("UPDATE agents SET status = 'failed', status_detail = $3, status_kind = $4 WHERE id = $1 AND user_id = $2 RETURNING *", [agentId, userId, e.info.detail, e.info.kind]);
-    await logActivity(userId, "agent-failed", `Verification failed for "${r.name}": ${e.info.detail}`, { agentId });
+    const [u] = await d.query<AgentRow>("UPDATE agents SET status = 'failed', status_detail = $3, status_kind = $4 WHERE id = $1 AND workspace_id = $2 RETURNING *", [agentId, workspaceId, e.info.detail, e.info.kind]);
+    await logActivity(workspaceId, "agent-failed", `Verification failed for "${r.name}": ${e.info.detail}`, { agentId });
     return { agent: toAgent(u), problem: { ...e.info, steps: HELP[e.info.kind] } };
   }
 }
 
-export async function removeAgent(userId: string, agentId: string) {
-  const r = await agentRow(userId, agentId);
+export async function removeAgent(workspaceId: string, agentId: string) {
+  const r = await agentRow(workspaceId, agentId);
   if (!r) return;
-  await (await db()).query("DELETE FROM agents WHERE id = $1 AND user_id = $2", [agentId, userId]);
-  await logActivity(userId, "agent-removed", `Removed OpenHands connection "${r.name}" and its stored key`);
+  await (await db()).query("DELETE FROM agents WHERE id = $1 AND workspace_id = $2", [agentId, workspaceId]);
+  await logActivity(workspaceId, "agent-removed", `Removed OpenHands connection "${r.name}" and its stored key`);
 }
 
-export async function agentConversations(userId: string, agentId: string, limit = 20): Promise<Conversation[]> {
-  const r = await agentRow(userId, agentId);
+export async function agentConversations(workspaceId: string, agentId: string, limit = 20): Promise<Conversation[]> {
+  const r = await agentRow(workspaceId, agentId);
   if (!r || r.status !== "connected") throw new Error("This agent is not connected.");
   const list = await listConversations(connectionOf(r), limit);
   const newest = list.map((c) => Date.parse(c.updated_at ?? "")).filter(Number.isFinite).sort((a, b) => b - a)[0];
-  if (newest) await (await db()).query("UPDATE agents SET last_activity_at = $3 WHERE id = $1 AND user_id = $2", [agentId, userId, new Date(newest).toISOString()]);
+  if (newest) await (await db()).query("UPDATE agents SET last_activity_at = $3 WHERE id = $1 AND workspace_id = $2", [agentId, workspaceId, new Date(newest).toISOString()]);
   return list;
 }
 
@@ -195,24 +188,24 @@ const toSummary = (r: InvRow): InvestigationSummary => ({
   updatedAt: iso(r.updated_at)!,
 });
 
-export async function listInvestigations(userId: string, limit = 200): Promise<InvestigationSummary[]> {
+export async function listInvestigations(workspaceId: string, limit = 200): Promise<InvestigationSummary[]> {
   const rows = await (await db()).query<InvRow>(
-    "SELECT i.id, i.name, i.agent_id, a.name AS agent_name, i.source_ref, i.status, i.execution_status, NULL AS report, i.error, i.events_count, i.findings_count, i.max_severity, i.created_at, i.updated_at FROM investigations i LEFT JOIN agents a ON a.id = i.agent_id WHERE i.user_id = $1 ORDER BY i.updated_at DESC LIMIT $2",
-    [userId, limit],
+    "SELECT i.id, i.name, i.agent_id, a.name AS agent_name, i.source_ref, i.status, i.execution_status, NULL AS report, i.error, i.events_count, i.findings_count, i.max_severity, i.created_at, i.updated_at FROM investigations i LEFT JOIN agents a ON a.id = i.agent_id WHERE i.workspace_id = $1 ORDER BY i.updated_at DESC LIMIT $2",
+    [workspaceId, limit],
   );
   return rows.map(toSummary);
 }
 
-export async function getInvestigation(userId: string, id: string): Promise<Investigation | null> {
-  const [r] = await (await db()).query<InvRow>("SELECT i.*, a.name AS agent_name FROM investigations i LEFT JOIN agents a ON a.id = i.agent_id WHERE i.id = $1 AND i.user_id = $2", [id, userId]);
+export async function getInvestigation(workspaceId: string, id: string): Promise<Investigation | null> {
+  const [r] = await (await db()).query<InvRow>("SELECT i.*, a.name AS agent_name FROM investigations i LEFT JOIN agents a ON a.id = i.agent_id WHERE i.id = $1 AND i.workspace_id = $2", [id, workspaceId]);
   if (!r) return null;
   const report = typeof r.report === "string" ? (JSON.parse(r.report) as AgentReport) : r.report;
   return { ...toSummary(r), report };
 }
 
 /** Investigate one OpenHands conversation: fetch its events, reconstruct, store. Failures are stored too. */
-export async function investigateConversation(userId: string, agentId: string, conversationId: string): Promise<string> {
-  const r = await agentRow(userId, agentId);
+export async function investigateConversation(workspaceId: string, agentId: string, conversationId: string): Promise<string> {
+  const r = await agentRow(workspaceId, agentId);
   if (!r || r.status !== "connected") throw new Error("This agent is not connected.");
   if (!/^[A-Za-z0-9_-]{1,100}$/.test(conversationId)) throw new Error("Invalid conversation id.");
   const id = newId("inv");
@@ -236,15 +229,15 @@ export async function investigateConversation(userId: string, agentId: string, c
     );
     const name = conv?.title?.trim() || `Conversation ${conversationId.slice(0, 8)}`;
     await d.query(
-      "INSERT INTO investigations (id, user_id, agent_id, source_ref, name, status, execution_status, report, events_count, findings_count, max_severity) VALUES ($1, $2, $3, $4, $5, 'completed', $6, $7, $8, $9, $10)",
-      [id, userId, agentId, conversationId, name.slice(0, 200), report.conversation.executionStatus, JSON.stringify(report), report.stats.events, report.findings.length, report.findings[0]?.severity ?? null],
+      "INSERT INTO investigations (id, workspace_id, agent_id, source_ref, name, status, execution_status, report, events_count, findings_count, max_severity) VALUES ($1, $2, $3, $4, $5, 'completed', $6, $7, $8, $9, $10)",
+      [id, workspaceId, agentId, conversationId, name.slice(0, 200), report.conversation.executionStatus, JSON.stringify(report), report.stats.events, report.findings.length, report.findings[0]?.severity ?? null],
     );
-    await logActivity(userId, "investigation-created", `Investigated "${name}": ${report.summary}`, { agentId, investigationId: id });
+    await logActivity(workspaceId, "investigation-created", `Investigated "${name}": ${report.summary}`, { agentId, investigationId: id });
     return id;
   } catch (e) {
     if (!(e instanceof OpenHandsError)) throw e;
-    await d.query("INSERT INTO investigations (id, user_id, agent_id, source_ref, name, status, error) VALUES ($1, $2, $3, $4, $5, 'failed', $6)", [id, userId, agentId, conversationId, `Conversation ${conversationId.slice(0, 8)}`, e.info.detail]);
-    await logActivity(userId, "investigation-failed", `Could not investigate conversation ${conversationId.slice(0, 8)}: ${e.info.detail}`, { agentId, investigationId: id });
+    await d.query("INSERT INTO investigations (id, workspace_id, agent_id, source_ref, name, status, error) VALUES ($1, $2, $3, $4, $5, 'failed', $6)", [id, workspaceId, agentId, conversationId, `Conversation ${conversationId.slice(0, 8)}`, e.info.detail]);
+    await logActivity(workspaceId, "investigation-failed", `Could not investigate conversation ${conversationId.slice(0, 8)}: ${e.info.detail}`, { agentId, investigationId: id });
     return id;
   }
 }
@@ -261,10 +254,10 @@ export interface Signal {
 const SEV: Record<Severity, number> = { high: 0, medium: 1, low: 2 };
 
 /** Signals are findings from stored investigations, most severe and most recent first. */
-export async function listSignals(userId: string, limit = 100): Promise<Signal[]> {
+export async function listSignals(workspaceId: string, limit = 100): Promise<Signal[]> {
   const rows = await (await db()).query<InvRow>(
-    "SELECT i.*, a.name AS agent_name FROM investigations i LEFT JOIN agents a ON a.id = i.agent_id WHERE i.user_id = $1 AND i.findings_count > 0 ORDER BY i.updated_at DESC LIMIT 200",
-    [userId],
+    "SELECT i.*, a.name AS agent_name FROM investigations i LEFT JOIN agents a ON a.id = i.agent_id WHERE i.workspace_id = $1 AND i.findings_count > 0 ORDER BY i.updated_at DESC LIMIT 200",
+    [workspaceId],
   );
   const out: Signal[] = [];
   for (const r of rows) {
@@ -281,12 +274,12 @@ export interface Overview {
   flaggedExecutions: number;
 }
 
-export async function overviewMetrics(userId: string): Promise<Overview> {
+export async function overviewMetrics(workspaceId: string): Promise<Overview> {
   const d = await db();
-  const [a] = await d.query<{ n: string | number }>("SELECT count(*) AS n FROM agents WHERE user_id = $1 AND status = 'connected'", [userId]);
+  const [a] = await d.query<{ n: string | number }>("SELECT count(*) AS n FROM agents WHERE workspace_id = $1 AND status = 'connected'", [workspaceId]);
   const [i] = await d.query<{ n: string | number; e: string | number | null; f: string | number }>(
-    "SELECT count(*) AS n, coalesce(sum(events_count), 0) AS e, count(*) FILTER (WHERE max_severity IN ('high', 'medium')) AS f FROM investigations WHERE user_id = $1 AND status = 'completed'",
-    [userId],
+    "SELECT count(*) AS n, coalesce(sum(events_count), 0) AS e, count(*) FILTER (WHERE max_severity IN ('high', 'medium')) AS f FROM investigations WHERE workspace_id = $1 AND status = 'completed'",
+    [workspaceId],
   );
   return { agentsObserved: Number(a.n), investigations: Number(i.n), eventsReconstructed: Number(i.e ?? 0), flaggedExecutions: Number(i.f) };
 }
@@ -299,14 +292,14 @@ export interface AgentStats {
 }
 
 /** Per-agent totals over stored investigations: executions investigated, failed tool calls, findings. */
-export async function agentStats(userId: string): Promise<Map<string, AgentStats>> {
+export async function agentStats(workspaceId: string): Promise<Map<string, AgentStats>> {
   const rows = await (await db()).query<{ agent_id: string; n: string | number; failures: string | number | null; anomalies: string | number | null; last: string | Date | null }>(
     `SELECT agent_id, count(*) AS n,
             coalesce(sum((report->'stats'->>'failures')::int), 0) AS failures,
             coalesce(sum(findings_count), 0) AS anomalies,
             max(updated_at) AS last
-       FROM investigations WHERE user_id = $1 AND status = 'completed' AND agent_id IS NOT NULL GROUP BY agent_id`,
-    [userId],
+       FROM investigations WHERE workspace_id = $1 AND status = 'completed' AND agent_id IS NOT NULL GROUP BY agent_id`,
+    [workspaceId],
   );
   return new Map(rows.map((r) => [r.agent_id, { executions: Number(r.n), failures: Number(r.failures ?? 0), anomalies: Number(r.anomalies ?? 0), lastInvestigatedAt: iso(r.last) }]));
 }

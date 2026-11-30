@@ -39,7 +39,7 @@ export default function LandingPage() {
             Reconstruct executions, trace actions, and uncover failures, anomalies, and unexpected behaviour.
           </p>
           <div className="mt-8 flex flex-col gap-3 min-[420px]:flex-row">
-            <Link href="/signup" className="inline-flex h-12 items-center justify-center gap-2 rounded-md bg-accent px-6 text-[15px] font-medium text-white hover:bg-accent-hover">
+            <Link href="/app" className="inline-flex h-12 items-center justify-center gap-2 rounded-md bg-accent px-6 text-[15px] font-medium text-white hover:bg-accent-hover">
               Get started <ArrowRight className="size-4" strokeWidth={2} aria-hidden />
             </Link>
             {xUrl && (
@@ -97,9 +97,9 @@ export default function LandingPage() {
         <div className="mx-auto flex max-w-[1240px] flex-col items-start gap-6 px-4 py-16 sm:px-6 lg:flex-row lg:items-center lg:justify-between lg:px-8">
           <div>
             <h2 className="text-[26px] font-semibold tracking-[-0.03em] text-ink">Connect your first agent.</h2>
-            <p className="mt-2 text-[15px] text-ink-2">Create an account, connect OpenHands Cloud with an API key, and investigate a real execution.</p>
+            <p className="mt-2 text-[15px] text-ink-2">No account needed: open the workspace, connect OpenHands Cloud with an API key, and investigate a real execution.</p>
           </div>
-          <Link href="/signup" className="inline-flex h-12 items-center gap-2 rounded-md bg-accent px-6 text-[15px] font-medium text-white hover:bg-accent-hover">
+          <Link href="/app/connect" className="inline-flex h-12 items-center gap-2 rounded-md bg-accent px-6 text-[15px] font-medium text-white hover:bg-accent-hover">
             Get started <ArrowRight className="size-4" strokeWidth={2} aria-hidden />
           </Link>
         </div>

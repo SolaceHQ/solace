@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { AlertTriangle, CheckCircle2 } from "lucide-react";
 import type { ReactNode } from "react";
 import { cx } from "@/components/ui/cx";
 import type { Confidence, Severity } from "@/lib/agents/types";
@@ -114,6 +115,24 @@ export function Metric({ label, value, hint }: { label: string; value: number; h
       <p className="text-[13px] text-ink-3">{label}</p>
       <p className="mt-1 text-[30px] font-semibold tabular-nums tracking-[-0.03em] text-ink">{value.toLocaleString("en-US")}</p>
       {hint && <p className="mt-0.5 text-[12px] text-ink-3">{hint}</p>}
+    </div>
+  );
+}
+
+export function FormError({ children }: { children: ReactNode }) {
+  return (
+    <div role="alert" className="flex items-start gap-2 rounded-md border border-danger/30 bg-danger-soft px-3 py-2.5 text-[14px] text-danger">
+      <AlertTriangle className="mt-0.5 size-4 shrink-0" strokeWidth={2} aria-hidden />
+      <span>{children}</span>
+    </div>
+  );
+}
+
+export function FormNotice({ children }: { children: ReactNode }) {
+  return (
+    <div role="status" className="flex items-start gap-2 rounded-md border border-accent-ring bg-accent-soft px-3 py-2.5 text-[14px] text-accent-text">
+      <CheckCircle2 className="mt-0.5 size-4 shrink-0" strokeWidth={2} aria-hidden />
+      <span>{children}</span>
     </div>
   );
 }

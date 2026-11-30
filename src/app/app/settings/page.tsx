@@ -1,30 +1,32 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { AgentStatusBadge, buttonClass, Card, When, WsHeader } from "@/components/workspace/ui";
-import { logoutAction, logoutEverywhereAction } from "@/lib/auth/actions";
-import { requireUser } from "@/lib/auth/session";
+import { deleteWorkspaceAction } from "@/lib/workspace/actions";
+import { currentWorkspace, WORKSPACE_DAYS } from "@/lib/workspace/identity";
 import { listAgents } from "@/lib/workspace/service";
 
 export const metadata: Metadata = { title: "Settings" };
 
 export default async function SettingsPage() {
-  const user = await requireUser("/app/settings");
-  const agents = await listAgents(user.id);
+  const ws = await currentWorkspace();
+  const agents = ws ? await listAgents(ws.id) : [];
   return (
     <>
       <WsHeader title="Settings" />
       <div className="grid max-w-3xl gap-6">
-        <Card title="Account">
-          <dl className="grid gap-3 text-[14px] sm:grid-cols-2">
-            <div><dt className="text-ink-3">Email</dt><dd className="break-words text-ink">{user.email}</dd></div>
-            <div><dt className="text-ink-3">Name</dt><dd className="text-ink">{user.name ?? "Not set"}</dd></div>
-            <div><dt className="text-ink-3">Sign-in methods</dt><dd className="text-ink">{[user.hasPassword && "Password", user.google && "Google"].filter(Boolean).join(", ") || "None"}</dd></div>
-            <div><dt className="text-ink-3">Created</dt><dd className="text-ink"><When at={user.createdAt} /></dd></div>
-          </dl>
-          {user.hasPassword && (
-            <p className="mt-4 text-[13.5px] text-ink-2">
-              To change your password, use <Link href="/forgot-password" className="font-medium text-accent-text hover:underline">password reset</Link>.
-            </p>
+        <Card title="This workspace">
+          <p className="text-[14px] text-ink-2">
+            Solace has no accounts. Your agent connections and investigations live in an anonymous workspace tied to this browser by a cookie. It is
+            not shared with other browsers or devices and cannot be recovered if the cookie is cleared. Workspaces unused for {WORKSPACE_DAYS} days are
+            deleted automatically.
+          </p>
+          {ws ? (
+            <dl className="mt-4 grid gap-3 text-[14px] sm:grid-cols-2">
+              <div><dt className="text-ink-3">Created</dt><dd className="text-ink"><When at={ws.createdAt} /></dd></div>
+              <div><dt className="text-ink-3">Deleted if unused after</dt><dd className="text-ink"><When at={ws.expiresAt} /></dd></div>
+            </dl>
+          ) : (
+            <p className="mt-3 text-[14px] text-ink-3">Nothing is stored for this browser yet. A workspace is created when you connect an agent.</p>
           )}
         </Card>
         <Card title="Agent connections">
@@ -42,12 +44,17 @@ export default async function SettingsPage() {
           )}
           <p className="mt-3 text-[12.5px] text-ink-3">Open a connection to verify it again or remove it and its stored key.</p>
         </Card>
-        <Card title="Sessions">
-          <div className="flex flex-wrap gap-2">
-            <form action={logoutAction}><button type="submit" className={buttonClass.secondary}>Sign out</button></form>
-            <form action={logoutEverywhereAction}><button type="submit" className={buttonClass.danger}>Sign out everywhere</button></form>
-          </div>
-        </Card>
+        {ws && (
+          <Card title="Delete this workspace">
+            <p className="text-[13.5px] text-ink-2">
+              Permanently deletes every agent connection (including the encrypted API keys), investigation and activity entry in this workspace. Use it
+              when you are done on a shared computer. To fully revoke access, also delete the key in OpenHands Cloud.
+            </p>
+            <form action={deleteWorkspaceAction} className="mt-3">
+              <button type="submit" className={buttonClass.danger}>Delete this workspace</button>
+            </form>
+          </Card>
+        )}
       </div>
     </>
   );

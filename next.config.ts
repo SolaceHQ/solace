@@ -24,6 +24,9 @@ const nextConfig: NextConfig = {
     return [
       ...moved.map((p) => ({ source: `/${p}`, destination: `/chain/${p}`, permanent: false })),
       { source: "/investigations", destination: "/chain/saved", permanent: false },
+      // Solace launched without accounts: old account pages lead straight into the open workspace.
+      ...["/login", "/signup", "/forgot-password", "/reset-password"].map((source) => ({ source, destination: "/app", permanent: false })),
+      { source: "/onboarding", destination: "/app/connect", permanent: false },
     ];
   },
   async headers() {

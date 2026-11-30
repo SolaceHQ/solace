@@ -69,24 +69,27 @@ All optional; see `.env.example`. None of them is needed for a first deployment:
 
 A paid provider needs the owner's approval.
 
-## Accounts and the agent workspace
+## The agent workspace (no accounts)
 
-Signing up, logging in, onboarding and the workspace need a database and two secrets. Without
-`DATABASE_URL`, a Vercel deployment still serves the public site and the on-chain tools, but sign-up
-and log-in say that accounts are not available yet.
+Solace launches without accounts. Every visitor can open the workspace; agent connections and
+investigations are stored in an anonymous workspace tied to the browser by a random, HttpOnly cookie
+(only its SHA-256 is stored). Workspaces unused for 30 days are deleted with everything in them.
+Without `DATABASE_URL`, a Vercel deployment still serves the public site, the example investigation
+and the on-chain tools, but connecting an agent says workspaces are not available yet.
 
 | Variable | Required | Purpose |
 | --- | --- | --- |
 | `DATABASE_URL` | Production | Postgres (for example a Neon free-tier database). Tables are created on first use. |
 | `SOLACE_SECRET_KEY` | Production | Encrypts stored agent API keys (AES-256-GCM). Long random string; keep it stable. |
-| `SOLACE_APP_URL` | Production | Public origin for password-reset links and the Google redirect URI. |
-| `RESEND_API_KEY`, `EMAIL_FROM` | For password reset | Resend (free tier). Without them, reset says email is not configured. |
-| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | For Google sign-in | OAuth client. Redirect URI: `{SOLACE_APP_URL}/api/auth/google/callback`. The button is hidden until both are set. |
+| `NEXT_PUBLIC_TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` | No | Cloudflare Turnstile bot check when connecting an agent. Off until both are set. |
 | `NEXT_PUBLIC_SOLACE_X_URL` | No | Official X account. The "Follow us on X" button stays hidden until it is set. |
 
-Never set `SOLACE_TEST_OUTBOX` or `SOLACE_ALLOW_LOCAL_AGENT_URL` outside tests and local development
-(both are ignored on Vercel). Creating the database, the Resend account and the Google OAuth client are
-owner decisions; none is needed for the public site.
+Abuse limits (in memory, per server instance): new workspaces per client (20 per hour; 500 per hour
+overall when clients cannot be told apart), at most 5 agent connections per workspace, and
+per-workspace and per-client limits on connecting, verifying and investigating. Per-client limits use
+the client identity described above (`x-vercel-forwarded-for` on Vercel).
+
+Never set `SOLACE_ALLOW_LOCAL_AGENT_URL` outside tests and local development (it is ignored on Vercel).
 
 ### Agent integrations
 

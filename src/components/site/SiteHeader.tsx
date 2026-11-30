@@ -1,6 +1,5 @@
 import Link from "next/link";
 import { TopNav, type NavLink } from "./TopNav";
-import { currentUserSafe } from "@/lib/auth/safe";
 
 const LINKS: NavLink[] = [
   {
@@ -23,43 +22,20 @@ const LINKS: NavLink[] = [
   { label: "Pricing", href: "/pricing" },
 ];
 
-const btn = "inline-flex h-10 items-center justify-center rounded-md px-4 text-[14px] font-medium";
-
-/** Public website header. Signed-in visitors get a direct way back to their workspace. */
-export async function SiteHeader() {
-  const signedIn = !!(await currentUserSafe()); // no database configured: nobody is signed in
-  const actions = signedIn ? (
-    <Link href="/app" className={`${btn} bg-accent text-white hover:bg-accent-hover`}>
+/** Public website header. There are no accounts: the workspace is one click away for everyone. */
+export function SiteHeader() {
+  const actions = (
+    <Link href="/app" className="inline-flex h-10 items-center justify-center rounded-md bg-accent px-4 text-[14px] font-medium text-white hover:bg-accent-hover">
       Open workspace
     </Link>
-  ) : (
-    <>
-      <Link href="/login" className={`${btn} border border-line-strong text-ink hover:bg-surface-2`}>
-        Log in
-      </Link>
-      <Link href="/signup" className={`${btn} bg-accent text-white hover:bg-accent-hover`}>
-        Get started
-      </Link>
-    </>
   );
   return (
     <TopNav links={LINKS} actions={actions} mobileActions={actions}>
-      {/* Mobile: the two primary actions stay visible next to the menu, as in the approved design. */}
-      <div className="ml-auto flex items-center gap-2 lg:hidden">
-        {signedIn ? (
-          <Link href="/app" className="inline-flex h-9 items-center rounded-md bg-accent px-3 text-[13px] font-medium text-white">
-            Workspace
-          </Link>
-        ) : (
-          <>
-            <Link href="/login" className="inline-flex h-9 items-center rounded-md border border-line-strong px-3 text-[13px] font-medium text-ink">
-              Log in
-            </Link>
-            <Link href="/signup" className="hidden h-9 items-center rounded-md bg-accent px-3 text-[13px] font-medium text-white min-[400px]:inline-flex">
-              Get started
-            </Link>
-          </>
-        )}
+      {/* Mobile: the primary action stays visible next to the menu. */}
+      <div className="ml-auto flex items-center lg:hidden">
+        <Link href="/app" className="inline-flex h-9 items-center rounded-md bg-accent px-3 text-[13px] font-medium text-white">
+          Open workspace
+        </Link>
       </div>
     </TopNav>
   );
@@ -74,7 +50,7 @@ export function SiteFooter() {
           <Link href="/docs" className="hover:text-ink">Documentation</Link>
           <Link href="/chain" className="hover:text-ink">On-chain tools</Link>
           <Link href="/pricing" className="hover:text-ink">Pricing</Link>
-          <Link href="/login" className="hover:text-ink">Log in</Link>
+          <Link href="/app" className="hover:text-ink">Workspace</Link>
         </nav>
       </div>
     </footer>

@@ -27,8 +27,8 @@ const PHASES = [
     n: "04",
     title: "AI agent observability",
     status: "In progress",
-    shipped: ["Agent workspace with accounts and onboarding", "OpenHands Cloud connection (experimental): execution reconstruction, tool-call tracing and evidence-backed findings"],
-    next: ["Verification against live OpenHands accounts", "Self-hosted OpenHands, Goose and OpenClaw", "Agent-to-wallet attribution", "MCP-compatible integrations"],
+    shipped: ["Agent workspace, open to everyone without an account (anonymous per-browser workspaces)", "OpenHands Cloud connection (experimental): execution reconstruction, tool-call tracing and evidence-backed findings"],
+    next: ["Verification against live OpenHands accounts", "Bot protection (Cloudflare Turnstile, prepared)", "Free credits for investigations", "Self-hosted OpenHands, Goose and OpenClaw", "Agent-to-wallet attribution", "MCP-compatible integrations"],
   },
   { n: "05", title: "Advanced execution intelligence", status: "Planned", next: ["Anomaly detection", "Cross-run analysis", "Monitoring and alerting"] },
 ];

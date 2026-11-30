@@ -1,15 +1,19 @@
+import { headers } from "next/headers";
 import { ExternalLink } from "lucide-react";
 import { cx } from "@/components/ui/cx";
 import { INTEGRATIONS, STATUS_LABEL } from "@/config/integrations";
 import { localAgentUrlAllowed, OPENHANDS_CLOUD_URL } from "@/lib/agents/openhands";
+import { turnstileSiteKey } from "@/lib/security/turnstile";
 import { ConnectForm } from "./forms";
 
 const oh = INTEGRATIONS.find((i) => i.id === "openhands-cloud")!;
 
 /** Integration choice, instructions, data/permission explanation and the connection form. */
-export function ConnectPanel({ onboarding }: { onboarding?: boolean }) {
+export async function ConnectPanel() {
+  const nonce = (await headers()).get("x-nonce") ?? undefined;
   return (
     <div className="grid gap-6 lg:grid-cols-[1.2fr_1fr]">
+      {turnstileSiteKey() && <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer nonce={nonce} />}
       <div className="rounded-xl border border-line bg-surface p-5 sm:p-6">
         <div className="flex flex-wrap items-center gap-2">
           <h2 className="text-[18px] font-semibold text-ink">{oh.name}</h2>
@@ -30,8 +34,9 @@ export function ConnectPanel({ onboarding }: { onboarding?: boolean }) {
           <li>Paste the key below. Solace verifies it straight away by reading your OpenHands profile.</li>
           <li>Pick a conversation to investigate.</li>
         </ol>
+        <p className="mt-3 text-[13px] text-ink-3">No account needed. The connection is saved in an anonymous workspace tied to this browser (a cookie). Anyone using this browser profile can see it; delete the workspace in Settings when you are done on a shared computer.</p>
         <div className="mt-6">
-          <ConnectForm onboarding={onboarding} defaultBaseUrl={OPENHANDS_CLOUD_URL} allowCustomUrl={localAgentUrlAllowed()} />
+          <ConnectForm defaultBaseUrl={OPENHANDS_CLOUD_URL} allowCustomUrl={localAgentUrlAllowed()} turnstileSiteKey={turnstileSiteKey()} />
         </div>
       </div>
 

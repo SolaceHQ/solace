@@ -27,10 +27,10 @@ test("mobile landing: hamburger at the top right, primary actions, no overflow",
   expect(box.height).toBeGreaterThanOrEqual(44);
   await burger.click();
   const menu = page.getByRole("dialog", { name: "Menu" });
-  for (const name of ["Execution tracing", "Agents", "Documentation", "Pricing", "Log in", "Get started"]) await expect(menu.getByRole("link", { name })).toBeVisible();
+  for (const name of ["Execution tracing", "Agents", "Documentation", "Pricing", "Open workspace"]) await expect(menu.getByRole("link", { name })).toBeVisible();
   await menu.getByRole("link", { name: "Pricing" }).click();
   await expect(page).toHaveURL(/\/pricing$/);
-  for (const path of ["/", "/pricing", "/login", "/signup", "/forgot-password"]) {
+  for (const path of ["/", "/pricing", "/docs"]) {
     await page.goto(path);
     expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), path).toBeLessThanOrEqual(0);
   }
@@ -79,25 +79,22 @@ for (const vp of [
   });
 }
 
-test("mobile workspace: sign up, onboarding, menu with workspace navigation, no overflow", async ({ page }) => {
-  await page.goto("/signup");
-  await page.getByLabel("Email").fill(`mobile-${Date.now()}@example.com`);
-  await page.getByLabel("Password").fill("correct horse battery");
-  await page.getByRole("button", { name: "Create account" }).click();
-  await expect(page).toHaveURL(/\/onboarding$/, { timeout: 20_000 });
-  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
-  await page.getByRole("button", { name: "Connect an agent" }).click();
-  await expect(page.getByTestId("connect-form")).toBeVisible();
-  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
-  await page.getByRole("button", { name: "Skip setup" }).click();
+test("mobile workspace: open without an account, connect form, menu with workspace navigation, no overflow", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("main").getByRole("link", { name: "Get started" }).first().click();
   await expect(page).toHaveURL(/\/app$/);
   await expect(page.getByRole("heading", { name: "Understand what your agents do." })).toBeVisible();
+  await expect(page.getByTestId("get-started")).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+  await page.getByTestId("get-started").getByRole("link", { name: "Connect agent" }).click();
+  await expect(page.getByTestId("connect-form")).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
   await page.getByRole("button", { name: "Open menu" }).click();
   const menu = page.getByRole("dialog", { name: "Menu" });
   for (const l of ["Overview", "Investigations", "Agents", "Activity", "Signals", "Connect agent", "Settings"]) await expect(menu.getByRole("link", { name: l })).toBeVisible();
   await menu.getByRole("link", { name: "Signals" }).click();
   await expect(page).toHaveURL(/\/app\/signals$/);
-  for (const p of ["/app", "/app/investigations", "/app/agents", "/app/activity", "/app/signals", "/app/connect", "/app/settings"]) {
+  for (const p of ["/app", "/app/investigations", "/app/investigations/example", "/app/agents", "/app/activity", "/app/signals", "/app/connect", "/app/settings"]) {
     await page.goto(p);
     expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), p).toBeLessThanOrEqual(0);
   }

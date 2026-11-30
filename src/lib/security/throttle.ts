@@ -1,8 +1,8 @@
 import "server-only";
 
 /**
- * Brute-force throttle for sign-in, sign-up and reset requests: a sliding window per key (email,
- * client). In memory, so per server instance; it slows guessing, it is not an account lockout.
+ * Abuse throttle: a sliding window per key (workspace, client). In memory, so per server instance;
+ * it slows abuse, it is not a hard quota.
  */
 const hits = new Map<string, number[]>();
 

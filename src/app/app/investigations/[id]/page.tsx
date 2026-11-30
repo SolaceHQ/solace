@@ -4,15 +4,15 @@ import { notFound } from "next/navigation";
 import { Box } from "lucide-react";
 import { ReportView } from "@/components/workspace/ReportView";
 import { Card, InvestigationStatusBadge, LinkButton, When } from "@/components/workspace/ui";
-import { requireUser } from "@/lib/auth/session";
+import { currentWorkspace } from "@/lib/workspace/identity";
 import { getInvestigation } from "@/lib/workspace/service";
 
 export const metadata: Metadata = { title: "Investigation" };
 
 export default async function InvestigationPage({ params }: PageProps<"/app/investigations/[id]">) {
   const { id } = await params;
-  const user = await requireUser(`/app/investigations/${encodeURIComponent(id)}`);
-  const inv = await getInvestigation(user.id, id);
+  const ws = await currentWorkspace();
+  const inv = ws ? await getInvestigation(ws.id, id) : null;
   if (!inv) notFound();
   const c = inv.report?.conversation;
 

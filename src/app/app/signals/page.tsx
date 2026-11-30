@@ -1,14 +1,14 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Card, ConfidenceText, Empty, LinkButton, SeverityBadge, When, WsHeader } from "@/components/workspace/ui";
-import { requireUser } from "@/lib/auth/session";
+import { currentWorkspace } from "@/lib/workspace/identity";
 import { listSignals } from "@/lib/workspace/service";
 
 export const metadata: Metadata = { title: "Signals" };
 
 export default async function SignalsPage() {
-  const user = await requireUser("/app/signals");
-  const signals = await listSignals(user.id, 200);
+  const ws = await currentWorkspace();
+  const signals = ws ? await listSignals(ws.id, 200) : [];
   return (
     <>
       <WsHeader title="Signals" description="Findings that need attention, most severe first. Each one links to the investigation and the steps it rests on." />

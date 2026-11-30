@@ -20,11 +20,11 @@ export function ConnectionOutcome({ agent }: { agent: Agent }) {
  * Recent conversations from the agent's OpenHands account, each with an "Investigate" action.
  * Read live on every view; failures to read are shown, never replaced by an empty list.
  */
-export async function ConversationPicker({ agent, userId, onboarding }: { agent: Agent; userId: string; onboarding?: boolean }) {
+export async function ConversationPicker({ agent, workspaceId }: { agent: Agent; workspaceId: string }) {
   if (agent.status !== "connected") return <Empty title="Verify the connection first">Conversations can be read once OpenHands has accepted the key.</Empty>;
   let list;
   try {
-    list = await agentConversations(userId, agent.id, 20);
+    list = await agentConversations(workspaceId, agent.id, 20);
   } catch (e) {
     const detail = e instanceof OpenHandsError ? e.info.detail : "The conversations could not be read.";
     return (
@@ -54,7 +54,6 @@ export async function ConversationPicker({ agent, userId, onboarding }: { agent:
           <form action={investigateAction}>
             <input type="hidden" name="agentId" value={agent.id} />
             <input type="hidden" name="conversationId" value={c.id} />
-            {onboarding && <input type="hidden" name="onboarding" value="1" />}
             <PendingButton variant="secondary" pendingLabel="Reconstructing…">Investigate</PendingButton>
           </form>
         </li>

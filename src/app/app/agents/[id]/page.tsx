@@ -3,9 +3,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ConnectionOutcome, ConversationPicker } from "@/components/workspace/agent";
 import { VerifyForm } from "@/components/workspace/forms";
-import { FormError } from "@/components/auth/forms";
-import { AgentStatusBadge, buttonClass, Card, When } from "@/components/workspace/ui";
-import { requireUser } from "@/lib/auth/session";
+import { AgentStatusBadge, buttonClass, Card, FormError, When } from "@/components/workspace/ui";
+import { currentWorkspace } from "@/lib/workspace/identity";
 import { removeAgentAction } from "@/lib/workspace/actions";
 import { getAgent } from "@/lib/workspace/service";
 
@@ -13,9 +12,9 @@ export const metadata: Metadata = { title: "Agent" };
 
 export default async function AgentPage({ params, searchParams }: PageProps<"/app/agents/[id]">) {
   const { id } = await params;
-  const user = await requireUser(`/app/agents/${encodeURIComponent(id)}`);
-  const agent = await getAgent(user.id, id);
-  if (!agent) notFound();
+  const ws = await currentWorkspace();
+  const agent = ws ? await getAgent(ws.id, id) : null;
+  if (!ws || !agent) notFound();
   const sp = await searchParams;
 
   return (
@@ -39,7 +38,7 @@ export default async function AgentPage({ params, searchParams }: PageProps<"/ap
       <div className="grid gap-6 lg:grid-cols-[1.5fr_1fr]">
         <Card title="Executions">
           <p className="mb-4 text-[13.5px] text-ink-3">Recent conversations from this OpenHands account. Investigating one reads its events and reconstructs it.</p>
-          <ConversationPicker agent={agent} userId={user.id} />
+          <ConversationPicker agent={agent} workspaceId={ws.id} />
         </Card>
         <div className="grid content-start gap-6">
           <Card title="Connection">

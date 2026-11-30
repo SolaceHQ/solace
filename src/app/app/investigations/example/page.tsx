@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ReportView } from "@/components/workspace/ReportView";
-import { requireUser } from "@/lib/auth/session";
 import { SAMPLE_CONVERSATION, SAMPLE_EVENTS } from "@/lib/agents/fixtures";
 import { reconstructConversation } from "@/lib/agents/reconstruct";
 
@@ -12,7 +11,6 @@ export const metadata: Metadata = { title: "Example investigation" };
  * documented OpenHands schema. Never stored, never counted, and labelled as an example throughout.
  */
 export default async function ExampleInvestigationPage() {
-  await requireUser("/app/investigations/example");
   const c = SAMPLE_CONVERSATION;
   const report = reconstructConversation(
     { id: c.id, title: c.title, executionStatus: c.execution_status, model: c.llm_model, repository: c.selected_repository, createdAt: c.created_at, updatedAt: c.updated_at },

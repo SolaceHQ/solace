@@ -24,11 +24,11 @@ describe("on-disk development database", () => {
     g.__solaceDb = undefined;
     const d = await db();
     expect(await d.query<{ x: number }>("SELECT 1 AS x")).toEqual([{ x: 1 }]);
-    await d.query("INSERT INTO users (id, email) VALUES ('usr_1', 'a@example.com')");
+    await d.query("INSERT INTO workspaces (id, token_hash, expires_at) VALUES ('ws_1', 'h1', now() + interval '1 day')");
     expect(existsSync(dir)).toBe(true);
-    // Data survives reopening the same directory (sessions persist across server restarts).
+    // Data survives reopening the same directory (workspaces persist across server restarts).
     await (d as unknown as { close?: () => Promise<void> }).close?.();
     g.__solaceDb = undefined;
-    expect((await (await db()).query("SELECT email FROM users"))).toEqual([{ email: "a@example.com" }]);
+    expect(await (await db()).query("SELECT id FROM workspaces")).toEqual([{ id: "ws_1" }]);
   }, 60_000);
 });

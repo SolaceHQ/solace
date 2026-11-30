@@ -41,6 +41,12 @@ export default function DocsPage() {
           <P>Every finding lists the timeline steps and raw event ids it rests on, with a confidence level. Retries are inferred (same tool and target after a failure); everything else is read from recorded fields.</P>
           <H>Limits</H>
           <P>Anything the agent did without producing an event is invisible. Long inputs and outputs are shortened to 2,000 characters. Very long conversations are read up to 500 events, and the report says so.</P>
+          <H>Your workspace and your data</H>
+          <P>
+            There are no accounts. The workspace is tied to your browser by a random, HttpOnly cookie; only its hash is stored. Agent API keys are encrypted
+            at rest and never sent back to the browser. Everything in a workspace is visible only to the browser holding its cookie, and is deleted after 30
+            days without use or when you delete the workspace in Settings.
+          </P>
         </Panel>
         <Panel title="Provenance model">
           <P>Every fact in Solace carries one of four labels.</P>
@@ -111,7 +117,7 @@ export default function DocsPage() {
           </ul>
         </Panel>
         <Panel title="Privacy">
-          <P>Solace has no accounts. Saved investigations, notes and history are stored only in your browser. Lookups are proxied through the Solace server to the RPC and are not logged with identifiers.</P>
+          <P>Solace has no accounts. On-chain saved investigations, notes and history are stored only in your browser. Agent workspaces are anonymous and tied to your browser by a cookie; see the agent investigations section. Lookups are proxied through the Solace server to the RPC and are not logged with identifiers.</P>
         </Panel>
       </div>
     </>

@@ -5,6 +5,7 @@ Project owner's standing instructions. They apply to every session in this repos
 ## Product scope
 - Solace is an AI agent intelligence and forensic investigation platform: it reconstructs what AI agents did (tool calls, inputs and outputs, failures, retries) from their frameworks' own records and reports evidence-backed findings. OpenHands is the first integration; other frameworks are listed as planned until they are built and verified.
 - The Robinhood Chain execution reconstruction (transactions, asset flow, related transactions, wallets, blocks) remains a supported capability, offered contextually as the on-chain tools under `/chain`, not in the product's main navigation.
+- Solace launches without accounts (owner decision): the workspace is open to every visitor, and data lives in anonymous per-browser workspaces. Do not reintroduce authentication or any mandatory sign-up without the owner's approval.
 - Do not start unrelated features or major product directions without the owner's approval.
 - Never present an integration, connection or metric as working or real when it is not: unbuilt integrations are "planned", unverified ones "experimental", and illustrative content is labelled "Example".
 - Data integrity first: never fabricate data, relationships or guarantees. Label everything verified, derived, inferred or unavailable; inferred claims carry evidence and confidence.

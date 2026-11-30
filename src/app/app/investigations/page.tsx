@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Card, Empty, InvestigationStatusBadge, LinkButton, SeverityBadge, When, WsHeader, buttonClass } from "@/components/workspace/ui";
-import { requireUser } from "@/lib/auth/session";
+import { currentWorkspace } from "@/lib/workspace/identity";
 import { listAgents, listInvestigations } from "@/lib/workspace/service";
 
 export const metadata: Metadata = { title: "Investigations" };
@@ -9,14 +9,14 @@ export const metadata: Metadata = { title: "Investigations" };
 const select = "h-10 rounded-md border border-line-strong bg-surface px-3 text-[14px] text-ink focus:border-accent focus:outline-none";
 
 export default async function InvestigationsPage({ searchParams }: PageProps<"/app/investigations">) {
-  const user = await requireUser("/app/investigations");
+  const ws = await currentWorkspace();
   const sp = await searchParams;
   const one = (k: string) => (typeof sp[k] === "string" ? (sp[k] as string).slice(0, 200) : "");
   const q = one("q").trim().toLowerCase();
   const agent = one("agent");
   const status = one("status");
   const severity = one("severity");
-  const [all, agents] = await Promise.all([listInvestigations(user.id), listAgents(user.id)]);
+  const [all, agents] = ws ? await Promise.all([listInvestigations(ws.id), listAgents(ws.id)]) : [[], []];
   const list = all.filter(
     (i) =>
       (!q || i.name.toLowerCase().includes(q) || i.sourceRef.toLowerCase().includes(q) || (i.agentName ?? "").toLowerCase().includes(q)) &&

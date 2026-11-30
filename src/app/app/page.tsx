@@ -2,8 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { ExecutionPreview, EXAMPLE_STEPS, type PreviewStep } from "@/components/site/ExecutionPreview";
-import { AgentStatusBadge, Card, Empty, InvestigationStatusBadge, LinkButton, Metric, SeverityBadge, When } from "@/components/workspace/ui";
-import { requireUser } from "@/lib/auth/session";
+import { AgentStatusBadge, Card, Empty, FormNotice, InvestigationStatusBadge, LinkButton, Metric, SeverityBadge, When } from "@/components/workspace/ui";
+import { currentWorkspace } from "@/lib/workspace/identity";
 import type { ToolStep } from "@/lib/agents/types";
 import { getInvestigation, listAgents, listInvestigations, listSignals, overviewMetrics } from "@/lib/workspace/service";
 
@@ -11,11 +11,14 @@ export const metadata: Metadata = { title: "Overview" };
 
 const toPreview = (s: ToolStep): PreviewStep => ({ name: s.tool, status: s.status, durationMs: s.durationMs, tag: s.status === "failed" ? "Failed" : "Tool call" });
 
-export default async function OverviewPage() {
-  const user = await requireUser("/app");
-  const [metrics, investigations, signals, agents] = await Promise.all([overviewMetrics(user.id), listInvestigations(user.id, 6), listSignals(user.id, 5), listAgents(user.id)]);
+export default async function OverviewPage({ searchParams }: PageProps<"/app">) {
+  const sp = await searchParams;
+  const ws = await currentWorkspace();
+  const [metrics, investigations, signals, agents] = ws
+    ? await Promise.all([overviewMetrics(ws.id), listInvestigations(ws.id, 6), listSignals(ws.id, 5), listAgents(ws.id)])
+    : [{ agentsObserved: 0, investigations: 0, eventsReconstructed: 0, flaggedExecutions: 0 }, [], [], []];
   const latest = investigations.find((i) => i.status === "completed");
-  const latestReport = latest ? (await getInvestigation(user.id, latest.id))?.report : null;
+  const latestReport = latest && ws ? (await getInvestigation(ws.id, latest.id))?.report : null;
   const tools = (latestReport?.timeline.filter((s): s is ToolStep => s.type === "tool") ?? []).slice(-4);
   const nothingYet = agents.length === 0 && investigations.length === 0;
 
@@ -35,13 +38,22 @@ export default async function OverviewPage() {
         )}
       </div>
 
+      {sp.deleted && (
+        <div className="mb-6">
+          <FormNotice>This browser&apos;s workspace and everything in it were deleted.</FormNotice>
+        </div>
+      )}
+
       {nothingYet && (
-        <div className="mb-8 flex flex-col gap-3 rounded-xl border border-accent-ring bg-accent-soft p-5 sm:flex-row sm:items-center sm:justify-between">
+        <div className="mb-8 flex flex-col gap-4 rounded-xl border border-accent-ring bg-accent-soft p-5 sm:flex-row sm:items-center sm:justify-between" data-testid="get-started">
           <div>
-            <p className="text-[15px] font-semibold text-ink">Connect an agent to start investigating.</p>
-            <p className="mt-0.5 text-[14px] text-ink-2">Nothing here is filled in until Solace has read real executions from an agent you connect.</p>
+            <p className="text-[15px] font-semibold text-ink">Connect an agent to start investigating. No account needed.</p>
+            <p className="mt-0.5 text-[14px] text-ink-2">Nothing here is filled in until Solace has read real executions from an agent you connect. Want a look first? Open the example investigation.</p>
           </div>
-          <LinkButton href="/app/connect">Connect agent</LinkButton>
+          <div className="flex shrink-0 flex-wrap gap-2">
+            <LinkButton href="/app/connect">Connect agent</LinkButton>
+            <LinkButton href="/app/investigations/example" variant="secondary">View example</LinkButton>
+          </div>
         </div>
       )}
 

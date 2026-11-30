@@ -12,7 +12,7 @@ export default function SettingsPage() {
   const [cleared, setCleared] = useState(false);
   return (
     <>
-      <PageHeader eyebrow="On-chain tools" title="On-chain settings" description="On-chain tool preferences are stored in this browser only; they are not sent to a server or linked to your Solace account." />
+      <PageHeader eyebrow="On-chain tools" title="On-chain settings" description="On-chain tool preferences are stored in this browser only; they are not sent to a server." />
       <div className="max-w-3xl space-y-5">
         <Panel title="Default network" description="Used when a link does not specify a network.">
           <fieldset className="space-y-2">

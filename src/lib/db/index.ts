@@ -7,8 +7,8 @@ import { SCHEMA } from "./schema";
  * Database access. One SQL dialect (Postgres) everywhere:
  *  - DATABASE_URL set: a hosted Postgres (e.g. Neon free tier) through `pg`.
  *  - otherwise: an embedded Postgres (PGlite, WebAssembly) for local development and tests,
- *    in memory (SOLACE_DB=memory) or in a local directory (.data/pglite).
- * On Vercel, without DATABASE_URL, accounts would live on a disposable disk, so it refuses to start.
+ *    in memory (SOLACE_DB=memory) or in a local directory (.data/workspaces; the pre-launch account schema used .data/pglite, which is no longer read).
+ * On Vercel, without DATABASE_URL, workspaces would live on a disposable disk, so it refuses to start.
  */
 export interface Db {
   query<T = Record<string, unknown>>(sql: string, params?: unknown[]): Promise<T[]>;
@@ -38,7 +38,7 @@ async function open(): Promise<Db> {
   if (process.env.SOLACE_DB === "memory") pg = new PGlite();
   else {
     // PGlite creates only the last directory of the path, so create its parents (e.g. .data/) first.
-    const dir = resolve(process.env.SOLACE_DB_DIR || ".data/pglite");
+    const dir = resolve(process.env.SOLACE_DB_DIR || ".data/workspaces");
     mkdirSync(dirname(dir), { recursive: true });
     pg = new PGlite(dir);
   }

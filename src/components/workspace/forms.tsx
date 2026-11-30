@@ -31,12 +31,11 @@ function Field({ label, name, type = "text", error, defaultValue, hint, readOnly
 }
 
 /** OpenHands Cloud connection form. The key is sent once, encrypted at rest, and never shown again. */
-export function ConnectForm({ onboarding, defaultBaseUrl, allowCustomUrl }: { onboarding?: boolean; defaultBaseUrl: string; allowCustomUrl: boolean }) {
+export function ConnectForm({ defaultBaseUrl, allowCustomUrl, turnstileSiteKey }: { defaultBaseUrl: string; allowCustomUrl: boolean; turnstileSiteKey: string | null }) {
   const [s, act] = useActionState<ConnectState, FormData>(connectAgentAction, {});
   return (
     <form action={act} className="space-y-4" noValidate data-testid="connect-form">
       {s.error && <p role="alert" className="rounded-md bg-danger-soft px-3 py-2 text-[14px] text-danger">{s.error}</p>}
-      {onboarding && <input type="hidden" name="onboarding" value="1" />}
       <Field label="Connection name" name="name" defaultValue={s.values?.name ?? "OpenHands Cloud"} error={s.fields?.name} hint="Shown in your workspace." />
       <Field label="OpenHands API key" name="apiKey" type="password" autoComplete="off" error={s.fields?.apiKey} hint="Encrypted before it is stored. Solace never displays it again." />
       <Field
@@ -47,6 +46,8 @@ export function ConnectForm({ onboarding, defaultBaseUrl, allowCustomUrl }: { on
         error={s.fields?.baseUrl}
         hint={allowCustomUrl ? "Local development: an http://localhost address is allowed." : "OpenHands Cloud. Self-hosted servers are not supported yet."}
       />
+      {/* Cloudflare Turnstile, only when configured: the widget adds the cf-turnstile-response field. */}
+      {turnstileSiteKey && <div className="cf-turnstile" data-sitekey={turnstileSiteKey} />}
       <PendingButton pendingLabel="Connecting and verifying…">Connect and verify</PendingButton>
     </form>
   );

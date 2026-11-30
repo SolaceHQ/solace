@@ -2,13 +2,12 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Card, Empty, When, WsHeader } from "@/components/workspace/ui";
 import { cx } from "@/components/ui/cx";
-import { requireUser } from "@/lib/auth/session";
+import { currentWorkspace } from "@/lib/workspace/identity";
 import { listActivity, type ActivityKind } from "@/lib/workspace/service";
 
 export const metadata: Metadata = { title: "Activity" };
 
 const TONE: Record<ActivityKind, string> = {
-  "account-created": "bg-ink-3",
   "agent-connected": "bg-info",
   "agent-verified": "bg-accent-text",
   "agent-failed": "bg-danger",
@@ -18,8 +17,8 @@ const TONE: Record<ActivityKind, string> = {
 };
 
 export default async function ActivityPage() {
-  const user = await requireUser("/app/activity");
-  const items = await listActivity(user.id, 200);
+  const ws = await currentWorkspace();
+  const items = ws ? await listActivity(ws.id, 200) : [];
   return (
     <>
       <WsHeader title="Activity" description="Everything that happened in your workspace, newest first." />
