@@ -74,6 +74,7 @@ function Card({ r, report, network, tokens, onEvidence }: { r: Rel; report: Rela
           <ul className="space-y-1">
             {r.evidence.map((e, i) => {
               const m = e.ref.match(/^log:(\d+)$/);
+              const txRef = e.ref.match(/^tx:(0x[0-9a-fA-F]{64})$/)?.[1];
               return (
                 <li key={i} className="flex flex-wrap items-center gap-2">
                   <span className={cx("rounded px-1.5 text-[11px] font-medium", e.side === "this" ? "bg-accent-soft text-accent-text" : "bg-surface text-ink-2")}>{e.side === "this" ? "This tx" : "Related tx"}</span>
@@ -81,6 +82,11 @@ function Card({ r, report, network, tokens, onEvidence }: { r: Rel; report: Rela
                     <button onClick={() => onEvidence(Number(m[1]))} className="font-mono text-[12px] text-accent-text hover:underline">
                       log {m[1]}
                     </button>
+                  ) : txRef ? (
+                    // A transaction referenced only in the evidence (e.g. a sandwich back-run) is navigable too.
+                    <span data-testid="evidence-tx-link">
+                      <TxHash hash={txRef.toLowerCase()} network={network} copy={false} />
+                    </span>
                   ) : (
                     <span className="font-mono text-[12px] text-ink-2">{m ? `log ${m[1]}` : e.ref.replace(/^tx:/, "").slice(0, 14)}</span>
                   )}
@@ -172,8 +178,8 @@ export function RelatedTransactions({ hash, network, tokens, onEvidence }: { has
           <li>
             Pool activity checked in blocks {data.coverage.neighbourBlocks[0].toLocaleString("en-US")} to {data.coverage.neighbourBlocks[1].toLocaleString("en-US")}.
           </li>
-          <li>
-            Approvals, positions and asset movements searched up to {data.coverage.lookbackBlocks.toLocaleString("en-US")} blocks back and {data.coverage.lookaheadBlocks.toLocaleString("en-US")} ahead, nearest first.
+          <li data-testid="related-coverage-depth">
+            Approvals and asset movements searched up to {data.coverage.lookbackBlocks.toLocaleString("en-US")} blocks back and {data.coverage.lookaheadBlocks.toLocaleString("en-US")} ahead, nearest first. Liquidity positions use their own window, stated below when one applies.
           </li>
           <li>Timing or a shared address alone never creates a link here.</li>
           {data.limitations.map((l) => (

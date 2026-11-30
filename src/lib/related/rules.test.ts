@@ -92,6 +92,15 @@ describe("pool state dependencies", () => {
     // Same actor but same direction after: no sandwich.
     expect(poolStateRelationships([t(1, 100)], [t(2, 99, { from: bot, to: A(0x98) }), t(3, 101, { from: bot, to: A(0x98) })]).some((r) => r.type === "possible-sandwich")).toBe(false);
   });
+  it("only the adjacent pool change is a direct dependency; farther ones are indirect, with the distance", () => {
+    const rels = poolStateRelationships([t(1, 100)], [t(2, 99), t(5, 98), t(6, 97), t(3, 101), t(4, 102)]);
+    const by = (tx: string) => rels.find((r) => r.tx === tx)!;
+    expect(by(H(2))).toMatchObject({ confidence: "high", summary: expect.stringMatching(/^Previous swap .*executed against the pool state it left$/) });
+    expect(by(H(5))).toMatchObject({ confidence: "medium", summary: expect.stringMatching(/\(1 other pool change in between\); it shaped the state .* only indirectly$/) });
+    expect(by(H(6)).summary).toMatch(/\(2 other pool changes in between\)/);
+    expect(by(H(3))).toMatchObject({ confidence: "high", summary: expect.stringMatching(/^Next swap /) });
+    expect(by(H(4))).toMatchObject({ confidence: "medium", summary: expect.stringMatching(/depended on this transaction's changes only indirectly$/) });
+  });
   it("a shared router is not one actor: different users trading through it are not a sandwich", () => {
     // This tx and both neighbours call the same router; the signers are all different.
     const rels = poolStateRelationships([t(1, 100)], [t(2, 99, { from: A(0x50) }), t(3, 101, { from: A(0x51), dir: "1to0" })]);

@@ -272,11 +272,26 @@ export function poolStateRelationships(self: PoolTouch[], others: PoolTouch[]): 
     const earlier = touches.filter((o) => before(o.at, s.at)).sort((a, b) => cmpRef(b.at, a.at)).slice(0, MAX_PER_SIDE);
     const later = touches.filter((o) => before(s.at, o.at)).sort((a, b) => cmpRef(a.at, b.at)).slice(0, MAX_PER_SIDE);
     const seen = new Set<string>();
+    // Distance in pool changes from this transaction (1 = adjacent). Only an adjacent change directly set
+    // (or directly received) the state; earlier and later ones contributed through the changes between.
+    const rank = new Map<string, number>();
+    for (const list of [earlier, later]) {
+      let n = 0;
+      const txSeen = new Set<string>();
+      for (const o of list) {
+        if (txSeen.has(o.tx)) continue;
+        txSeen.add(o.tx);
+        rank.set(`${o.tx}|${list === earlier ? "before" : "after"}`, ++n);
+      }
+    }
     for (const o of [...earlier, ...later]) {
       const dir = before(o.at, s.at) ? "before" : "after";
       const k = `${o.tx}|${dir}`;
       if (seen.has(k)) continue;
       seen.add(k);
+      const d = rank.get(k) ?? 1;
+      const what = o.kind === "swap" ? "swap" : "liquidity change";
+      const between = d - 1;
       out.push({
         id: `pool-state:${pool}:${o.tx}`,
         type: dir === "before" ? "pool-state-before" : "pool-state-after",
@@ -284,13 +299,20 @@ export function poolStateRelationships(self: PoolTouch[], others: PoolTouch[]): 
         tx: o.tx,
         at: o.at,
         summary:
-          dir === "before"
-            ? `Earlier ${o.kind === "swap" ? "swap" : "liquidity change"} in ${s.label}; this transaction executed against the pool state it left`
-            : `Later ${o.kind === "swap" ? "swap" : "liquidity change"} in ${s.label} executed against the pool state this transaction left`,
+          d === 1
+            ? dir === "before"
+              ? `Previous ${what} in ${s.label}; this transaction executed against the pool state it left`
+              : `Next ${what} in ${s.label} executed against the pool state this transaction left`
+            : dir === "before"
+              ? `Earlier ${what} in ${s.label} (${between} other pool change${between === 1 ? "" : "s"} in between); it shaped the state this transaction executed against only indirectly`
+              : `Later ${what} in ${s.label} (${between} other pool change${between === 1 ? "" : "s"} in between); it depended on this transaction's changes only indirectly`,
         provenance: "derived",
-        confidence: "high",
+        confidence: d === 1 ? "high" : "medium",
         rationale:
-          "Both transactions changed the same pool's state and their order is fixed on chain. In an AMM, each swap or liquidity change sets the state the next one executes against. This establishes a state dependency, not intent.",
+          (d === 1
+            ? "Both transactions changed the same pool's state, adjacently, and their order is fixed on chain. In an AMM, each swap or liquidity change sets the state the next one executes against."
+            : `Both transactions changed the same pool's state in a fixed on-chain order, but ${between} other change${between === 1 ? "" : "s"} to the pool happened in between, so the dependency is indirect.`) +
+          " This establishes a state dependency, not intent.",
         evidence: [
           { side: "this", ref: `log:${s.at.logIndex}`, note: `${s.kind === "swap" ? "Swap" : "Liquidity"} event in this pool` },
           { side: "related", ref: `log:${o.at.logIndex}`, note: `${o.kind === "swap" ? "Swap" : "Liquidity"} event in the same pool` },

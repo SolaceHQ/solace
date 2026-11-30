@@ -5,6 +5,7 @@ import { rpc, rpcBatch } from "@/lib/chain/rpc";
 import { decodeLog, argMap } from "@/lib/decode/logs";
 import { KNOWN_EVENTS, TOPIC } from "@/lib/decode/signatures";
 import { cache, TTL } from "@/lib/server/cache";
+import { isDataSourceError } from "@/lib/chain/errors";
 import type { DecodedLog, Hex, TxReconstruction } from "@/lib/reconstruct/types";
 import { shortAddr } from "@/lib/reconstruct/transaction";
 import {
@@ -38,6 +39,15 @@ const ADDR_SPAN = 9_999_000;
 const MAX_SPENDS = 3;
 const MAX_GRANTS = 2;
 const MAX_ASSET_TOKENS = 3;
+/** Recent Approval events whose transaction is resolved, to tell a grant from allowance updates. */
+const RESOLVE_APPROVALS = 8;
+/**
+ * Backward searches continue past the first ~10M-block window in further windows of the same size.
+ * On Robinhood Chain (~126 ms blocks) 10M blocks is only about two weeks; unlimited approvals are often
+ * older. Bounded so a search costs at most STEPS.length + EXTRA_BACK_WINDOWS log queries.
+ */
+const EXTRA_BACK_WINDOWS = 3;
+const LOOKBACK_BLOCKS = ADDR_SPAN * (1 + EXTRA_BACK_WINDOWS);
 
 const topic = (k: string) => KNOWN_EVENTS.find((e) => e.key === k)!.topic0;
 const APPROVAL = topic("erc20.approval");
@@ -91,9 +101,11 @@ async function nearestLogs(
   keep: (l: RpcLog) => boolean,
 ): Promise<{ logs: RpcLog[]; searched: number; truncated: boolean }> {
   let searched = 0;
-  for (const span of STEPS) {
-    const from = dir === "back" ? Math.max(0, anchor - span) : anchor;
-    const to = dir === "back" ? anchor : Math.min(head, anchor + span);
+  // Expanding windows from the anchor, then (backward only) further contiguous ~10M-block windows.
+  const windows: [number, number][] = STEPS.map((span) => (dir === "back" ? [Math.max(0, anchor - span), anchor] : [anchor, Math.min(head, anchor + span)]));
+  if (dir === "back") for (let k = 1; k <= EXTRA_BACK_WINDOWS; k++) windows.push([Math.max(0, anchor - (k + 1) * ADDR_SPAN), anchor - k * ADDR_SPAN - 1]);
+  for (const [from, to] of windows) {
+    if (to < from || to < 0) break;
     let found: RpcLog[];
     try {
       found = await logs(network, address, topics, from, to);
@@ -101,7 +113,7 @@ async function nearestLogs(
       if (e instanceof Error && "code" in e && (e as { code: string }).code === "RANGE_TOO_LARGE") return { logs: [], searched, truncated: true };
       throw e;
     }
-    searched = to - from;
+    searched = dir === "back" ? anchor - from : to - anchor;
     const hits = found.filter(keep);
     if (hits.length) return { logs: hits, searched, truncated: false };
     if ((dir === "back" && from === 0) || (dir === "fwd" && to === head)) break;
@@ -152,6 +164,20 @@ export async function relatedTransactions(network: NetworkId, hash: Hex): Promis
     "Historical state (for example an allowance at a past block) is not available, so allowances are reconstructed from Approval events.",
   ];
 
+  /**
+   * Run one search. A failure (rate limit, timeout, request cap, or malformed provider data) becomes a
+   * stated limitation instead of discarding every relationship already found by the other searches.
+   */
+  const attempt = async (what: string, fn: () => Promise<void>) => {
+    try {
+      await fn();
+    } catch (e) {
+      if (!isDataSourceError(e)) console.warn(`[related] ${what}: ${e instanceof Error ? e.name : "error"}`);
+      const reason = isDataSourceError(e) ? e.message : "the data returned was not in the expected shape.";
+      limitations.push(`Could not finish checking ${what}: ${reason} Related transactions of that kind may be missing.`);
+    }
+  };
+
   // ---- 1. Pool state dependencies within ±N blocks ----
   const poolLabel = (pool: string) => {
     const [addr, id] = pool.split("|");
@@ -187,13 +213,24 @@ export async function relatedTransactions(network: NetworkId, hash: Hex): Promis
     kinds,
   ).slice(0, MAX_SPENDS);
   const participants = new Set<Hex>([...(r.to ? [r.to] : []), PERMIT2, ...r.logs.map((l) => l.address), ...r.transfers.flatMap((t) => [t.from, t.to])]);
-  for (const spend of spends) {
+  for (const spend of spends) await attempt(`the approval behind the spend of ${tokenLabel(spend.token)} from ${spend.owner}`, async () => {
     const spendAt: Ref = { block: B, position: r.position, logIndex: spend.logIndex };
     let found: ReturnType<typeof operativeApproval> = null;
+    // An Approval in THIS transaction, sent by someone other than the owner, is ambiguous: a relayed
+    // signed permit, or the token recording the reduced allowance inside transferFrom (USDG and WETH on
+    // mainnet do). Look for a grant in an earlier transaction first; use such an event only as a hedged
+    // fallback (below), and never let it stop the search for the real grant.
+    const ambiguousHere = r.from !== spend.owner;
     const search = await nearestLogs(network, spend.token, [APPROVAL, pad(spend.owner)], B, head, "back", (l) => {
       const spender = lc(`0x${l.topics[2]?.slice(-40) ?? ""}`);
+      if (ambiguousHere && lc(l.transactionHash) === r.hash) return false;
       return l.topics.length === 3 && participants.has(spender) && cmpRef(refOf(l), spendAt) < 0;
     });
+    const sameTx = ambiguousHere
+      ? r.logs
+          .filter((l) => l.event?.key === "erc20.approval" && l.address === spend.token && lc(argMap(l).owner) === spend.owner && participants.has(lc(argMap(l).spender)) && l.index < spend.logIndex)
+          .sort((a, b) => b.index - a.index)[0]
+      : undefined;
     const approvals: ApprovalLog[] = search.logs
       .map((l) => ({
         tx: lc(l.transactionHash),
@@ -208,7 +245,8 @@ export async function relatedTransactions(network: NetworkId, hash: Hex): Promis
       .sort((a, b) => cmpRef(b.at, a.at));
     // Resolve signer and spend status for the most recent few. Approval events emitted by
     // intervening spends (allowance decrements) are skipped so the result is the grant itself.
-    for (const a of approvals.slice(0, 4)) {
+    let updatesSeen = 0;
+    for (const a of approvals.slice(0, RESOLVE_APPROVALS)) {
       if (a.tx === r.hash) {
         a.txFrom = r.from;
         a.isSpendUpdate = false;
@@ -224,8 +262,35 @@ export async function relatedTransactions(network: NetworkId, hash: Hex): Promis
         found = operativeApproval(approvals, spendAt, a.spender);
         break;
       }
+      updatesSeen++;
     }
     if (search.truncated) limitations.push(`Approval history for ${tokenLabel(spend.token)} from ${spend.owner} exceeded the RPC result limit; the link may be incomplete.`);
+    // Hedged same-transaction fallback only when no earlier Approval exists at all. If earlier ones exist
+    // and were all allowance updates, this token evidently records one inside every transferFrom, so the
+    // event here is almost certainly that too, and the limitation below says what was found instead.
+    if (!found && sameTx && approvals.length === 0) {
+      const a = argMap(sameTx);
+      const spender = lc(a.spender);
+      const rel: Relationship = {
+        id: `approval-enabled:${spend.token}:${spend.owner}:${spender}`,
+        type: "approval-enabled",
+        direction: "before",
+        tx: r.hash,
+        at: { block: B, position: r.position, logIndex: sameTx.index },
+        summary: `Earlier in this transaction, an Approval for ${spender} on ${tokenLabel(spend.token)} from ${spend.owner} was emitted before the spend`,
+        provenance: "inferred",
+        confidence: "medium",
+        rationale:
+          `This transaction was not sent by ${spend.owner}, so an Approval inside it is either a signed permit submitted on the owner's behalf, or the token recording the reduced allowance during this very spend (many tokens emit one inside transferFrom). ` +
+          `No grant in an earlier transaction was found within the searched range, so which of the two it is cannot be told from logs alone.`,
+        evidence: [
+          { side: "this", ref: `log:${sameTx.index}`, note: `Approval(owner ${spend.owner}, spender ${spender})` },
+          { side: "this", ref: `log:${spend.logIndex}`, note: `Transfer out of ${spend.owner}` },
+        ],
+      };
+      rels.push(rel);
+      return;
+    }
     if (found) {
       let rel = approvalEnabled(spend, spendAt, found, tokenLabel(spend.token));
       const archive = archiveStateSource(network);
@@ -244,24 +309,36 @@ export async function relatedTransactions(network: NetworkId, hash: Hex): Promis
       }
       rels.push(rel);
     }
-    else limitations.push(`No Approval was found within ${ADDR_SPAN.toLocaleString("en-US")} blocks for the allowance spend of ${tokenLabel(spend.token)} from ${spend.owner} (it may be older, or granted through a signature-based mechanism such as Permit2).`);
-  }
+    else if (approvals.length && updatesSeen)
+      // Approvals were found, but the most recent ones are allowance updates emitted by earlier spends;
+      // saying "no approval was found" would be false.
+      limitations.push(
+        `${approvals.length} Approval event${approvals.length === 1 ? "" : "s"} for ${tokenLabel(spend.token)} from ${spend.owner} to a participating spender ${approvals.length === 1 ? "was" : "were"} found, but the ${updatesSeen} most recent checked ${updatesSeen === 1 ? "is an allowance update" : "are allowance updates"} emitted by earlier spends, so the original grant was not identified.`,
+      );
+    else limitations.push(`No Approval was found within ${LOOKBACK_BLOCKS.toLocaleString("en-US")} blocks for the allowance spend of ${tokenLabel(spend.token)} from ${spend.owner} (it may be older, or granted through a signature-based mechanism such as Permit2).`);
+  });
 
   // ---- 3. Approvals granted here that were used later ----
   // Only owners without code: for them, any non-direct transfer out is an allowance spend.
   const grants = r.logs
     .filter((l) => l.event?.key === "erc20.approval" && lc(argMap(l).owner) === r.from && kinds[r.from] === "eoa" && BigInt(argMap(l).value) > 0n)
     .slice(0, MAX_GRANTS);
-  for (const g of grants) {
+  for (const g of grants) await attempt(`later uses of the approval granted at log ${g.index}`, async () => {
     const a = argMap(g);
     const owner = lc(a.owner), spender = lc(a.spender), token = g.address;
     const grantAt: Ref = { block: B, position: r.position, logIndex: g.index };
     const after = (l: RpcLog) => cmpRef(refOf(l), grantAt) > 0 && lc(l.transactionHash) !== r.hash;
     const outSearch = await nearestLogs(network, token, [TOPIC.transfer, pad(owner)], B, head, "fwd", after);
+    if (outSearch.truncated) limitations.push(`Later transfers of ${tokenLabel(token)} out of ${owner} exceeded the RPC result limit; a later use of this approval may be missing.`);
     const outs = outSearch.logs;
     const horizon = outs.length ? Math.max(...outs.map((l) => hexToNum(l.blockNumber))) : B;
     const reapprovals = horizon > B || outs.length ? await logs(network, token, [APPROVAL, pad(owner), pad(spender)], B, horizon) : [];
-    const superseded = reapprovals.map(refOf).filter((x) => cmpRef(x, grantAt) > 0).sort(cmpRef)[0] ?? null;
+    // Many tokens (on mainnet: USDG and WETH) emit an Approval inside transferFrom to record the reduced
+    // allowance, just before the spend's Transfer. Those are allowance updates, not a new grant: an
+    // Approval in a transaction that moved the owner's tokens must not count as superseding this grant,
+    // or the genuine first use would be rejected. Every such transaction in [B, horizon] is in `outs`.
+    const spendTxs = new Set(outs.map((l) => lc(l.transactionHash)));
+    const superseded = reapprovals.filter((l) => !spendTxs.has(lc(l.transactionHash))).map(refOf).filter((x) => cmpRef(x, grantAt) > 0).sort(cmpRef)[0] ?? null;
     const candidates = outs.map((l) => ({ l, at: refOf(l) })).filter((c) => cmpRef(c.at, grantAt) > 0 && lc(c.l.transactionHash) !== r.hash).sort((x, y) => cmpRef(x.at, y.at)).slice(0, 3);
     for (const c of candidates) {
       const rc = await receipt(network, lc(c.l.transactionHash));
@@ -285,7 +362,7 @@ export async function relatedTransactions(network: NetworkId, hash: Hex): Promis
         break;
       }
     }
-  }
+  });
 
   // ---- 4. Same LP position (V3-style position manager) ----
   const pmLog = r.logs.find((l) => l.event?.key === "v3pm.increaseLiquidity" || l.event?.key === "v3pm.decreaseLiquidity" || l.event?.key === "v3pm.collect");
@@ -308,6 +385,9 @@ export async function relatedTransactions(network: NetworkId, hash: Hex): Promis
     } catch {
       limitations.push("The liquidity position's event history could not be read in full.");
     }
+    limitations.push(
+      `Events for liquidity position #${BigInt(idTopic).toString()} were searched within ${ADDR_SPAN.toLocaleString("en-US")} blocks before and after this transaction only (about two weeks each way); older or later events are not linked.`,
+    );
     const kindOf = (l: RpcLog): PositionEvent["kind"] =>
       l.topics[0] === PM_EVENTS[0] ? "increase" : l.topics[0] === PM_EVENTS[1] ? "decrease" : l.topics[0] === PM_EVENTS[2] ? "collect" : /^0x0+$/.test(l.topics[1]) ? "mint" : "transfer";
     const events: PositionEvent[] = found.map((l) => ({ tx: lc(l.transactionHash), at: refOf(l), kind: kindOf(l) }));
@@ -320,23 +400,27 @@ export async function relatedTransactions(network: NetworkId, hash: Hex): Promis
   const received = actor ? fungible(actor).filter((c) => !c.delta.startsWith("-")).slice(0, MAX_ASSET_TOKENS) : [];
   const spent = actor ? fungible(actor).filter((c) => c.delta.startsWith("-")).slice(0, MAX_ASSET_TOKENS) : [];
   if (actor) {
-    for (const c of received) {
-      const tok = c.token!;
-      const selfLog = erc20.find((t) => t.token === tok && t.to === actor);
-      const afterSelf = (l: RpcLog) => cmpRef(refOf(l), { ...selfAt, logIndex: Number.MAX_SAFE_INTEGER }) > 0;
-      const outs = (await nearestLogs(network, tok, [TOPIC.transfer, pad(actor)], B, head, "fwd", afterSelf)).logs;
-      const next = outs.map((l) => ({ l, at: refOf(l) })).sort((a, b) => cmpRef(a.at, b.at))[0];
-      if (next && selfLog)
-        rels.push(assetLink("asset-outflow", actor, tokenLabel(tok), selfLog.amount, selfLog.logIndex!, { tx: lc(next.l.transactionHash), at: next.at, amount: BigInt(next.l.data.slice(0, 66)).toString(), counterparty: lc(`0x${next.l.topics[2].slice(-40)}`) }));
-    }
-    for (const c of spent) {
-      const tok = c.token!;
-      const selfLog = erc20.find((t) => t.token === tok && t.from === actor);
-      const ins = (await nearestLogs(network, tok, [TOPIC.transfer, null, pad(actor)], B, head, "back", (l) => cmpRef(refOf(l), selfAt) < 0)).logs;
-      const prev = ins.map((l) => ({ l, at: refOf(l) })).sort((a, b) => cmpRef(b.at, a.at))[0];
-      if (prev && selfLog)
-        rels.push(assetLink("asset-inflow", actor, tokenLabel(tok), selfLog.amount, selfLog.logIndex!, { tx: lc(prev.l.transactionHash), at: prev.at, amount: BigInt(prev.l.data.slice(0, 66)).toString(), counterparty: lc(`0x${prev.l.topics[1].slice(-40)}`) }));
-    }
+    for (const c of received)
+      await attempt(`the next outflow of ${tokenLabel(c.token!)}`, async () => {
+        const tok = c.token!;
+        const selfLog = erc20.find((t) => t.token === tok && t.to === actor);
+        const afterSelf = (l: RpcLog) => cmpRef(refOf(l), { ...selfAt, logIndex: Number.MAX_SAFE_INTEGER }) > 0;
+        const search = await nearestLogs(network, tok, [TOPIC.transfer, pad(actor)], B, head, "fwd", afterSelf);
+        if (search.truncated) limitations.push(`Later transfers of ${tokenLabel(tok)} out of ${actor} exceeded the RPC result limit; the next outflow could not be determined.`);
+        const next = search.logs.map((l) => ({ l, at: refOf(l) })).sort((a, b) => cmpRef(a.at, b.at))[0];
+        if (next && selfLog)
+          rels.push(assetLink("asset-outflow", actor, tokenLabel(tok), selfLog.amount, selfLog.logIndex!, { tx: lc(next.l.transactionHash), at: next.at, amount: BigInt(next.l.data.slice(0, 66)).toString(), counterparty: lc(`0x${next.l.topics[2].slice(-40)}`) }));
+      });
+    for (const c of spent)
+      await attempt(`the previous inflow of ${tokenLabel(c.token!)}`, async () => {
+        const tok = c.token!;
+        const selfLog = erc20.find((t) => t.token === tok && t.from === actor);
+        const search = await nearestLogs(network, tok, [TOPIC.transfer, null, pad(actor)], B, head, "back", (l) => cmpRef(refOf(l), selfAt) < 0);
+        if (search.truncated) limitations.push(`Earlier transfers of ${tokenLabel(tok)} into ${actor} exceeded the RPC result limit; the previous inflow could not be determined.`);
+        const prev = search.logs.map((l) => ({ l, at: refOf(l) })).sort((a, b) => cmpRef(b.at, a.at))[0];
+        if (prev && selfLog)
+          rels.push(assetLink("asset-inflow", actor, tokenLabel(tok), selfLog.amount, selfLog.logIndex!, { tx: lc(prev.l.transactionHash), at: prev.at, amount: BigInt(prev.l.data.slice(0, 66)).toString(), counterparty: lc(`0x${prev.l.topics[1].slice(-40)}`) }));
+      });
   }
 
   // ---- timestamps for linked blocks ----
@@ -370,8 +454,8 @@ export async function relatedTransactions(network: NetworkId, hash: Hex): Promis
     relationships: unique.map((x) => ({ ...x, timestamp: ts.get(x.at.block) ?? null })),
     coverage: {
       neighbourBlocks: [lo, hi],
-      lookbackBlocks: ADDR_SPAN,
-      lookaheadBlocks: ADDR_SPAN,
+      lookbackBlocks: Math.min(B, LOOKBACK_BLOCKS),
+      lookaheadBlocks: Math.min(head - B, ADDR_SPAN),
       spendsChecked: spends.length,
       grantsChecked: grants.length,
       positionsChecked,
