@@ -3,7 +3,7 @@ import { resetDbForTests, db } from "@/lib/db";
 import { SAMPLE_CONVERSATION, SAMPLE_EVENTS } from "@/lib/agents/fixtures";
 import { validBaseUrl } from "@/lib/agents/openhands";
 import {
-  addAgent, getInvestigation, investigateConversation, listActivity, listAgents, listInvestigations, listSignals, overviewMetrics, verifyAgent, agentConversations, removeAgent, agentStats,
+  addAgent, addVerifiedAgent, getInvestigation, investigateConversation, listActivity, listAgents, listInvestigations, listSignals, overviewMetrics, verifyAgent, agentConversations, removeAgent, agentStats, shortName,
 } from "./service";
 
 const ENV = { ...process.env };
@@ -100,6 +100,42 @@ describe("OpenHands connections", () => {
     const u = await newWorkspace();
     const a = await addAgent(u.id, { name: "OH", baseUrl: BASE, apiKey: "good-key" });
     expect((await verifyAgent(u.id, a.id)).problem?.kind).toBe("unreachable");
+  });
+});
+
+describe("connections are stored only once verified, and activity records changes, not repeats", () => {
+  it("addVerifiedAgent stores a connected agent with its header and account, and logs one entry", async () => {
+    const u = await newWorkspace();
+    const a = await addVerifiedAgent(u.id, { name: "Mine", baseUrl: BASE, apiKey: "good-key", authHeader: "x-access-token", account: "dev@example.com" });
+    expect(a).toMatchObject({ status: "connected", account: "dev@example.com", problem: null });
+    expect(a.lastVerifiedAt).not.toBeNull();
+    expect((await listActivity(u.id)).map((x) => x.summary)).toEqual(['Connected "Mine" to OpenHands Cloud (dev@example.com)']);
+    // It works like any connection: conversations can be read with the stored header.
+    expect(await agentConversations(u.id, a.id)).toHaveLength(1);
+  });
+
+  it("re-verifying the same failure, or the same success, does not add activity entries", async () => {
+    const u = await newWorkspace();
+    const bad = await addAgent(u.id, { name: "OH", baseUrl: BASE, apiKey: "bad-key" });
+    for (let i = 0; i < 3; i++) await verifyAgent(u.id, bad.id);
+    expect((await listActivity(u.id)).filter((x) => x.kind === "agent-failed")).toHaveLength(1);
+    const good = await addVerifiedAgent(u.id, { name: "Good", baseUrl: BASE, apiKey: "good-key", authHeader: "x-access-token", account: null });
+    for (let i = 0; i < 3; i++) await verifyAgent(u.id, good.id);
+    expect((await listActivity(u.id)).filter((x) => x.kind === "agent-verified")).toHaveLength(0);
+  });
+
+  it("long names are shortened in activity text; the full name stays available while the connection exists", async () => {
+    const u = await newWorkspace();
+    const name = "N".repeat(80);
+    const a = await addVerifiedAgent(u.id, { name, baseUrl: BASE, apiKey: "good-key", authHeader: "x-access-token", account: null });
+    const [entry] = await listActivity(u.id);
+    expect(entry.summary).toBe(`Connected "${"N".repeat(39)}…" to OpenHands Cloud`);
+    expect(entry.agentName).toBe(name);
+    expect(shortName("short")).toBe("short");
+    await removeAgent(u.id, a.id);
+    const removed = (await listActivity(u.id)).find((x) => x.kind === "agent-removed")!;
+    expect(removed.summary).toContain("…");
+    expect(removed.agentName).toBeNull();
   });
 });
 

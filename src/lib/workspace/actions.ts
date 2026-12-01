@@ -5,9 +5,9 @@ import { z } from "zod";
 import { DatabaseNotConfigured } from "@/lib/db";
 import { throttle } from "@/lib/security/throttle";
 import { TURNSTILE_FIELD, verifyTurnstile } from "@/lib/security/turnstile";
-import { OPENHANDS_CLOUD_URL, validBaseUrl } from "@/lib/agents/openhands";
+import { OPENHANDS_CLOUD_URL, OpenHandsError, validBaseUrl, verifyConnection } from "@/lib/agents/openhands";
 import { clientKey, currentWorkspace, deleteCurrentWorkspace, ensureWorkspace, WorkspaceLimit } from "./identity";
-import { addAgent, AgentLimitReached, getAgent, investigateConversation, removeAgent, verifyAgent, type Troubleshooting } from "./service";
+import { addVerifiedAgent, AgentLimitReached, getAgent, hasRoomForAgent, investigateConversation, removeAgent, troubleshootingFor, verifyAgent, MAX_AGENTS_PER_WORKSPACE, type Troubleshooting } from "./service";
 
 /**
  * Workspace actions. No accounts: each action acts on the visitor's anonymous workspace (cookie),
@@ -18,6 +18,8 @@ export interface ConnectState {
   error?: string;
   fields?: Record<string, string>;
   values?: { name?: string; baseUrl?: string };
+  /** OpenHands did not accept the key: shown in the form, nothing was stored. */
+  problem?: Troubleshooting;
 }
 
 export interface VerifyState {
@@ -47,7 +49,11 @@ const connectSchema = z.object({
   baseUrl: z.string().trim().max(200),
 });
 
-/** Store an OpenHands Cloud connection in this browser's workspace, verify it, then show the result. */
+/**
+ * Connect an OpenHands Cloud agent. The key is verified with OpenHands first; only an accepted key is
+ * stored (encrypted) and creates the workspace, the connection and one activity entry. A rejected or
+ * unreachable key stores nothing and comes back to the form with troubleshooting, the inputs intact.
+ */
 export async function connectAgentAction(_: ConnectState, form: FormData): Promise<ConnectState> {
   const values = { name: str(form, "name"), baseUrl: str(form, "baseUrl") || OPENHANDS_CLOUD_URL };
   const parsed = connectSchema.safeParse({ name: values.name, apiKey: str(form, "apiKey"), baseUrl: values.baseUrl });
@@ -64,10 +70,23 @@ export async function connectAgentAction(_: ConnectState, form: FormData): Promi
 
   let agentId: string;
   try {
+    // Limits that do not depend on a stored workspace (a failed attempt creates none).
+    const existing = await currentWorkspace();
+    // Per workspace, or per client before a workspace exists; clients that cannot be told apart share a larger bucket.
+    const client = await clientKey();
+    const [attemptKey, max] = existing ? [`connect:${existing.id}`, 20] : client === "shared" ? ["connect:anon:shared", 300] : [`connect:anon:${client}`, 20];
+    if (!throttle(attemptKey, max, WINDOW).ok) return { error: "Too many connection attempts. Wait a few minutes and try again.", values };
+    if (existing && !(await hasRoomForAgent(existing.id))) return { error: `A workspace can hold at most ${MAX_AGENTS_PER_WORKSPACE} agent connections. Remove one first.`, values };
+
+    let verified: Awaited<ReturnType<typeof verifyConnection>>;
+    try {
+      verified = await verifyConnection({ baseUrl: base, apiKey: parsed.data.apiKey });
+    } catch (e) {
+      if (e instanceof OpenHandsError) return { problem: troubleshootingFor(e), values };
+      throw e;
+    }
     const ws = await ensureWorkspace();
-    if (!throttle(`connect:${ws.id}`, 20, WINDOW).ok) return { error: "Too many connection attempts. Wait a few minutes and try again.", values };
-    const agent = await addAgent(ws.id, { name: parsed.data.name, baseUrl: base, apiKey: parsed.data.apiKey });
-    agentId = (await verifyAgent(ws.id, agent.id)).agent.id;
+    agentId = (await addVerifiedAgent(ws.id, { name: parsed.data.name, baseUrl: base, apiKey: parsed.data.apiKey, ...verified })).id;
   } catch (e) {
     if (e instanceof DatabaseNotConfigured) return { error: NO_DB, values };
     if (e instanceof WorkspaceLimit || e instanceof AgentLimitReached) return { error: e.message, values };

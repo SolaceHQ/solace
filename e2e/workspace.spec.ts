@@ -93,23 +93,20 @@ test("connect, verify (failure then success), investigate: the whole workflow wi
   await page.getByTestId("connect-form").getByRole("button", { name: "Connect and verify" }).click();
   await expect(page.getByText("Paste the API key from OpenHands Cloud.")).toBeVisible();
 
-  // A wrong key: stored as a failed connection with troubleshooting, never shown as connected.
+  // A wrong key: the error shows in the form, nothing is saved, never shown as connected.
   await connect(page, "wrong-key-123", "Wrong key");
-  await expect(page).toHaveURL(/\/app\/agents\/agt_/, { timeout: 30_000 });
-  await expect(page.getByTestId("verify-failed")).toContainText("OpenHands rejected the API key (HTTP 401).");
-  await expect(page.getByTestId("verify-failed")).toContainText("Settings > API Keys");
-  await expect(page.getByText("Verify the connection first")).toBeVisible();
-  await page.getByRole("button", { name: "Verify again" }).click();
-  await expect(page.getByTestId("verify-failed")).toBeVisible();
+  await expect(page.getByTestId("connect-form").getByTestId("verify-failed")).toContainText("OpenHands rejected the API key (HTTP 401).");
+  await expect(page).toHaveURL(/\/app\/connect$/);
+  expect((await context.cookies()).filter((c) => c.name === "solace_workspace")).toEqual([]);
+
+  // A working key.
+  const invPath = await investigated(page);
 
   // The workspace cookie: random, HttpOnly, never the key.
   const cookie = (await context.cookies()).find((c) => c.name === "solace_workspace")!;
   expect(cookie.httpOnly).toBe(true);
   expect(cookie.sameSite).toBe("Lax");
-  expect(cookie.value).not.toContain("wrong-key");
-
-  // A working key.
-  const invPath = await investigated(page);
+  expect(cookie.value).not.toContain("e2e-good-key");
   await expect(page.getByRole("heading", { level: 1, name: "Fix failing config writer" })).toBeVisible();
   await expect(page.getByTestId("findings").locator("li")).toHaveCount(3);
   await expect(page.getByTestId("timeline").locator('[data-step-status="failed"]').first()).toBeVisible();
@@ -134,14 +131,14 @@ test("connect, verify (failure then success), investigate: the whole workflow wi
   await page.goto("/app/investigations?severity=low");
   await expect(page.getByText("No investigations match these filters")).toBeVisible();
   await nav.getByRole("link", { name: "Agents" }).click();
-  await expect(page.getByTestId("agents-table").locator("tbody tr")).toHaveCount(2);
+  await expect(page.getByTestId("agents-table").locator("tbody tr")).toHaveCount(1);
   await nav.getByRole("link", { name: "Signals" }).click();
   await expect(page.getByTestId("signals").locator("li")).toHaveCount(3);
   await page.getByTestId("signals").locator("li").first().getByRole("link", { name: /View evidence/ }).click();
   await expect(page).toHaveURL(new RegExp(`${invPath}#f1$`));
   await nav.getByRole("link", { name: "Activity" }).click();
-  for (const t of [/Investigated "Fix failing config writer"/, /Verified OpenHands connection/]) await expect(page.getByTestId("activity").getByText(t)).toBeVisible();
-  await expect(page.getByTestId("activity").getByText(/Verification failed for "Wrong key"/)).toHaveCount(2); // first check and "Verify again"
+  for (const t of [/Investigated "Fix failing config writer"/, /Connected "OpenHands Cloud" to OpenHands Cloud/]) await expect(page.getByTestId("activity").getByText(t)).toBeVisible();
+  await expect(page.getByTestId("activity").getByText(/Wrong key|Verification failed|Added OpenHands connection/)).toHaveCount(0); // the rejected attempt left no trace
 });
 
 test("browsers are isolated: another visitor sees nothing and cannot open this workspace's data", async ({ page, browser }) => {
@@ -196,6 +193,7 @@ test("an agent with no conversations, removing a connection, and deleting the wo
   await expect(page.getByTestId("verify-ok")).toBeVisible();
   await expect(page.getByText("No conversations in this OpenHands account yet")).toBeVisible();
   await page.getByRole("button", { name: "Remove connection" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Remove permanently" }).click();
   await expect(page).toHaveURL(/\/app\/agents\?removed=1$/);
   await expect(page.getByTestId("agents-table").locator("tbody tr")).toHaveCount(1);
 
@@ -208,13 +206,66 @@ test("an agent with no conversations, removing a connection, and deleting the wo
   expect((await page.goto(invPath))!.status()).toBe(404);
 });
 
-test("QA: a failed connection is kept for troubleshooting and can be retried in place", async ({ page }) => {
-  await connect(page, "wrong-key-qa", "Kept after failure");
-  await expect(page).toHaveURL(/\/app\/agents\/agt_/, { timeout: 30_000 });
-  await expect(page.getByTestId("verify-failed")).toBeVisible();
+test("bug 3: a rejected key saves nothing, shows the error in the form with inputs kept, and a valid key then connects", async ({ page, context }) => {
+  await page.goto("/app/connect");
+  const form = page.getByTestId("connect-form");
+  await form.getByLabel("Connection name").fill("Retry me");
+  await form.getByLabel("OpenHands API key").fill("wrong-key-qa");
+  await form.getByLabel("Server").fill(MOCK_OPENHANDS);
+  for (let attempt = 0; attempt < 3; attempt++) {
+    await form.getByRole("button", { name: "Connect and verify" }).click();
+    await expect(form.getByTestId("verify-failed")).toContainText("OpenHands rejected the API key (HTTP 401).");
+    await expect(form.getByRole("button", { name: "Connect and verify" })).toBeEnabled();
+  }
+  await expect(form.getByTestId("verify-failed")).toContainText("Settings > API Keys");
+  await expect(page).toHaveURL(/\/app\/connect$/);
+  await expect(form.getByLabel("Connection name")).toHaveValue("Retry me");
+  await expect(form.getByLabel("OpenHands API key")).toHaveValue("wrong-key-qa");
+  await expect(form.getByLabel("Server")).toHaveValue(MOCK_OPENHANDS);
+  // Nothing persisted: no workspace cookie, no agent, no activity.
+  expect((await context.cookies()).filter((c) => c.name === "solace_workspace")).toEqual([]);
   await page.goto("/app/agents");
-  await expect(page.getByTestId("agents-table")).toContainText("Kept after failure");
-  await expect(page.getByTestId("agents-table")).toContainText("Connection failed");
+  await expect(page.getByText("No agents connected")).toBeVisible();
+  await page.goto("/app/activity");
+  await expect(page.getByText("No activity yet")).toBeVisible();
+  // A valid key connects normally, and that is the only activity.
+  await page.goto("/app/connect");
+  await form.getByLabel("Connection name").fill("Retry me");
+  await form.getByLabel("OpenHands API key").fill("e2e-good-key");
+  await form.getByLabel("Server").fill(MOCK_OPENHANDS);
+  await form.getByRole("button", { name: "Connect and verify" }).click();
+  await expect(page).toHaveURL(/\/app\/agents\/agt_/, { timeout: 30_000 });
+  await expect(page.getByTestId("verify-ok")).toContainText("agent-owner@example.com");
+  await page.goto("/app/activity");
+  await expect(page.getByTestId("activity").locator("li")).toHaveCount(1);
+  await expect(page.getByTestId("activity")).toContainText('Connected "Retry me" to OpenHands Cloud');
+});
+
+test("bug 1: removing a connection asks for confirmation, and Cancel keeps it", async ({ page }) => {
+  await connect(page, "e2e-good-key", "Keep or remove");
+  await expect(page).toHaveURL(/\/app\/agents\/agt_/, { timeout: 30_000 });
+  const agentUrl = page.url();
+  await page.getByRole("button", { name: "Remove connection" }).click();
+  const dialog = page.getByRole("dialog", { name: "Remove this connection?" });
+  await expect(dialog).toBeVisible();
+  await expect(dialog).toContainText("permanently deletes");
+  await expect(dialog).toContainText("encrypted API key");
+  await expect(dialog).toContainText("Keep or remove");
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await expect(dialog).toBeHidden();
+  await page.reload();
+  expect(page.url()).toBe(agentUrl);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Keep or remove");
+  // Escape also cancels.
+  await page.getByRole("button", { name: "Remove connection" }).click();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  // Confirming deletes it.
+  await page.getByRole("button", { name: "Remove connection" }).click();
+  await dialog.getByRole("button", { name: "Remove permanently" }).click();
+  await expect(page).toHaveURL(/\/app\/agents\?removed=1$/);
+  await expect(page.getByText("No agents connected")).toBeVisible();
+  expect((await page.goto(agentUrl))!.status()).toBe(404);
 });
 
 test("QA: a validation error on another field keeps the API key and the typed values", async ({ page }) => {

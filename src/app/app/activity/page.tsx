@@ -33,7 +33,8 @@ export default async function ActivityPage() {
                 <li key={a.id} className="flex gap-3 py-3">
                   <span className={cx("mt-1.5 size-2 shrink-0 rounded-full", TONE[a.kind])} aria-hidden />
                   <div className="min-w-0 flex-1">
-                    <p className="break-words text-[14px] text-ink">{href ? <Link href={href} className="hover:text-accent-text hover:underline">{a.summary}</Link> : a.summary}</p>
+                    {/* One line per entry; the tooltip has the full text and, for a shortened name, the full connection name. */}
+                    <p title={a.agentName && a.agentName.length > 40 ? `${a.summary}\nConnection: ${a.agentName}` : a.summary} className="truncate text-[14px] text-ink">{href ? <Link href={href} className="hover:text-accent-text hover:underline">{a.summary}</Link> : a.summary}</p>
                     <p className="text-[12.5px] text-ink-3"><When at={a.at} /></p>
                   </div>
                 </li>

@@ -3,9 +3,9 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ConnectionOutcome, ConversationPicker } from "@/components/workspace/agent";
 import { VerifyForm } from "@/components/workspace/forms";
-import { AgentStatusBadge, buttonClass, Card, FormError, When } from "@/components/workspace/ui";
+import { AgentStatusBadge, Card, FormError, When } from "@/components/workspace/ui";
 import { currentWorkspace } from "@/lib/workspace/identity";
-import { removeAgentAction } from "@/lib/workspace/actions";
+import { RemoveConnection } from "@/components/workspace/RemoveConnection";
 import { getAgent } from "@/lib/workspace/service";
 
 export const metadata: Metadata = { title: "Agent" };
@@ -22,7 +22,7 @@ export default async function AgentPage({ params, searchParams }: PageProps<"/ap
       <Link href="/app/agents" className="text-[13px] font-medium text-accent-text hover:underline">← Agents</Link>
       <div className="mb-6 mt-3 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div className="min-w-0">
-          <h1 className="text-[28px] font-semibold tracking-[-0.03em] text-ink wrap-anywhere sm:text-[32px]">{agent.name}</h1>
+          <h1 title={agent.name} className="truncate text-[28px] font-semibold tracking-[-0.03em] text-ink sm:text-[32px]">{agent.name}</h1>
           <p className="mt-1 text-[13.5px] text-ink-2">
             OpenHands Cloud · <span className="font-mono">{agent.baseUrl}</span>
             {agent.lastVerifiedAt && <> · verified <When at={agent.lastVerifiedAt} /></>}
@@ -51,10 +51,9 @@ export default async function AgentPage({ params, searchParams }: PageProps<"/ap
           </Card>
           <Card title="Remove connection">
             <p className="text-[13.5px] text-ink-2">Deletes the stored API key. Investigations already made are kept. To fully revoke access, also delete the key in OpenHands Cloud.</p>
-            <form action={removeAgentAction} className="mt-3">
-              <input type="hidden" name="agentId" value={agent.id} />
-              <button type="submit" className={buttonClass.danger}>Remove connection</button>
-            </form>
+            <div className="mt-3">
+              <RemoveConnection agentId={agent.id} agentName={agent.name} />
+            </div>
           </Card>
         </div>
       </div>

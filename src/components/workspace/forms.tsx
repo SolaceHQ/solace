@@ -7,12 +7,13 @@ import type { Troubleshooting } from "@/lib/workspace/service";
 
 const input = "h-11 w-full rounded-md border border-line-strong bg-surface px-3 text-[15px] text-ink placeholder:text-ink-3 focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent-ring aria-[invalid=true]:border-danger";
 const primary = "inline-flex h-11 items-center justify-center gap-2 rounded-md bg-accent px-5 text-[15px] font-medium text-white hover:bg-accent-hover disabled:opacity-60";
+const danger = "inline-flex h-11 items-center justify-center gap-2 rounded-md bg-danger px-4 text-[14px] font-medium text-white hover:bg-danger/90 disabled:opacity-60";
 const secondary = "inline-flex h-10 items-center justify-center gap-2 rounded-md border border-line-strong bg-surface px-4 text-[14px] font-medium text-ink hover:bg-surface-2 disabled:opacity-60";
 
-export function PendingButton({ children, pendingLabel, variant = "primary", className = "" }: { children: ReactNode; pendingLabel: string; variant?: "primary" | "secondary"; className?: string }) {
+export function PendingButton({ children, pendingLabel, variant = "primary", className = "" }: { children: ReactNode; pendingLabel: string; variant?: "primary" | "secondary" | "danger"; className?: string }) {
   const { pending } = useFormStatus();
   return (
-    <button type="submit" disabled={pending} className={`${variant === "primary" ? primary : secondary} ${className}`}>
+    <button type="submit" disabled={pending} className={`${variant === "primary" ? primary : variant === "danger" ? danger : secondary} ${className}`}>
       {pending && <Loader2 className="size-4 animate-spin" aria-hidden />}
       {pending ? pendingLabel : children}
     </button>
@@ -119,6 +120,8 @@ export function ConnectForm({ defaultBaseUrl, allowCustomUrl, turnstileSiteKey }
       />
       {/* Cloudflare Turnstile, only when configured: the widget adds the cf-turnstile-response field. */}
       {turnstileSiteKey && <div className="cf-turnstile" data-sitekey={turnstileSiteKey} />}
+      {/* OpenHands rejected or could not check the key: nothing was saved; fix the inputs and retry. */}
+      {s.problem && <ConnectProblem problem={s.problem} />}
       <VerifyingStatus mode="connect" testId="connect-progress" />
       <PendingButton pendingLabel="Connecting…">Connect and verify</PendingButton>
     </form>
@@ -149,6 +152,18 @@ export function VerifiedBox({ account }: { account: string | null }) {
       <span>
         <b>Connected.</b> OpenHands accepted the key{account ? <> for <b>{account}</b></> : null}. Solace can now read this account&apos;s conversations and events.
       </span>
+    </div>
+  );
+}
+
+/** A failed check in the connect form: the error, the fix, and that nothing was stored. Hidden while retrying. */
+function ConnectProblem({ problem }: { problem: Troubleshooting }) {
+  const { pending } = useFormStatus();
+  if (pending) return null;
+  return (
+    <div className="space-y-2">
+      <TroubleshootingBox problem={problem} />
+      <p className="text-[13px] text-ink-3">Nothing was saved. Correct the key (or server) above and connect again.</p>
     </div>
   );
 }

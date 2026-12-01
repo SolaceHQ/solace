@@ -149,3 +149,47 @@ test("QA: long unbroken connection names never cause horizontal overflow", async
     await everyWidth(p);
   }
 });
+
+test("bug 2: an 80-character name is one truncated line in the agent heading and in activity, on every width", async ({ page }) => {
+  const MOCK = `http://127.0.0.1:${Number(process.env.MOCK_RPC_PORT) || 8545}`;
+  const name = "A80CharacterConnectionNameWithNoSpacesAtAllThatShouldNeverWrapOntoThreeLinesOK!!"; // 80 chars
+  expect(name).toHaveLength(80);
+  await page.goto("/app/connect");
+  const form = page.getByTestId("connect-form");
+  await form.getByLabel("Connection name").fill(name);
+  await form.getByLabel("OpenHands API key").fill("e2e-good-key");
+  await form.getByLabel("Server").fill(MOCK);
+  await form.getByRole("button", { name: "Connect and verify" }).click();
+  await expect(page).toHaveURL(/\/app\/agents\/agt_/, { timeout: 30_000 });
+  const lines = (sel: string) =>
+    page.locator(sel).first().evaluate((el) => {
+      const lh = parseFloat(getComputedStyle(el).lineHeight);
+      return { lines: Math.round(el.getBoundingClientRect().height / lh), clipped: el.scrollWidth > el.clientWidth, title: el.getAttribute("title") };
+    });
+  for (const width of [360, 768, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    const h = await lines("main h1");
+    expect(h.lines, `heading lines at ${width}px`).toBe(1);
+    expect(h.title, "full name kept as a tooltip").toBe(name);
+    if (width < 1440) expect(h.clipped, `heading truncated at ${width}px`).toBe(true);
+  }
+  // The remove-confirmation dialog fits a small phone.
+  await page.setViewportSize({ width: 360, height: 700 });
+  await page.getByRole("button", { name: "Remove connection" }).click();
+  const box = (await page.getByRole("dialog").boundingBox())!;
+  expect(box.x).toBeGreaterThanOrEqual(0);
+  expect(box.x + box.width).toBeLessThanOrEqual(360);
+  for (const b of await page.getByRole("dialog").getByRole("button").all()) expect((await b.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  await page.getByRole("dialog").getByRole("button", { name: "Cancel" }).click();
+
+  await page.goto("/app/activity");
+  const entry = page.getByTestId("activity").locator("li").filter({ hasText: "Connected" }).first().locator("p").first();
+  for (const width of [360, 768, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    const e = await entry.evaluate((el) => ({ lines: Math.round(el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight)), text: el.textContent ?? "", title: el.querySelector("[title]")?.getAttribute("title") ?? el.getAttribute("title") }));
+    expect(e.lines, `activity entry lines at ${width}px`).toBe(1);
+    expect(e.text).not.toContain(name); // the name is shortened...
+    expect(e.text).toContain("…");
+    expect(e.title, "...and the full entry is kept as a tooltip").toContain(name);
+  }
+});

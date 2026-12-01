@@ -17,6 +17,8 @@ export interface Activity {
   kind: ActivityKind;
   summary: string;
   agentId: string | null;
+  /** The connection's full current name (activity text shortens long names); null once it is removed. */
+  agentName: string | null;
   investigationId: string | null;
   at: string;
 }
@@ -26,11 +28,11 @@ export async function logActivity(workspaceId: string, kind: ActivityKind, summa
 }
 
 export async function listActivity(workspaceId: string, limit = 100): Promise<Activity[]> {
-  const rows = await (await db()).query<{ id: string; kind: ActivityKind; summary: string; agent_id: string | null; investigation_id: string | null; at: string | Date }>(
-    "SELECT * FROM activity WHERE workspace_id = $1 ORDER BY at DESC LIMIT $2",
+  const rows = await (await db()).query<{ id: string; kind: ActivityKind; summary: string; agent_id: string | null; agent_name: string | null; investigation_id: string | null; at: string | Date }>(
+    "SELECT a.*, g.name AS agent_name FROM activity a LEFT JOIN agents g ON g.id = a.agent_id AND g.workspace_id = a.workspace_id WHERE a.workspace_id = $1 ORDER BY a.at DESC LIMIT $2",
     [workspaceId, limit],
   );
-  return rows.map((r) => ({ id: r.id, kind: r.kind, summary: r.summary, agentId: r.agent_id, investigationId: r.investigation_id, at: new Date(r.at).toISOString() }));
+  return rows.map((r) => ({ id: r.id, kind: r.kind, summary: r.summary, agentId: r.agent_id, agentName: r.agent_name, investigationId: r.investigation_id, at: new Date(r.at).toISOString() }));
 }
 
 // ---------------- agents ----------------
@@ -86,16 +88,52 @@ const connectionOf = (r: AgentRow): Connection => ({ baseUrl: r.base_url, apiKey
 export const MAX_AGENTS_PER_WORKSPACE = 5;
 export class AgentLimitReached extends Error {}
 
-/** Store a new OpenHands connection (pending until verified). The key is encrypted before storage. */
-export async function addAgent(workspaceId: string, input: { name: string; baseUrl: string; apiKey: string }): Promise<Agent> {
+/** A connection name as it appears inside activity text: long names are shortened (the full name stays on the agent). */
+export const shortName = (name: string, max = 40) => (name.length > max ? `${name.slice(0, max - 1)}…` : name);
+
+async function assertRoomForAgent(workspaceId: string) {
   const [{ n }] = await (await db()).query<{ n: string | number }>("SELECT count(*) AS n FROM agents WHERE workspace_id = $1", [workspaceId]);
   if (Number(n) >= MAX_AGENTS_PER_WORKSPACE) throw new AgentLimitReached(`A workspace can hold at most ${MAX_AGENTS_PER_WORKSPACE} agent connections. Remove one first.`);
+}
+
+/** Whether a workspace can take another connection (checked before contacting OpenHands). */
+export async function hasRoomForAgent(workspaceId: string): Promise<boolean> {
+  try {
+    await assertRoomForAgent(workspaceId);
+    return true;
+  } catch (e) {
+    if (e instanceof AgentLimitReached) return false;
+    throw e;
+  }
+}
+
+/**
+ * Store a connection whose key OpenHands has just accepted. This is the only way the connect flow
+ * creates a connection: a rejected or unreachable key is never stored. The key is encrypted first.
+ */
+export async function addVerifiedAgent(
+  workspaceId: string,
+  input: { name: string; baseUrl: string; apiKey: string; authHeader: AuthHeader; account: string | null },
+): Promise<Agent> {
+  await assertRoomForAgent(workspaceId);
+  const id = newId("agt");
+  const [r] = await (await db()).query<AgentRow>(
+    "INSERT INTO agents (id, workspace_id, name, framework, base_url, secret_enc, auth_header, status, account_label, last_verified_at) VALUES ($1, $2, $3, 'openhands', $4, $5, $6, 'connected', $7, now()) RETURNING *",
+    [id, workspaceId, input.name, input.baseUrl, encryptSecret(input.apiKey), input.authHeader, input.account],
+  );
+  await logActivity(workspaceId, "agent-connected", `Connected "${shortName(input.name)}" to OpenHands Cloud${input.account ? ` (${input.account})` : ""}`, { agentId: id });
+  return toAgent(r);
+}
+
+/** Store a new OpenHands connection (pending until verified). The key is encrypted before storage. */
+export async function addAgent(workspaceId: string, input: { name: string; baseUrl: string; apiKey: string }): Promise<Agent> {
+  await assertRoomForAgent(workspaceId);
   const id = newId("agt");
   const [r] = await (await db()).query<AgentRow>(
     "INSERT INTO agents (id, workspace_id, name, framework, base_url, secret_enc, status, status_detail) VALUES ($1, $2, $3, 'openhands', $4, $5, 'pending', 'Not verified yet.') RETURNING *",
     [id, workspaceId, input.name, input.baseUrl, encryptSecret(input.apiKey)],
   );
-  await logActivity(workspaceId, "agent-connected", `Added OpenHands connection "${input.name}"`, { agentId: id });
+  await logActivity(workspaceId, "agent-connected", `Added OpenHands connection "${shortName(input.name)}"`, { agentId: id });
   return toAgent(r);
 }
 
@@ -113,6 +151,9 @@ const HELP: Record<OpenHandsError["info"]["kind"], string[]> = {
   unexpected: ["Check the server URL points to OpenHands Cloud (https://app.all-hands.dev).", "If the problem persists, OpenHands may have changed its API; this integration is experimental."],
 };
 
+/** What to tell the user about a failed check, with steps to fix it. */
+export const troubleshootingFor = (e: OpenHandsError): Troubleshooting => ({ ...e.info, steps: HELP[e.info.kind] });
+
 /** Verify a stored connection against OpenHands (GET /api/v1/users/me) and record the outcome. */
 export async function verifyAgent(workspaceId: string, agentId: string): Promise<{ agent: Agent; problem: Troubleshooting | null }> {
   const r = await agentRow(workspaceId, agentId);
@@ -124,12 +165,14 @@ export async function verifyAgent(workspaceId: string, agentId: string): Promise
       "UPDATE agents SET status = 'connected', status_detail = NULL, status_kind = NULL, auth_header = $3, account_label = $4, last_verified_at = now() WHERE id = $1 AND workspace_id = $2 RETURNING *",
       [agentId, workspaceId, authHeader, account],
     );
-    await logActivity(workspaceId, "agent-verified", `Verified OpenHands connection "${r.name}"${account ? ` (${account})` : ""}`, { agentId });
+    // Activity records changes, not every check: a repeat success on a working connection logs nothing.
+    if (r.status !== "connected") await logActivity(workspaceId, "agent-verified", `Verified OpenHands connection "${shortName(r.name)}"${account ? ` (${account})` : ""}`, { agentId });
     return { agent: toAgent(u), problem: null };
   } catch (e) {
     if (!(e instanceof OpenHandsError)) throw e;
     const [u] = await d.query<AgentRow>("UPDATE agents SET status = 'failed', status_detail = $3, status_kind = $4 WHERE id = $1 AND workspace_id = $2 RETURNING *", [agentId, workspaceId, e.info.detail, e.info.kind]);
-    await logActivity(workspaceId, "agent-failed", `Verification failed for "${r.name}": ${e.info.detail}`, { agentId });
+    // Likewise, repeating the same failure does not add another entry.
+    if (r.status !== "failed" || r.status_detail !== e.info.detail) await logActivity(workspaceId, "agent-failed", `Verification failed for "${shortName(r.name)}": ${e.info.detail}`, { agentId });
     return { agent: toAgent(u), problem: { ...e.info, steps: HELP[e.info.kind] } };
   }
 }
@@ -138,7 +181,7 @@ export async function removeAgent(workspaceId: string, agentId: string) {
   const r = await agentRow(workspaceId, agentId);
   if (!r) return;
   await (await db()).query("DELETE FROM agents WHERE id = $1 AND workspace_id = $2", [agentId, workspaceId]);
-  await logActivity(workspaceId, "agent-removed", `Removed OpenHands connection "${r.name}" and its stored key`);
+  await logActivity(workspaceId, "agent-removed", `Removed OpenHands connection "${shortName(r.name)}" and its stored key`);
 }
 
 export async function agentConversations(workspaceId: string, agentId: string, limit = 20): Promise<Conversation[]> {

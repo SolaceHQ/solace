@@ -321,6 +321,7 @@ export function Dialog({
   footer?: ReactNode;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
+  const titleId = useId();
   useEffect(() => {
     const d = ref.current;
     if (!d) return;
@@ -330,6 +331,7 @@ export function Dialog({
   return (
     <dialog
       ref={ref}
+      aria-labelledby={titleId}
       onClose={onClose}
       onClick={(e) => {
         if (e.target === ref.current) onClose();
@@ -337,7 +339,7 @@ export function Dialog({
       className="m-auto w-[calc(100%-2rem)] max-w-lg rounded-xl border border-line bg-surface p-0 text-ink backdrop:bg-black/25"
     >
       <div className="border-b border-line px-5 py-4">
-        <h2 className="text-[15px] font-semibold">{title}</h2>
+        <h2 id={titleId} className="text-[15px] font-semibold">{title}</h2>
       </div>
       <div className="px-5 py-4">{children}</div>
       {footer && <div className="flex justify-end gap-2 border-t border-line px-5 py-3">{footer}</div>}
