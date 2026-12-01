@@ -44,7 +44,7 @@ export default async function AgentsPage({ searchParams }: PageProps<"/app/agent
                   return (
                     <tr key={a.id} className="hover:bg-surface-2">
                       <td className="px-5 py-3">
-                        <Link href={`/app/agents/${a.id}`} className="font-medium text-ink hover:text-accent-text">{a.name}</Link>
+                        <Link href={`/app/agents/${a.id}`} title={a.name} className="block max-w-[280px] truncate font-medium text-ink hover:text-accent-text">{a.name}</Link>
                         <span className="block text-[12.5px] text-ink-3">OpenHands Cloud{a.account ? ` · ${a.account}` : ""}</span>
                       </td>
                       <td className="px-3 py-3"><AgentStatusBadge status={a.status} /></td>

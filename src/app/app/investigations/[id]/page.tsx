@@ -28,7 +28,7 @@ export default async function InvestigationPage({ params }: PageProps<"/app/inve
           </span>
           <div className="min-w-0">
             <h1 className="break-words text-[26px] font-semibold leading-tight tracking-[-0.03em] text-ink sm:text-[30px]">{inv.name}</h1>
-            <p className="mt-1 text-[13.5px] text-ink-2">
+            <p className="mt-1 text-[13.5px] text-ink-2 wrap-anywhere">
               {inv.agentName ?? "Removed agent"} · OpenHands · conversation <span className="font-mono">{inv.sourceRef}</span>
             </p>
           </div>

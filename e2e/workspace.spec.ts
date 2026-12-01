@@ -207,3 +207,57 @@ test("an agent with no conversations, removing a connection, and deleting the wo
   expect((await context.cookies()).filter((c) => c.name === "solace_workspace")).toEqual([]);
   expect((await page.goto(invPath))!.status()).toBe(404);
 });
+
+test("QA: a failed connection is kept for troubleshooting and can be retried in place", async ({ page }) => {
+  await connect(page, "wrong-key-qa", "Kept after failure");
+  await expect(page).toHaveURL(/\/app\/agents\/agt_/, { timeout: 30_000 });
+  await expect(page.getByTestId("verify-failed")).toBeVisible();
+  await page.goto("/app/agents");
+  await expect(page.getByTestId("agents-table")).toContainText("Kept after failure");
+  await expect(page.getByTestId("agents-table")).toContainText("Connection failed");
+});
+
+test("QA: a validation error on another field keeps the API key and the typed values", async ({ page }) => {
+  await page.goto("/app/connect");
+  const form = page.getByTestId("connect-form");
+  // The input stops at 80 characters while typing...
+  await form.getByLabel("Connection name").fill("n".repeat(85));
+  await expect(form.getByLabel("Connection name")).toHaveValue("n".repeat(80));
+  await expect(form.getByText("80/80")).toBeVisible();
+  // ...and the server still enforces it (e.g. a client without the limit): drop the attribute to get there.
+  const tooLong = "n".repeat(81);
+  await form.getByLabel("Connection name").evaluate((el) => el.removeAttribute("maxlength"));
+  await form.getByLabel("Connection name").fill(tooLong);
+  await form.getByLabel("OpenHands API key").fill("e2e-good-key");
+  await form.getByLabel("Server").fill(MOCK_OPENHANDS);
+  await form.getByRole("button", { name: "Connect and verify" }).click();
+  await expect(form.getByText("Use at most 80 characters.")).toBeVisible();
+  await expect(form.getByLabel("OpenHands API key")).toHaveValue("e2e-good-key");
+  await expect(form.getByLabel("Connection name")).toHaveValue(tooLong);
+  await expect(form.getByLabel("Server")).toHaveValue(MOCK_OPENHANDS);
+  // Fix only the name; the key does not need to be pasted again.
+  await form.getByLabel("Connection name").fill("Fixed name");
+  await form.getByRole("button", { name: "Connect and verify" }).click();
+  await expect(page).toHaveURL(/\/app\/agents\/agt_/, { timeout: 30_000 });
+  await expect(page.getByTestId("verify-ok")).toBeVisible();
+});
+
+test("QA: connecting shows what is happening while OpenHands is being checked, with real elapsed time", async ({ page }) => {
+  await page.goto("/app/connect");
+  const form = page.getByTestId("connect-form");
+  await form.getByLabel("OpenHands API key").fill("e2e-slow-key");
+  await form.getByLabel("Server").fill(MOCK_OPENHANDS);
+  await form.getByRole("button", { name: "Connect and verify" }).click();
+  const status = page.getByTestId("connect-progress");
+  await expect(status).toBeVisible();
+  await expect(status).toHaveAttribute("role", "status");
+  await expect(status).toContainText("Checking the key with OpenHands Cloud");
+  await expect(status).toContainText(/\d+ s/);
+  await expect(form.getByRole("button", { name: /Connecting/ })).toBeDisabled();
+  await expect(page).toHaveURL(/\/app\/agents\/agt_/, { timeout: 30_000 });
+  await expect(page.getByTestId("verify-ok")).toBeVisible();
+  // Re-verifying shows the same honest progress.
+  await page.getByRole("button", { name: "Verify again" }).click();
+  await expect(page.getByTestId("verify-progress")).toContainText("Checking the key with OpenHands Cloud");
+  await expect(page.getByTestId("verify-progress")).toBeHidden({ timeout: 30_000 });
+});

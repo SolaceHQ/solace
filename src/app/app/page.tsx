@@ -75,7 +75,7 @@ export default async function OverviewPage({ searchParams }: PageProps<"/app">) 
                   <Link href={`/app/investigations/${i.id}`} className="flex flex-col gap-1.5 py-3 hover:bg-surface-2 sm:flex-row sm:items-center sm:gap-4 sm:px-2">
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-[14.5px] font-medium text-ink">{i.name}</p>
-                      <p className="text-[12.5px] text-ink-3">
+                      <p className="truncate text-[12.5px] text-ink-3">
                         {i.agentName ?? "Removed agent"} · <When at={i.updatedAt} />
                       </p>
                     </div>
@@ -90,7 +90,7 @@ export default async function OverviewPage({ searchParams }: PageProps<"/app">) 
           )}
         </Card>
 
-        <div className="grid content-start gap-6">
+        <div className="grid min-w-0 content-start gap-6">
           <Card title="Signals" action={<Link href="/app/signals" className="text-[13px] font-medium text-accent-text hover:underline">View all</Link>}>
             {signals.length === 0 ? (
               <Empty title="No signals">Findings from your investigations appear here.</Empty>

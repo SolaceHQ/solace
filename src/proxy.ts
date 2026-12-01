@@ -1,11 +1,10 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { buildDocumentCsp } from "@/lib/server/csp";
+import { buildDocumentCsp, cspOptionsFromEnv } from "@/lib/server/csp";
 
 /** Per-request CSP nonce for HTML documents (see lib/server/csp.ts). */
 export function proxy(request: NextRequest) {
   const nonce = Buffer.from(crypto.randomUUID()).toString("base64");
-  const turnstile = !!(process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY && process.env.TURNSTILE_SECRET_KEY);
-  const csp = buildDocumentCsp(nonce, process.env.NODE_ENV === "development", turnstile);
+  const csp = buildDocumentCsp(nonce, cspOptionsFromEnv());
   const requestHeaders = new Headers(request.headers);
   requestHeaders.set("x-nonce", nonce);
   requestHeaders.set("Content-Security-Policy", csp);

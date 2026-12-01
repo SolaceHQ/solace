@@ -5,7 +5,7 @@ import { bucketKey, chargeExtra, clientKeyFrom, resetRateLimits, takeToken } fro
 import { handle } from "./api";
 import { cache, TtlCache } from "./cache";
 import { resetUpstreamBudget } from "./upstreamBudget";
-import { buildDocumentCsp, API_CSP } from "./csp";
+import { buildDocumentCsp, cspOptionsFromEnv, API_CSP } from "./csp";
 import { rpc, rpcBatch, sanitizeForLog } from "@/lib/chain/rpc";
 import { classifyCode } from "@/lib/chain/reads";
 import { resolveNetwork, withNetwork } from "@/lib/networkResolve";
@@ -352,7 +352,7 @@ describe("M7: text contrast meets WCAG AA", () => {
 
 describe("M4: content security policy", () => {
   it("allows scripts only via nonce in production", () => {
-    const p = buildDocumentCsp("abc123", false);
+    const p = buildDocumentCsp("abc123");
     const script = p.split("; ").find((d) => d.startsWith("script-src"))!;
     expect(script).toContain("'nonce-abc123'");
     expect(script).not.toContain("unsafe-inline");
@@ -360,6 +360,30 @@ describe("M4: content security policy", () => {
     expect(p).toContain("frame-ancestors 'none'");
     expect(p).toContain("object-src 'none'");
     expect(p).toContain("connect-src 'self'");
+  });
+  it("production frames nothing and talks only to its own origin, even if a toolbar would be injected", () => {
+    const prod = buildDocumentCsp("n", cspOptionsFromEnv({ NODE_ENV: "production", VERCEL_ENV: "production" }));
+    expect(prod).toContain("frame-src 'none'");
+    expect(prod).not.toContain("vercel.live");
+    expect(prod).not.toContain("pusher");
+    const local = buildDocumentCsp("n", cspOptionsFromEnv({ NODE_ENV: "production" }));
+    expect(local).toBe(prod);
+  });
+  it("Vercel preview deployments allow exactly the Vercel Toolbar's documented sources", () => {
+    const p = buildDocumentCsp("abc123", cspOptionsFromEnv({ NODE_ENV: "production", VERCEL_ENV: "preview" }));
+    const d = Object.fromEntries(p.split("; ").map((x) => [x.split(" ")[0], x]));
+    expect(d["frame-src"]).toBe("frame-src https://vercel.live");
+    expect(d["connect-src"]).toBe("connect-src 'self' https://vercel.live wss://ws-us3.pusher.com");
+    expect(d["img-src"]).toBe("img-src 'self' data: blob: https://vercel.live https://vercel.com");
+    expect(d["font-src"]).toBe("font-src 'self' https://vercel.live https://assets.vercel.com");
+    expect(d["style-src"]).toBe("style-src 'self' 'unsafe-inline' https://vercel.live");
+    // Scripts stay nonce-gated with 'strict-dynamic'; no unsafe-inline or eval is introduced.
+    expect(d["script-src"]).toBe("script-src 'self' 'nonce-abc123' 'strict-dynamic' https://vercel.live");
+    for (const k of ["frame-ancestors", "object-src", "base-uri", "form-action"]) expect(p).toContain(`${k} '`);
+  });
+  it("Turnstile and the toolbar combine without dropping either", () => {
+    const p = buildDocumentCsp("n", { turnstile: true, vercelToolbar: true });
+    expect(p).toContain("frame-src https://challenges.cloudflare.com https://vercel.live");
   });
   it("API responses forbid everything", () => {
     expect(API_CSP).toBe("default-src 'none'; frame-ancestors 'none'");

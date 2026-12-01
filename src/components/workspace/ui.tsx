@@ -22,7 +22,8 @@ export function WsHeader({ eyebrow, title, description, actions }: { eyebrow?: s
 
 export function Card({ title, action, children, className, id }: { title?: ReactNode; action?: ReactNode; children: ReactNode; className?: string; id?: string }) {
   return (
-    <section id={id} className={cx("rounded-xl border border-line bg-surface", className)}>
+    // min-w-0: a card in a grid or flex layout may shrink below its content, so long names truncate or wrap inside it.
+    <section id={id} className={cx("min-w-0 rounded-xl border border-line bg-surface", className)}>
       {(title || action) && (
         <header className="flex items-center justify-between gap-3 border-b border-line px-4 py-3 sm:px-5">
           {title && <h2 className="text-[15px] font-semibold text-ink">{title}</h2>}

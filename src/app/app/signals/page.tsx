@@ -29,7 +29,7 @@ export default async function SignalsPage() {
                 <p className="mt-1.5 text-[15px] font-semibold text-ink"><Prose text={s.finding.title} /></p>
                 <p className="mt-0.5 text-[14px] text-ink-2"><Prose text={s.finding.detail} /></p>
                 {s.finding.recommendation && <p className="mt-1 text-[13.5px] text-ink"><b className="font-semibold">Recommendation:</b> <Prose text={s.finding.recommendation} /></p>}
-                <p className="mt-2 text-[13px]">
+                <p className="mt-2 text-[13px] wrap-anywhere">
                   <Link href={`/app/investigations/${s.investigationId}#${s.finding.id}`} className="font-medium text-accent-text hover:underline">
                     View evidence in “{s.investigationName}”
                   </Link>

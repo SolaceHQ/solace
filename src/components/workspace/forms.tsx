@@ -1,5 +1,5 @@
 "use client";
-import { useActionState, useId, type ReactNode } from "react";
+import { useActionState, useEffect, useId, useState, type ReactNode } from "react";
 import { useFormStatus } from "react-dom";
 import { CheckCircle2, Loader2, XCircle } from "lucide-react";
 import { connectAgentAction, verifyAgentAction, type ConnectState, type VerifyState } from "@/lib/workspace/actions";
@@ -19,36 +19,108 @@ export function PendingButton({ children, pendingLabel, variant = "primary", cla
   );
 }
 
-function Field({ label, name, type = "text", error, defaultValue, hint, readOnly, autoComplete }: { label: string; name: string; type?: string; error?: string; defaultValue?: string; hint?: ReactNode; readOnly?: boolean; autoComplete?: string }) {
+/**
+ * A text field. Controlled, so the value survives React's automatic form reset after a server action
+ * returns an error: nothing the user typed (the API key included) has to be entered again, and the key
+ * never has to travel back from the server to restore it.
+ */
+function Field({ label, name, type = "text", error, value, onChange, hint, readOnly, autoComplete, maxLength }: { label: string; name: string; type?: string; error?: string; value: string; onChange: (v: string) => void; hint?: ReactNode; readOnly?: boolean; autoComplete?: string; maxLength?: number }) {
   const id = useId();
   return (
-    <div>
-      <label htmlFor={id} className="block text-[14px] font-medium text-ink">{label}</label>
-      <input id={id} name={name} type={type} defaultValue={defaultValue} readOnly={readOnly} autoComplete={autoComplete} spellCheck={false} aria-invalid={!!error} aria-describedby={`${id}-d`} className={`${input} mt-1.5 ${readOnly ? "bg-surface-2 text-ink-2" : ""}`} />
-      <p id={`${id}-d`} className={`mt-1.5 text-[13px] ${error ? "text-danger" : "text-ink-3"}`}>{error ?? hint}</p>
+    <div className="min-w-0">
+      <div className="flex items-baseline justify-between gap-3">
+        <label htmlFor={id} className="block text-[14px] font-medium text-ink">{label}</label>
+        {maxLength && (
+          <span className={`shrink-0 text-[12px] tabular-nums ${value.length > maxLength ? "text-danger" : "text-ink-3"}`} aria-hidden>
+            {value.length}/{maxLength}
+          </span>
+        )}
+      </div>
+      <input
+        id={id}
+        name={name}
+        type={type}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        readOnly={readOnly}
+        autoComplete={autoComplete}
+        maxLength={maxLength}
+        spellCheck={false}
+        aria-invalid={!!error}
+        aria-describedby={`${id}-d`}
+        className={`${input} mt-1.5 min-w-0 text-ellipsis ${readOnly ? "bg-surface-2 text-ink-2" : ""}`}
+      />
+      <p id={`${id}-d`} className={`mt-1.5 text-[13px] wrap-anywhere ${error ? "text-danger" : "text-ink-3"}`}>{error ?? hint}</p>
+    </div>
+  );
+}
+
+/** Whole seconds since this component mounted; real wall-clock time, nothing estimated. */
+function useElapsedSinceMount(): number {
+  const [elapsed, setElapsed] = useState(0);
+  useEffect(() => {
+    const t0 = Date.now();
+    const id = setInterval(() => setElapsed(Math.floor((Date.now() - t0) / 1000)), 1000);
+    return () => clearInterval(id);
+  }, []);
+  return elapsed;
+}
+
+/**
+ * Shown while a connect or verify request is running. It describes what Solace is doing on the server
+ * (no fabricated progress: the server does not report stages), with real elapsed time, and says what to
+ * expect if OpenHands is slow. The request itself is bounded: each call to OpenHands times out after 15 s.
+ */
+function VerifyingStatus({ mode, testId }: { mode: "connect" | "verify"; testId: string }) {
+  const { pending } = useFormStatus();
+  // Mounted only while the request runs, so its clock starts at submission.
+  return pending ? <VerifyingPanel mode={mode} testId={testId} /> : null;
+}
+
+function VerifyingPanel({ mode, testId }: { mode: "connect" | "verify"; testId: string }) {
+  const elapsed = useElapsedSinceMount();
+  return (
+    <div role="status" aria-live="polite" className="rounded-lg border border-line bg-surface-2 p-3.5 text-[13.5px] text-ink-2" data-testid={testId}>
+      <p className="flex items-center gap-2 font-medium text-ink">
+        <Loader2 className="size-4 shrink-0 animate-spin text-accent-text" aria-hidden />
+        Checking the key with OpenHands Cloud
+        <span className="ml-auto shrink-0 font-normal tabular-nums text-ink-3">{elapsed} s</span>
+      </p>
+      <p className="mt-1.5">
+        {mode === "connect" ? "Solace has encrypted the key and is asking OpenHands for the profile that belongs to it. " : "Solace is asking OpenHands for the profile that belongs to the stored key. "}
+        This usually takes a few seconds; a rejected key is checked twice (OpenHands accepts two header formats), so it can take longer.
+      </p>
+      {elapsed >= 10 && <p className="mt-1.5 text-ink">OpenHands is slow to answer. Solace stops waiting after 15 seconds per request and will show what happened.</p>}
     </div>
   );
 }
 
 /** OpenHands Cloud connection form. The key is sent once, encrypted at rest, and never shown again. */
+export const NAME_MAX = 80;
+
 export function ConnectForm({ defaultBaseUrl, allowCustomUrl, turnstileSiteKey }: { defaultBaseUrl: string; allowCustomUrl: boolean; turnstileSiteKey: string | null }) {
   const [s, act] = useActionState<ConnectState, FormData>(connectAgentAction, {});
+  const [name, setName] = useState("OpenHands Cloud");
+  const [apiKey, setApiKey] = useState("");
+  const [baseUrl, setBaseUrl] = useState(defaultBaseUrl);
   return (
-    <form action={act} className="space-y-4" noValidate data-testid="connect-form">
+    <form action={act} className="min-w-0 space-y-4" noValidate data-testid="connect-form">
       {s.error && <p role="alert" className="rounded-md bg-danger-soft px-3 py-2 text-[14px] text-danger">{s.error}</p>}
-      <Field label="Connection name" name="name" defaultValue={s.values?.name ?? "OpenHands Cloud"} error={s.fields?.name} hint="Shown in your workspace." />
-      <Field label="OpenHands API key" name="apiKey" type="password" autoComplete="off" error={s.fields?.apiKey} hint="Encrypted before it is stored. Solace never displays it again." />
+      <Field label="Connection name" name="name" value={name} onChange={setName} maxLength={NAME_MAX} error={s.fields?.name} hint="Shown in your workspace." />
+      <Field label="OpenHands API key" name="apiKey" type="password" autoComplete="off" value={apiKey} onChange={setApiKey} error={s.fields?.apiKey} hint="Encrypted before it is stored. Solace never displays it again." />
       <Field
         label="Server"
         name="baseUrl"
-        defaultValue={s.values?.baseUrl ?? defaultBaseUrl}
+        value={baseUrl}
+        onChange={setBaseUrl}
         readOnly={!allowCustomUrl}
         error={s.fields?.baseUrl}
         hint={allowCustomUrl ? "Local development: an http://localhost address is allowed." : "OpenHands Cloud. Self-hosted servers are not supported yet."}
       />
       {/* Cloudflare Turnstile, only when configured: the widget adds the cf-turnstile-response field. */}
       {turnstileSiteKey && <div className="cf-turnstile" data-sitekey={turnstileSiteKey} />}
-      <PendingButton pendingLabel="Connecting and verifying…">Connect and verify</PendingButton>
+      <VerifyingStatus mode="connect" testId="connect-progress" />
+      <PendingButton pendingLabel="Connecting…">Connect and verify</PendingButton>
     </form>
   );
 }
@@ -92,7 +164,10 @@ export function VerifyForm({ agentId, label = "Verify again" }: { agentId: strin
       {s.error && <p role="alert" className="text-[14px] text-danger">{s.error}</p>}
       <form action={act}>
         <input type="hidden" name="agentId" value={agentId} />
-        <PendingButton variant="secondary" pendingLabel="Verifying…">{label}</PendingButton>
+        <div className="space-y-3">
+          <VerifyingStatus mode="verify" testId="verify-progress" />
+          <PendingButton variant="secondary" pendingLabel="Verifying…">{label}</PendingButton>
+        </div>
       </form>
     </div>
   );

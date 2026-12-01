@@ -33,7 +33,7 @@ export default async function InvestigationsPage({ searchParams }: PageProps<"/a
         <label className="sr-only" htmlFor="inv-q">Search investigations</label>
         <input id="inv-q" name="q" defaultValue={one("q")} placeholder="Search by name, agent or conversation id" className={`${select} w-full`} />
         <label className="sr-only" htmlFor="inv-agent">Agent</label>
-        <select id="inv-agent" name="agent" defaultValue={agent} className={select}>
+        <select id="inv-agent" name="agent" defaultValue={agent} className={`${select} min-w-0 max-w-full sm:max-w-[14rem]`}>
           <option value="">All agents</option>
           {agents.map((a) => (
             <option key={a.id} value={a.id}>{a.name}</option>
@@ -84,7 +84,7 @@ export default async function InvestigationsPage({ searchParams }: PageProps<"/a
                       <Link href={`/app/investigations/${i.id}`} className="block truncate font-medium text-ink hover:text-accent-text">{i.name}</Link>
                       <span className="font-mono text-[12px] text-ink-3">{i.sourceRef}</span>
                     </td>
-                    <td className="px-3 py-3 text-ink-2">{i.agentName ?? "Removed agent"}</td>
+                    <td className="max-w-[200px] truncate px-3 py-3 text-ink-2" title={i.agentName ?? undefined}>{i.agentName ?? "Removed agent"}</td>
                     <td className="px-3 py-3"><InvestigationStatusBadge status={i.status} executionStatus={i.executionStatus} /></td>
                     <td className="px-3 py-3">
                       {i.status === "failed" ? (

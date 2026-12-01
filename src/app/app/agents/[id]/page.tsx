@@ -21,14 +21,16 @@ export default async function AgentPage({ params, searchParams }: PageProps<"/ap
     <>
       <Link href="/app/agents" className="text-[13px] font-medium text-accent-text hover:underline">← Agents</Link>
       <div className="mb-6 mt-3 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-        <div>
-          <h1 className="text-[28px] font-semibold tracking-[-0.03em] text-ink sm:text-[32px]">{agent.name}</h1>
+        <div className="min-w-0">
+          <h1 className="text-[28px] font-semibold tracking-[-0.03em] text-ink wrap-anywhere sm:text-[32px]">{agent.name}</h1>
           <p className="mt-1 text-[13.5px] text-ink-2">
             OpenHands Cloud · <span className="font-mono">{agent.baseUrl}</span>
             {agent.lastVerifiedAt && <> · verified <When at={agent.lastVerifiedAt} /></>}
           </p>
         </div>
-        <AgentStatusBadge status={agent.status} />
+        <div className="shrink-0">
+          <AgentStatusBadge status={agent.status} />
+        </div>
       </div>
       {sp.error === "rate-limited" && (
         <div className="mb-4">
@@ -40,7 +42,7 @@ export default async function AgentPage({ params, searchParams }: PageProps<"/ap
           <p className="mb-4 text-[13.5px] text-ink-3">Recent conversations from this OpenHands account. Investigating one reads its events and reconstructs it.</p>
           <ConversationPicker agent={agent} workspaceId={ws.id} />
         </Card>
-        <div className="grid content-start gap-6">
+        <div className="grid min-w-0 content-start gap-6">
           <Card title="Connection">
             <div className="space-y-4">
               <ConnectionOutcome agent={agent} />
