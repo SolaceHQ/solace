@@ -8,7 +8,7 @@ import type { Troubleshooting } from "@/lib/workspace/service";
 const input = "h-11 w-full rounded-md border border-line-strong bg-surface px-3 text-[15px] text-ink placeholder:text-ink-3 focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent-ring aria-[invalid=true]:border-danger";
 const primary = "inline-flex h-11 items-center justify-center gap-2 rounded-md bg-accent px-5 text-[15px] font-medium text-white hover:bg-accent-hover disabled:opacity-60";
 const danger = "inline-flex h-11 items-center justify-center gap-2 rounded-md bg-danger px-4 text-[14px] font-medium text-white hover:bg-danger/90 disabled:opacity-60";
-const secondary = "inline-flex h-10 items-center justify-center gap-2 rounded-md border border-line-strong bg-surface px-4 text-[14px] font-medium text-ink hover:bg-surface-2 disabled:opacity-60";
+const secondary = "inline-flex h-11 items-center justify-center gap-2 rounded-md border border-line-strong bg-surface px-4 text-[14px] font-medium text-ink hover:bg-surface-2 disabled:opacity-60";
 
 export function PendingButton({ children, pendingLabel, variant = "primary", className = "" }: { children: ReactNode; pendingLabel: string; variant?: "primary" | "secondary" | "danger"; className?: string }) {
   const { pending } = useFormStatus();

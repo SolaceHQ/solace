@@ -17,10 +17,10 @@ const LINKS: NavLink[] = [
 export default function WorkspaceLayout({ children }: LayoutProps<"/app">) {
   const actions = (
     <>
-      <Link href="/app/connect" className="inline-flex h-10 items-center gap-1.5 rounded-md bg-accent px-4 text-[14px] font-medium text-white hover:bg-accent-hover">
+      <Link href="/app/connect" className="inline-flex h-11 items-center gap-1.5 rounded-md bg-accent px-4 text-[14px] font-medium text-white hover:bg-accent-hover">
         <Plus className="size-4" strokeWidth={2} aria-hidden /> Connect agent
       </Link>
-      <Link href="/app/settings" aria-label="Settings" title="Settings" className="inline-flex size-10 items-center justify-center rounded-md border border-line-strong text-ink-2 hover:bg-surface-2 hover:text-ink">
+      <Link href="/app/settings" aria-label="Settings" title="Settings" className="inline-flex size-11 items-center justify-center rounded-md border border-line-strong text-ink-2 hover:bg-surface-2 hover:text-ink">
         <Settings className="size-[18px]" strokeWidth={1.75} aria-hidden />
       </Link>
     </>

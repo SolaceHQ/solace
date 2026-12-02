@@ -164,7 +164,8 @@ test("bug 2: an 80-character name is one truncated line in the agent heading and
   const lines = (sel: string) =>
     page.locator(sel).first().evaluate((el) => {
       const lh = parseFloat(getComputedStyle(el).lineHeight);
-      return { lines: Math.round(el.getBoundingClientRect().height / lh), clipped: el.scrollWidth > el.clientWidth, title: el.getAttribute("title") };
+      const text = el.querySelector("[data-heading-text]") ?? el; // truncation happens on the heading's text
+      return { lines: Math.round(el.getBoundingClientRect().height / lh), clipped: text.scrollWidth > text.clientWidth, title: el.getAttribute("title") };
     });
   for (const width of [360, 768, 1440]) {
     await page.setViewportSize({ width, height: 900 });

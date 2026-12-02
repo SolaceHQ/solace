@@ -18,7 +18,7 @@ export function RemoveConnection({ agentId, agentName }: { agentId: string; agen
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="inline-flex h-10 items-center justify-center gap-2 rounded-md border border-danger/40 bg-surface px-4 text-[14px] font-medium text-danger hover:bg-danger-soft"
+        className="inline-flex h-11 items-center justify-center gap-2 rounded-md border border-danger/40 bg-surface px-4 text-[14px] font-medium text-danger hover:bg-danger-soft"
       >
         Remove connection
       </button>

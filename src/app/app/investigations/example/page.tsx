@@ -19,10 +19,10 @@ export default async function ExampleInvestigationPage() {
   );
   return (
     <>
-      <Link href="/app/investigations" className="text-[13px] font-medium text-accent-text hover:underline">
+      <Link href="/app/investigations" className="inline-flex min-h-11 items-center text-[13px] font-medium text-accent-text hover:underline">
         ← Investigations
       </Link>
-      <div role="note" className="mb-6 mt-3 rounded-xl border border-info/30 bg-info-soft px-4 py-3 text-[14px] text-info" data-testid="example-banner">
+      <div role="note" className="mb-6 mt-1 rounded-xl border border-info/30 bg-info-soft px-4 py-3 text-[14px] text-info" data-testid="example-banner">
         <b>Example.</b> These events were written to illustrate the OpenHands event format; they are not from a real agent or from your account. The reconstruction and findings below are produced by the same pipeline as your own investigations.
       </div>
       <h1 className="mb-6 text-[26px] font-semibold tracking-[-0.03em] text-ink sm:text-[30px]">{c.title} <span className="text-ink-3">(example)</span></h1>

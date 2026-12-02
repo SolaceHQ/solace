@@ -105,3 +105,21 @@ body {
     scroll-behavior: auto !important;
   }
 }
+
+/*
+ * Touch targets: .tap extends an element's hit area to at least 44×44 px, centred on it, without
+ * changing how it looks or its layout. Use on non-wrapping links and small controls whose neighbours are
+ * at least the extension away (dense groups use spaced chips instead).
+ */
+.tap {
+  position: relative;
+}
+.tap::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: max(100%, 44px);
+  height: max(100%, 44px);
+  transform: translate(-50%, -50%);
+}

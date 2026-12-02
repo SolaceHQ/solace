@@ -46,9 +46,9 @@ export function Empty({ title, children, action }: { title: string; children?: R
 }
 
 export const buttonClass = {
-  primary: "inline-flex h-10 items-center justify-center gap-2 rounded-md bg-accent px-4 text-[14px] font-medium text-white hover:bg-accent-hover disabled:opacity-60",
-  secondary: "inline-flex h-10 items-center justify-center gap-2 rounded-md border border-line-strong bg-surface px-4 text-[14px] font-medium text-ink hover:bg-surface-2 disabled:opacity-60",
-  danger: "inline-flex h-10 items-center justify-center gap-2 rounded-md border border-danger/40 bg-surface px-4 text-[14px] font-medium text-danger hover:bg-danger-soft",
+  primary: "inline-flex h-11 items-center justify-center gap-2 rounded-md bg-accent px-4 text-[14px] font-medium text-white hover:bg-accent-hover disabled:opacity-60",
+  secondary: "inline-flex h-11 items-center justify-center gap-2 rounded-md border border-line-strong bg-surface px-4 text-[14px] font-medium text-ink hover:bg-surface-2 disabled:opacity-60",
+  danger: "inline-flex h-11 items-center justify-center gap-2 rounded-md border border-danger/40 bg-surface px-4 text-[14px] font-medium text-danger hover:bg-danger-soft",
 };
 
 export function LinkButton({ href, children, variant = "primary" }: { href: string; children: ReactNode; variant?: "primary" | "secondary" }) {

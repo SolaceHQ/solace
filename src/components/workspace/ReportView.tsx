@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { AlertTriangle, Check, CircleSlash, MessageSquare, RotateCcw, X } from "lucide-react";
 import { cx } from "@/components/ui/cx";
 import type { AgentReport, TimelineStep, ToolStep } from "@/lib/agents/types";
@@ -35,24 +36,38 @@ function Pre({ label, text }: { label: string; text: string | null }) {
   if (!text) return null;
   return (
     <details className="group mt-2 rounded-md border border-line">
-      <summary className="cursor-pointer select-none px-3 py-2 text-[12.5px] font-medium text-ink-2 hover:bg-surface-2">{label}</summary>
+      <summary className="flex min-h-11 cursor-pointer select-none items-center px-3 text-[12.5px] font-medium text-ink-2 hover:bg-surface-2">{label}</summary>
       <pre className="max-h-80 overflow-auto whitespace-pre-wrap break-words border-t border-line bg-surface-2 px-3 py-2 font-mono text-[12px] leading-relaxed text-ink">{text}</pre>
     </details>
   );
 }
 
+/**
+ * Evidence links as small chips: 32 px tall and at least 44 px wide, with a 44 px tall hit area (.tap).
+ * Rows wrap with 12 px between them, so neighbouring hit areas never overlap on touch screens.
+ */
+const chip =
+  "tap inline-flex h-8 min-w-11 items-center justify-center gap-1 whitespace-nowrap rounded-md border border-line bg-surface px-2.5 text-[12.5px] font-medium text-accent-text hover:border-accent-ring hover:bg-accent-soft";
+
+function ChipRow({ children, className }: { children: ReactNode; className?: string }) {
+  return <div className={cx("flex flex-wrap items-center gap-x-2 gap-y-3", className)}>{children}</div>;
+}
+
+function RowLabel({ children }: { children: ReactNode }) {
+  return <span className="text-[12.5px] text-ink-3">{children}</span>;
+}
+
 function CitedBy({ ids }: { ids: string[] | undefined }) {
   if (!ids?.length) return null;
   return (
-    <span className="text-[12px] text-ink-3">
-      {" · cited by "}
-      {ids.map((id, i) => (
-        <span key={id}>
-          {i > 0 && ", "}
-          <a href={`#${id}`} className="font-medium text-accent-text hover:underline">{id}</a>
-        </span>
+    <ChipRow className="mt-3">
+      <RowLabel>Cited by</RowLabel>
+      {ids.map((id) => (
+        <a key={id} href={`#${id}`} className={chip}>
+          {id}
+        </a>
       ))}
-    </span>
+    </ChipRow>
   );
 }
 
@@ -69,7 +84,8 @@ function Step({ s, byId, cited }: { s: TimelineStep; byId: Map<string, TimelineS
             #{s.seq} · {err ? <span className="font-medium text-danger">Error</span> : `Message from ${s.role}`} {s.at && <>· <When at={s.at} /></>}
           </p>
           <p className={cx("mt-1 whitespace-pre-wrap break-words text-[14px]", err ? "text-danger" : "text-ink-2")}>{s.text}</p>
-          <p className="mt-1 font-mono text-[11.5px] text-ink-3">event {s.eventId}<CitedBy ids={cited.get(s.id)} /></p>
+          <p className="mt-1 font-mono text-[11.5px] text-ink-3">event {s.eventId}</p>
+          <CitedBy ids={cited.get(s.id)} />
         </div>
       </li>
     );
@@ -89,7 +105,7 @@ function Step({ s, byId, cited }: { s: TimelineStep; byId: Map<string, TimelineS
           <span className="font-mono text-[12.5px] text-ink-3">{duration(s.durationMs)}</span>
           {s.riskFlag && <span className="rounded bg-danger-soft px-1.5 py-0.5 text-[11.5px] font-medium text-danger">Agent marked high risk</span>}
           {retried && (
-            <a href={`#${stepAnchor(retried.id)}`} className="inline-flex items-center gap-1 text-[12.5px] font-medium text-info hover:underline">
+            <a href={`#${stepAnchor(retried.id)}`} className={chip}>
               <RotateCcw className="size-3" aria-hidden /> Retry of #{retried.seq}
             </a>
           )}
@@ -105,8 +121,8 @@ function Step({ s, byId, cited }: { s: TimelineStep; byId: Map<string, TimelineS
           call {s.id}
           {s.actionEventId && <> · action event {s.actionEventId}</>}
           {s.resultEventId && <> · result event {s.resultEventId}</>}
-          <CitedBy ids={cited.get(s.id)} />
         </p>
+        <CitedBy ids={cited.get(s.id)} />
       </div>
     </li>
   );
@@ -130,21 +146,19 @@ export function ReportView({ report }: { report: AgentReport }) {
               <span className="text-[12px] font-normal text-ink-3">· inferred</span>
             </p>
             <p className="mt-1 text-[14px] leading-relaxed text-ink-2"><Prose text={rc.statement} /></p>
-            <p className="mt-1.5 text-[13px] text-ink-3">
-              Evidence:{" "}
-              {rc.steps.map((id, i) => (
-                <span key={id}>
-                  {i > 0 && ", "}
-                  <a href={`#${stepAnchor(id)}`} className="font-medium text-accent-text hover:underline">step #{byId.get(id)?.seq ?? "?"}</a>
-                </span>
+            <ChipRow className="mt-3">
+              <RowLabel>Evidence</RowLabel>
+              {rc.steps.map((id) => (
+                <a key={id} href={`#${stepAnchor(id)}`} className={chip}>
+                  step #{byId.get(id)?.seq ?? "?"}
+                </a>
               ))}
               {rc.findingId && (
-                <>
-                  {" · "}
-                  <a href={`#${rc.findingId}`} className="font-medium text-accent-text hover:underline">finding {rc.findingId}</a>
-                </>
+                <a href={`#${rc.findingId}`} className={chip}>
+                  finding {rc.findingId}
+                </a>
               )}
-            </p>
+            </ChipRow>
           </div>
         )}
         <dl className="mt-4 grid grid-cols-2 gap-3 text-[13px] sm:grid-cols-5">
@@ -184,33 +198,29 @@ export function ReportView({ report }: { report: AgentReport }) {
                     <b className="font-semibold">Recommendation:</b> <Prose text={f.recommendation} />
                   </p>
                 )}
-                <p className="mt-2 text-[13px] text-ink-3">
-                  Evidence:{" "}
-                  {f.steps.map((id, i) => {
+                <ChipRow className="mt-3">
+                  <RowLabel>Evidence</RowLabel>
+                  {f.steps.map((id) => {
                     const s = byId.get(id);
                     return (
-                      <span key={id}>
-                        {i > 0 && ", "}
-                        <a href={`#${stepAnchor(id)}`} className="font-medium text-accent-text hover:underline">
-                          step #{s?.seq ?? "?"}
-                          {s?.type === "tool" ? ` (${s.tool})` : ""}
-                        </a>
-                      </span>
+                      <a key={id} href={`#${stepAnchor(id)}`} className={chip}>
+                        step #{s?.seq ?? "?"}
+                        {s?.type === "tool" ? ` (${s.tool})` : ""}
+                      </a>
                     );
                   })}
-                  {f.events.length > 0 && <span className="font-mono text-[11.5px]"> · events {f.events.join(", ")}</span>}
                   {f.related?.length ? (
-                    <span>
-                      {" · related "}
-                      {f.related.map((id, i) => (
-                        <span key={id}>
-                          {i > 0 && ", "}
-                          <a href={`#${id}`} className="font-medium text-accent-text hover:underline">{id}</a>
-                        </span>
+                    <>
+                      <RowLabel>Related</RowLabel>
+                      {f.related.map((id) => (
+                        <a key={id} href={`#${id}`} className={chip}>
+                          {id}
+                        </a>
                       ))}
-                    </span>
+                    </>
                   ) : null}
-                </p>
+                </ChipRow>
+                {f.events.length > 0 && <p className="mt-2 font-mono text-[11.5px] text-ink-3">events {f.events.join(", ")}</p>}
               </li>
             ))}
           </ul>

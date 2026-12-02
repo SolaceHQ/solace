@@ -65,7 +65,7 @@ export default async function OverviewPage({ searchParams }: PageProps<"/app">) 
       </div>
 
       <div className="mt-8 grid gap-6 lg:grid-cols-[1.4fr_1fr]">
-        <Card title="Recent investigations" action={<Link href="/app/investigations" className="text-[13px] font-medium text-accent-text hover:underline">View all</Link>}>
+        <Card title="Recent investigations" action={<Link href="/app/investigations" className="tap whitespace-nowrap text-[13px] font-medium text-accent-text hover:underline">View all</Link>}>
           {investigations.length === 0 ? (
             <Empty title="No investigations yet">Pick an execution from a connected agent to reconstruct it.</Empty>
           ) : (
@@ -91,7 +91,7 @@ export default async function OverviewPage({ searchParams }: PageProps<"/app">) 
         </Card>
 
         <div className="grid min-w-0 content-start gap-6">
-          <Card title="Signals" action={<Link href="/app/signals" className="text-[13px] font-medium text-accent-text hover:underline">View all</Link>}>
+          <Card title="Signals" action={<Link href="/app/signals" className="tap whitespace-nowrap text-[13px] font-medium text-accent-text hover:underline">View all</Link>}>
             {signals.length === 0 ? (
               <Empty title="No signals">Findings from your investigations appear here.</Empty>
             ) : (
@@ -111,7 +111,7 @@ export default async function OverviewPage({ searchParams }: PageProps<"/app">) 
             )}
           </Card>
 
-          <Card title="Connected agents" action={<Link href="/app/agents" className="text-[13px] font-medium text-accent-text hover:underline">Manage</Link>}>
+          <Card title="Connected agents" action={<Link href="/app/agents" className="tap whitespace-nowrap text-[13px] font-medium text-accent-text hover:underline">Manage</Link>}>
             {agents.length === 0 ? (
               <Empty title="No agents connected" action={<LinkButton href="/app/connect" variant="secondary">Connect agent <ArrowRight className="size-4" aria-hidden /></LinkButton>} />
             ) : (

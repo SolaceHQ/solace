@@ -52,11 +52,13 @@ createServer(async (req, res) => {
     const key = String(req.headers["x-access-token"] ?? "");
     const json = (status: number, body: unknown) => res.writeHead(status, { "content-type": "application/json" }).end(JSON.stringify(body));
     if (key === "e2e-slow-key") await new Promise((r) => setTimeout(r, 2_500));
-    if (key !== "e2e-good-key" && key !== "e2e-empty-key" && key !== "e2e-slow-key") return json(401, { detail: "Unauthorized" });
+    if (!["e2e-good-key", "e2e-empty-key", "e2e-slow-key", "e2e-longtitle-key"].includes(key)) return json(401, { detail: "Unauthorized" });
     const empty = key === "e2e-empty-key";
+    // "e2e-longtitle-key": the same conversation with an 80-character title that has no spaces.
+    const conv = key === "e2e-longtitle-key" ? { ...SAMPLE_CONVERSATION, title: "ConversationTitleWithNoSpacesThatIsExactlyEightyCharactersLongForLayoutTests1234" } : SAMPLE_CONVERSATION;
     if (url.pathname === "/api/v1/users/me") return json(200, { id: "user-e2e", email: "agent-owner@example.com" });
-    if (url.pathname === "/api/v1/app-conversations/search") return json(200, { items: empty ? [] : [SAMPLE_CONVERSATION], next_page_id: null });
-    if (url.pathname === "/api/v1/app-conversations") return json(200, empty ? [] : [SAMPLE_CONVERSATION]);
+    if (url.pathname === "/api/v1/app-conversations/search") return json(200, { items: empty ? [] : [conv], next_page_id: null });
+    if (url.pathname === "/api/v1/app-conversations") return json(200, empty ? [] : [conv]);
     if (url.pathname === `/api/v1/conversation/${SAMPLE_CONVERSATION.id}/events/search`) return json(200, { items: SAMPLE_EVENTS, next_page_id: null });
     return json(404, { detail: "Not found" });
   }

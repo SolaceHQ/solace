@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Box } from "lucide-react";
 import { ReportView } from "@/components/workspace/ReportView";
+import { TruncatedHeading } from "@/components/workspace/TruncatedHeading";
 import { Card, InvestigationStatusBadge, LinkButton, When } from "@/components/workspace/ui";
 import { currentWorkspace } from "@/lib/workspace/identity";
 import { getInvestigation } from "@/lib/workspace/service";
@@ -18,16 +19,16 @@ export default async function InvestigationPage({ params }: PageProps<"/app/inve
 
   return (
     <>
-      <Link href="/app/investigations" className="text-[13px] font-medium text-accent-text hover:underline">
+      <Link href="/app/investigations" className="inline-flex min-h-11 items-center text-[13px] font-medium text-accent-text hover:underline">
         ← Investigations
       </Link>
-      <div className="mb-6 mt-3 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+      <div className="mb-6 mt-1 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div className="flex min-w-0 items-start gap-3">
           <span className="flex size-11 shrink-0 items-center justify-center rounded-lg border border-line-strong">
             <Box className="size-5" strokeWidth={1.75} aria-hidden />
           </span>
           <div className="min-w-0">
-            <h1 className="break-words text-[26px] font-semibold leading-tight tracking-[-0.03em] text-ink sm:text-[30px]">{inv.name}</h1>
+            <TruncatedHeading text={inv.name} className="text-[26px] leading-tight sm:text-[30px]" />
             <p className="mt-1 text-[13.5px] text-ink-2 wrap-anywhere">
               {inv.agentName ?? "Removed agent"} · OpenHands · conversation <span className="font-mono">{inv.sourceRef}</span>
             </p>

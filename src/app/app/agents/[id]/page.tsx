@@ -6,6 +6,7 @@ import { VerifyForm } from "@/components/workspace/forms";
 import { AgentStatusBadge, Card, FormError, When } from "@/components/workspace/ui";
 import { currentWorkspace } from "@/lib/workspace/identity";
 import { RemoveConnection } from "@/components/workspace/RemoveConnection";
+import { TruncatedHeading } from "@/components/workspace/TruncatedHeading";
 import { getAgent } from "@/lib/workspace/service";
 
 export const metadata: Metadata = { title: "Agent" };
@@ -19,10 +20,10 @@ export default async function AgentPage({ params, searchParams }: PageProps<"/ap
 
   return (
     <>
-      <Link href="/app/agents" className="text-[13px] font-medium text-accent-text hover:underline">← Agents</Link>
-      <div className="mb-6 mt-3 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+      <Link href="/app/agents" className="inline-flex min-h-11 items-center text-[13px] font-medium text-accent-text hover:underline">← Agents</Link>
+      <div className="mb-6 mt-1 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div className="min-w-0">
-          <h1 title={agent.name} className="truncate text-[28px] font-semibold tracking-[-0.03em] text-ink sm:text-[32px]">{agent.name}</h1>
+          <TruncatedHeading text={agent.name} className="text-[28px] sm:text-[32px]" />
           <p className="mt-1 text-[13.5px] text-ink-2">
             OpenHands Cloud · <span className="font-mono">{agent.baseUrl}</span>
             {agent.lastVerifiedAt && <> · verified <When at={agent.lastVerifiedAt} /></>}

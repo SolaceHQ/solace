@@ -51,7 +51,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     },
   ];
   const actions = (
-    <Link href="/app" className="inline-flex h-10 items-center rounded-md border border-line-strong px-4 text-[14px] font-medium text-ink hover:bg-surface-2">
+    <Link href="/app" className="inline-flex h-11 items-center rounded-md border border-line-strong px-4 text-[14px] font-medium text-ink hover:bg-surface-2">
       Agent workspace
     </Link>
   );
@@ -70,7 +70,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               <span className="hidden h-7 items-center rounded-md bg-warn-soft px-2 text-[12px] font-medium text-warn sm:inline-flex">Testnet</span>
             )}
             <button
-              className="inline-flex size-10 items-center justify-center rounded-lg border border-line-strong bg-surface text-ink-2 hover:bg-surface md:hidden"
+              className="inline-flex size-11 items-center justify-center rounded-lg border border-line-strong bg-surface text-ink-2 hover:bg-surface md:hidden"
               onClick={() => setMobileSearch(true)}
               aria-label="Search"
             >

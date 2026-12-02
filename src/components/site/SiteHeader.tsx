@@ -25,7 +25,7 @@ const LINKS: NavLink[] = [
 /** Public website header. There are no accounts: the workspace is one click away for everyone. */
 export function SiteHeader() {
   const actions = (
-    <Link href="/app" className="inline-flex h-10 items-center justify-center rounded-md bg-accent px-4 text-[14px] font-medium text-white hover:bg-accent-hover">
+    <Link href="/app" className="inline-flex h-11 items-center justify-center rounded-md bg-accent px-4 text-[14px] font-medium text-white hover:bg-accent-hover">
       Open workspace
     </Link>
   );
@@ -33,7 +33,7 @@ export function SiteHeader() {
     <TopNav links={LINKS} actions={actions} mobileActions={actions}>
       {/* Mobile: the primary action stays visible next to the menu. */}
       <div className="ml-auto flex items-center lg:hidden">
-        <Link href="/app" className="inline-flex h-9 items-center rounded-md bg-accent px-3 text-[13px] font-medium text-white">
+        <Link href="/app" className="tap inline-flex h-9 items-center rounded-md bg-accent px-3 text-[13px] font-medium text-white">
           Open workspace
         </Link>
       </div>
