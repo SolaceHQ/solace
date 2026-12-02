@@ -1,7 +1,81 @@
 # Deployment
 
-Solace has not been deployed. Deploying needs the project owner's explicit approval
-(see `CLAUDE.md`). This page records the configuration to apply when that happens.
+Deploying needs the project owner's explicit approval (see `CLAUDE.md`). This page records the
+configuration; the release procedure is in [release.md](release.md).
+
+## Current state (verified through the Vercel API on 2026-12-02)
+
+- Vercel project **solace-new** (team `oxgideon`, Hobby plan). The old `solace` project is separate
+  and is not to be touched.
+- No Git repository is connected: every deployment so far was uploaded with the Vercel CLI.
+- Production (`solace-new-jet.vercel.app`) serves a deployment of commit `0c421a7` that was built
+  before the project's framework was set to Next.js. It was built without Vercel's Next.js
+  integration, so it has no routes and answers every path with Vercel's `404 NOT_FOUND`. The project
+  framework is now `nextjs`, so a new production build is correct.
+- All environment variables are scoped to **Preview** only. Production has none.
+- The working preview (`solace-nriu73ici-oxgideon.vercel.app`) is commit `dac553f`.
+
+## Production environment variables
+
+Set these in the Vercel dashboard (solace-new, then **Settings**, then **Environment Variables**),
+scoped to **Production** only, **before** the production build: variables are read at build and
+runtime, and `NEXT_PUBLIC_*` values are inlined into the browser bundle at build time. Use the
+**Sensitive** type for secrets so their values cannot be read back.
+
+| Variable | Production | Value | Notes |
+| --- | --- | --- | --- |
+| `DATABASE_URL` | **Required** | Pooled connection string of the production Neon database (see below) | Without it the workspace refuses to open a database on Vercel (`DatabaseNotConfigured`). Sensitive. |
+| `SOLACE_SECRET_KEY` | **Required** | A new random string (see below), never the preview value | Without it storing an agent key fails in production. Sensitive. |
+| `SOLACE_CLIENT_IP_HEADER` | Recommended | `x-vercel-forwarded-for` | Used automatically on Vercel when unset; setting it explicitly does not depend on system variables being exposed. |
+| `NEXT_PUBLIC_TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` | Optional | Cloudflare Turnstile keys | Both or neither. The secret is Sensitive. |
+| `NEXT_PUBLIC_SOLACE_X_URL` | Optional | `https://x.com/...` | Leave unset until the account exists (the button stays hidden). |
+| `SOLACE_RPC_*`, `SOLACE_ALCHEMY_*`, rate and cache limits | Optional | see `.env.example` | Defaults are the public Robinhood RPCs. A paid provider needs the owner's approval. |
+
+Never set in Production: `SOLACE_ALLOW_LOCAL_AGENT_URL`, `SOLACE_DB`, `SOLACE_DB_DIR`,
+`SOLACE_RPC_RETRY_BASE_MS` (tests and local development only), `NODE_ENV` (Vercel sets it).
+
+Not needed in Production: the extra variables the Neon integration added to Preview
+(`DATABASE_URL_UNPOOLED`, `POSTGRES_*`, `PG*`, `NEON_PROJECT_ID`, `NEON_AUTH_BASE_URL`,
+`VITE_NEON_AUTH_URL`). Solace reads only `DATABASE_URL`. `VERCEL_PREVIEW_FEEDBACK_ENABLED` stays
+Preview only.
+
+### Production database (Neon)
+
+Production uses its own database. The preview database and its variables stay as they are.
+
+1. In Neon, create a separate database for production, preferably a **new Neon project** (for
+   example `solace-production`) on the free plan. A new project has its own credentials and starts
+   empty. A branch of the preview project would also work, but a normal branch starts as a copy of
+   its parent's data, so preview workspaces would be copied into production.
+2. Region: AWS US East 1 (N. Virginia), next to the Vercel functions (`iad1`).
+3. Copy the **pooled** connection string (host contains `-pooler`). Pooling suits serverless
+   functions; Solace keeps at most 5 connections per function instance.
+4. Use `sslmode=verify-full` in the string, for example
+   `postgresql://USER:PASSWORD@HOST-pooler.REGION.aws.neon.tech/DBNAME?sslmode=verify-full`.
+   Solace's driver (`pg` 8.23) already treats `sslmode=require` as `verify-full` but logs a
+   deprecation warning for it; `verify-full` states the actual behaviour (certificate and host
+   name checked; Neon's certificates are publicly trusted). A `channel_binding` parameter in
+   Neon's string is ignored by `pg` and can be left out.
+5. Do not create tables by hand. Solace creates its tables idempotently on first use
+   (`src/lib/db/schema.ts`). Workspaces unused for 30 days are deleted with their data.
+6. If the Neon integration is installed on the Vercel project, check that it is not set to manage
+   **Production** variables, so it cannot replace `DATABASE_URL` with the preview database.
+
+### `SOLACE_SECRET_KEY` format
+
+`src/lib/security/crypto.ts` trims the value and derives the AES-256-GCM key as its SHA-256, so
+any non-empty string is accepted and there is no required length or prefix. Its strength is the
+string's randomness, so use at least 32 random bytes, for example 48 bytes in base64 (64 characters):
+
+```
+openssl rand -base64 48
+```
+
+- Generate it on your own machine and paste it straight into the Vercel dashboard. Do not put it in
+  chat, the repository or `.env.example`.
+- Use a different value from Preview.
+- Keep it stable. There is no key rotation: stored agent keys can only be decrypted with the key
+  they were encrypted with, so changing it breaks every stored agent connection.
 
 ## Vercel: client identity for rate limiting
 
@@ -48,7 +122,7 @@ How Solace treats the value (`src/lib/server/rateLimit.ts`):
 
 ### Manual step in the Vercel dashboard (when ready to deploy)
 
-Nothing has been set in any Vercel project. When the owner approves the first deployment:
+Not set in solace-new yet (as of 2026-12-02). When the owner approves the first production release:
 
 1. Open the Solace project in the Vercel dashboard, then **Settings**, then **Environment Variables**.
 2. Add a variable with key `SOLACE_CLIENT_IP_HEADER` and value `x-vercel-forwarded-for`.
@@ -59,16 +133,6 @@ Nothing has been set in any Vercel project. When the owner approves the first de
    `[ratelimit] x-vercel-forwarded-for is configured but the request's value was missing` warning
    would mean requests are not carrying the header.
 
-### Other server-side variables
-
-All optional; see `.env.example`. None of them is needed for a first deployment:
-
-- `SOLACE_RPC_URL_*`: alternative primary RPC.
-- `SOLACE_RPC_FALLBACK_URL_*`: fallback RPC.
-- `SOLACE_ALCHEMY_*`: indexed-data provider.
-
-A paid provider needs the owner's approval.
-
 ## The agent workspace (no accounts)
 
 Solace launches without accounts. Every visitor can open the workspace; agent connections and
@@ -77,12 +141,7 @@ investigations are stored in an anonymous workspace tied to the browser by a ran
 Without `DATABASE_URL`, a Vercel deployment still serves the public site, the example investigation
 and the on-chain tools, but connecting an agent says workspaces are not available yet.
 
-| Variable | Required | Purpose |
-| --- | --- | --- |
-| `DATABASE_URL` | Production | Postgres (for example a Neon free-tier database). Tables are created on first use. |
-| `SOLACE_SECRET_KEY` | Production | Encrypts stored agent API keys (AES-256-GCM). Long random string; keep it stable. |
-| `NEXT_PUBLIC_TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` | No | Cloudflare Turnstile bot check when connecting an agent. Off until both are set. |
-| `NEXT_PUBLIC_SOLACE_X_URL` | No | Official X account. The "Follow us on X" button stays hidden until it is set. |
+The variables are listed under [Production environment variables](#production-environment-variables).
 
 Abuse limits (in memory, per server instance): new workspaces per client (20 per hour; 500 per hour
 overall when clients cannot be told apart), at most 5 agent connections per workspace, and

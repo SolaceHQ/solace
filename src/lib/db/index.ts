@@ -38,7 +38,11 @@ async function open(): Promise<Db> {
   if (process.env.SOLACE_DB === "memory") pg = new PGlite();
   else {
     // PGlite creates only the last directory of the path, so create its parents (e.g. .data/) first.
-    const dir = resolve(process.env.SOLACE_DB_DIR || ".data/workspaces");
+    // turbopackIgnore: this path is only known at runtime and only used in local development
+    // (on Vercel the function throws above). Without the hint, Turbopack's file tracing cannot
+    // scope it and copies the whole project (sources, tests, cassettes, docs) into every server
+    // function that touches the database.
+    const dir = resolve(/* turbopackIgnore: true */ process.env.SOLACE_DB_DIR || ".data/workspaces");
     mkdirSync(dirname(dir), { recursive: true });
     pg = new PGlite(dir);
   }
