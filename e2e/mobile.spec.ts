@@ -5,6 +5,9 @@ test("mobile on-chain tools: menu, search overlay, touch targets", async ({ page
   await page.getByRole("button", { name: "Open menu" }).click();
   const drawer = page.getByRole("dialog", { name: "Menu" });
   await expect(drawer).toBeVisible();
+  // Measure the settled layout: while the panel's fade-in (a 2 px translate) runs, bounding boxes
+  // can read a fraction of a pixel short (43.99997). The 44 px requirement itself is unchanged.
+  await drawer.evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished)));
   const heights = await drawer.locator("nav a").evaluateAll((els) => els.map((e) => e.getBoundingClientRect().height));
   expect(Math.min(...heights)).toBeGreaterThanOrEqual(44);
   await drawer.getByRole("link", { name: "Data sources" }).click();
