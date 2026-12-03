@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import subprocess
+import sys
 
 import jsonschema
 import pytest
@@ -208,5 +209,19 @@ def test_module_level_api_and_no_key(monkeypatch, server):
 
 
 def test_sdk_has_no_runtime_dependencies():
-    out = subprocess.run(["python3", "-c", "import importlib.metadata as m; print(m.requires('solace-sdk'))"], capture_output=True, text=True)
-    assert "pytest" not in (out.stdout.split("extra")[0] if out.stdout else "")
+    """No declared dependency, and importing the SDK loads only the standard library (no agent framework)."""
+    import re
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[1]
+    pyproject = (root / "pyproject.toml").read_text()
+    assert re.search(r"^dependencies = \[\]$", pyproject, re.M)
+    if sys.version_info < (3, 10):
+        pytest.skip("sys.stdlib_module_names needs Python 3.10+")
+    code = (
+        "import sys; before = set(sys.modules); sys.path.insert(0, sys.argv[1]); import solace_sdk; "
+        "new = {m.split('.')[0] for m in set(sys.modules) - before}; "
+        "print(sorted(m for m in new if m not in sys.stdlib_module_names and m != 'solace_sdk'))"
+    )
+    out = subprocess.run([sys.executable, "-I", "-c", code, str(root / "src")], capture_output=True, text=True, check=True)
+    assert out.stdout.strip() == "[]"

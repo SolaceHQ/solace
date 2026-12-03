@@ -56,7 +56,7 @@ analysis. The OpenHands integration is unchanged; its reports are pinned byte fo
 | `sdk` | `{ name, version }` | Sending SDK, e.g. `solace-python` / `0.1.0`. |
 | `sent_at` | RFC 3339 timestamp | When the batch was sent (informational). |
 | `capture` | `{ inputs, outputs, errors, messages }` booleans | What the sending process captures. Stored with each run and stated in its report. |
-| `delivery` | `{ process_id, sent_events?, dropped? }` | Optional. The process's cumulative delivery health: `dropped` counts by reason (`queue_full`, `retries_exhausted`, `rejected`, `oversize`, `auth`, `quota`, `shutdown`). Shown on the key in the dashboard. |
+| `delivery` | `{ process_id, sent_events?, dropped? }` | Optional. The process's cumulative delivery health: `dropped` counts by reason (`queue_full`, `retries_exhausted`, `rejected`, `oversize`, `auth`, `disabled`, `quota`, `shutdown`). `auth` means the key was refused; `disabled` means ingestion was not enabled (on the deployment, or for the workspace). Shown on the key in the dashboard. |
 | `events` | array, 1 to 200 | Each event is validated on its own. |
 
 The whole body may be nested at most 8 levels deep (the contract needs 4). Deeper bodies are refused
@@ -144,11 +144,11 @@ Same shape as the rest of the API: `{ "error": { "code", "message", "retryAfterS
 
 | Code | Status | Retry? | Meaning |
 |---|---|---|---|
-| `INGEST_DISABLED` | 404 | no | Ingestion is not enabled on this deployment. |
+| `INGEST_DISABLED` | 404 | no | Ingestion is not enabled on this deployment. Checked before the key, so it says nothing about the key. SDKs stop sending and count events as `disabled`, not `auth`. |
 | `UNSUPPORTED_MEDIA_TYPE` | 415 | no | Not `application/json`. |
 | `PAYLOAD_TOO_LARGE` | 413 | no | Body over 512,000 bytes. Send smaller batches. |
-| `UNAUTHENTICATED` | 401 | no | Key missing, malformed, unknown or revoked, or its workspace expired. SDKs stop sending. |
-| `INGEST_NOT_ENABLED` | 403 | no | The workspace is not on the beta invite list. SDKs stop sending. |
+| `UNAUTHENTICATED` | 401 | no | Key missing, malformed, unknown or revoked, or its workspace expired. SDKs stop sending and count events as `auth`. |
+| `INGEST_NOT_ENABLED` | 403 | no | The key is valid but its workspace is not on the beta invite list. SDKs stop sending and count events as `disabled`. |
 | `INVALID_JSON` | 400 | no | Body is not JSON. |
 | `INVALID_ENVELOPE` | 400 | no | Envelope fails validation (wrong `schema`, missing `capture`, no events, ...). |
 | `TOO_MANY_EVENTS` | 400 | no | More than 200 events. |
@@ -199,7 +199,7 @@ visible in the dashboard even when the SDK's logs are not.
 - **Redaction is on by default** whenever anything is captured. It covers common secret formats:
   bearer and basic credentials, API keys, private keys, JWTs, passwords in URLs, cloud keys, and
   `password=` / `token=` style pairs. A developer can add a redactor; disabling redaction requires an
-  explicit setting. Redaction is pattern-based and can miss secrets, and the report says so.
+  explicit setting.
 - **The server enforces the declaration and redacts again.** It cannot verify what a client did, so it
   does not trust it (`src/lib/ingest/sanitize.ts`):
   - Content fields the envelope did not declare are removed before storage: `target` and `input`
@@ -213,6 +213,11 @@ visible in the dashboard even when the SDK's logs are not.
     covers every batch.
 - Content is shortened by the SDK (4,000 characters by default) before sending; the server's hard caps
   are in the event table above.
+- **Neither pass is a guarantee.** Both match known secret patterns and can miss secrets in other
+  formats. Solace cannot confirm what the client removed (or whether its redaction ran), only what the
+  server's own pass removed. Reports with captured content say exactly this: text was redacted in two
+  passes (SDK, then server), pattern matching can miss secrets, and the result is not independently
+  verified.
 - The report states what was and was not captured.
   - With capture off, categories that come from output text (test failures, "permission denied" in
     output) are only available when the error type or code names them (`PermissionError`, `EACCES`,

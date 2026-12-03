@@ -54,6 +54,16 @@ a duplicate-type error from `CREATE TABLE IF NOT EXISTS`; the next request retri
    - This is tested against a server configured like production (`e2e/flag-off.spec.ts`,
      `src/lib/ingest/actions.test.ts`).
 
+**SDK release candidate (Python SDK 0.1.0rc1).** Only reachable with ingestion enabled, so invisible
+with the flag unset:
+
+- rotating a key shows the new key once, above the key list (it used to vanish), and rotation is a
+  single atomic statement;
+- SDK investigations show the agent name the run reported ("research-bot (Python SDK)");
+- reports and the SDK page say captured text is redacted twice (SDK, then server), that both passes are
+  pattern-based, and that the result is not a guarantee or independently verified;
+- the contract accepts the SDK's new `disabled` drop reason (additive).
+
 **Rollback to 381a8c9 is safe.**
 
 - The old release ignores the new tables and column, and its queries run unchanged on the migrated

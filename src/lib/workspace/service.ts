@@ -208,7 +208,9 @@ function visible(alias: string): string {
   return `(${alias}.source IS DISTINCT FROM 'sdk' OR ${alias}.created_at >= now() - interval '${days} days')`;
 }
 
-export const sourceLabel = (agentName: string | null, source: InvestigationSource) => agentName ?? (source === "sdk" ? "Python SDK" : "Removed agent");
+/** Who ran it: the connected agent's name, or for SDK runs the agent name the run reported (with the source). */
+export const sourceLabel = (agentName: string | null, source: InvestigationSource) =>
+  source === "sdk" ? (agentName ? `${agentName} (Python SDK)` : "Python SDK") : (agentName ?? "Removed agent");
 export interface InvestigationSummary {
   id: string;
   name: string;
@@ -249,14 +251,14 @@ const toSummary = (r: InvRow): InvestigationSummary => ({
 
 export async function listInvestigations(workspaceId: string, limit = 200): Promise<InvestigationSummary[]> {
   const rows = await (await db()).query<InvRow>(
-    `SELECT i.id, i.name, i.source, i.agent_id, a.name AS agent_name, i.source_ref, i.status, i.execution_status, NULL AS report, i.error, i.events_count, i.findings_count, i.max_severity, i.created_at, i.updated_at FROM investigations i LEFT JOIN agents a ON a.id = i.agent_id WHERE i.workspace_id = $1 AND ${visible("i")} ORDER BY i.updated_at DESC LIMIT $2`,
+    `SELECT i.id, i.name, i.source, i.agent_id, COALESCE(a.name, CASE WHEN i.source = 'sdk' THEN i.report->'conversation'->>'agent' END) AS agent_name, i.source_ref, i.status, i.execution_status, NULL AS report, i.error, i.events_count, i.findings_count, i.max_severity, i.created_at, i.updated_at FROM investigations i LEFT JOIN agents a ON a.id = i.agent_id WHERE i.workspace_id = $1 AND ${visible("i")} ORDER BY i.updated_at DESC LIMIT $2`,
     [workspaceId, limit],
   );
   return rows.map(toSummary);
 }
 
 export async function getInvestigation(workspaceId: string, id: string): Promise<Investigation | null> {
-  const [r] = await (await db()).query<InvRow>(`SELECT i.*, a.name AS agent_name FROM investigations i LEFT JOIN agents a ON a.id = i.agent_id WHERE i.id = $1 AND i.workspace_id = $2 AND ${visible("i")}`, [id, workspaceId]);
+  const [r] = await (await db()).query<InvRow>(`SELECT i.*, COALESCE(a.name, CASE WHEN i.source = 'sdk' THEN i.report->'conversation'->>'agent' END) AS agent_name FROM investigations i LEFT JOIN agents a ON a.id = i.agent_id WHERE i.id = $1 AND i.workspace_id = $2 AND ${visible("i")}`, [id, workspaceId]);
   if (!r) return null;
   const report = typeof r.report === "string" ? (JSON.parse(r.report) as AgentReport) : r.report;
   return { ...toSummary(r), report };
@@ -316,7 +318,7 @@ const SEV: Record<Severity, number> = { high: 0, medium: 1, low: 2 };
 /** Signals are findings from stored investigations, most severe and most recent first. */
 export async function listSignals(workspaceId: string, limit = 100): Promise<Signal[]> {
   const rows = await (await db()).query<InvRow>(
-    `SELECT i.*, a.name AS agent_name FROM investigations i LEFT JOIN agents a ON a.id = i.agent_id WHERE i.workspace_id = $1 AND i.findings_count > 0 AND ${visible("i")} ORDER BY i.updated_at DESC LIMIT 200`,
+    `SELECT i.*, COALESCE(a.name, CASE WHEN i.source = 'sdk' THEN i.report->'conversation'->>'agent' END) AS agent_name FROM investigations i LEFT JOIN agents a ON a.id = i.agent_id WHERE i.workspace_id = $1 AND i.findings_count > 0 AND ${visible("i")} ORDER BY i.updated_at DESC LIMIT 200`,
     [workspaceId],
   );
   const out: Signal[] = [];

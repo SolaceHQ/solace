@@ -1,4 +1,5 @@
-"""Solace SDK for Python (experimental, invite-only beta).
+"""Solace SDK for Python (experimental, invite-only beta). Works with any Python agent; no framework
+integration is required or provided.
 
 Send your agent's runs to Solace and investigate them alongside your other agents::
 
@@ -11,11 +12,14 @@ Send your agent's runs to Solace and investigate them alongside your other agent
 
 Content capture is OFF by default: only structure is sent (names, kinds, timings, statuses, exit
 codes, error types). Turn categories on explicitly with ``capture={"inputs", "outputs", "errors",
-"messages"}`` or ``capture_content=True``. Captured text is redacted by default.
+"messages"}`` or ``capture_content=True``. Captured text is redacted by the SDK before sending (on by
+default) and again by the Solace server before storing; both passes are pattern-based and can miss
+secrets, so neither is a guarantee.
 
 Delivery never blocks or raises in your code. What could not be delivered is counted
 (``solace.stats()``), logged to the ``solace`` logger, passed to ``on_drop``, and returned by
-``solace.flush()``; with ``strict=True``, ``flush()`` raises :class:`SolaceDeliveryError`.
+``solace.flush()``; with ``strict=True``, ``flush()`` raises :class:`SolaceDeliveryError`. A refused key
+is reported as ``auth``; ingestion that is not enabled (deployment or workspace) as ``disabled``.
 """
 from ._client import (
     CATEGORIES,

@@ -34,7 +34,7 @@ export default async function InvestigationPage({ params }: PageProps<"/app/inve
             <TruncatedHeading text={inv.name} className="text-[26px] leading-tight sm:text-[30px]" />
             <p className="mt-1 text-[13.5px] text-ink-2 wrap-anywhere">
               {inv.source === "sdk" ? (
-                <>Python SDK (experimental) · run <span className="font-mono">{inv.sourceRef}</span></>
+                <>{inv.agentName ? <><span data-testid="sdk-agent">{inv.agentName}</span> · </> : null}Python SDK (experimental) · run <span className="font-mono">{inv.sourceRef}</span></>
               ) : (
                 <>{sourceLabel(inv.agentName, inv.source)} · OpenHands · conversation <span className="font-mono">{inv.sourceRef}</span></>
               )}

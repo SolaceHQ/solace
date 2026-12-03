@@ -4,19 +4,36 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "solace-sdk"
-version = "0.1.0"
-description = "Solace SDK for Python (experimental): send your agent's runs to Solace for forensic investigation."
+dynamic = ["version"]  # single source: src/solace_sdk/_version.py
+description = "Solace SDK for Python (experimental, invite-only beta): send your agent's runs to Solace for forensic investigation."
 readme = "README.md"
 requires-python = ">=3.9"
 dependencies = []
+keywords = ["ai-agents", "observability", "forensics", "tracing", "solace"]
 classifiers = [
   "Development Status :: 3 - Alpha",
+  "Intended Audience :: Developers",
+  "Operating System :: OS Independent",
   "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3 :: Only",
+  "Programming Language :: Python :: 3.9",
+  "Programming Language :: Python :: 3.10",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Typing :: Typed",
+  # Not published. PyPI rejects any upload carrying this classifier.
   "Private :: Do Not Upload",
 ]
 
+[project.urls]
+Homepage = "https://www.solace.fast"
+
 [project.optional-dependencies]
 test = ["pytest>=8", "jsonschema>=4.21"]
+
+[tool.setuptools.dynamic]
+version = { attr = "solace_sdk._version.__version__" }
 
 [tool.setuptools.packages.find]
 where = ["src"]

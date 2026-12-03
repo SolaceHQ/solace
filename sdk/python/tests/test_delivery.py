@@ -74,18 +74,54 @@ def test_auth_refusal_disables_sending_and_logs_an_error(server, make_client, ca
         one_run(c)  # after the refusal: dropped immediately, not sent
         c.flush(5)
     s = c.stats()
-    assert s["disabled"] == "UNAUTHENTICATED" and s["dropped"]["auth"] == 8
+    assert s["disabled"] == "UNAUTHENTICATED" and s["disabled_reason"] == "auth" and s["dropped"]["auth"] == 8
+    assert s["dropped"]["disabled"] == 0
+    assert "SOLACE_INGEST_KEY" in s["disabled_message"]
     assert len(server.requests) == 1
     assert errors[0].kind == "auth" and errors[0].status == 401
-    assert any(r.levelno == logging.ERROR and "Sending is disabled" in r.getMessage() for r in caplog.records)
+    assert any(r.levelno == logging.ERROR and "key was refused" in r.getMessage() and "Sending is stopped" in r.getMessage() for r in caplog.records)
 
 
-def test_ingest_disabled_deployment_is_an_auth_refusal(server, make_client):
+@pytest.mark.parametrize(
+    "code,status,says,not_says",
+    [
+        ("INGEST_DISABLED", 404, "not enabled on the Solace deployment", "SOLACE_INGEST_KEY"),
+        ("INGEST_NOT_ENABLED", 403, "not in the invite-only SDK beta", "SOLACE_INGEST_KEY"),
+    ],
+)
+def test_ingestion_not_enabled_is_not_an_auth_failure(server, make_client, caplog, code, status, says, not_says):
+    """Disabled ingestion is reported as 'disabled', with advice that does not blame the key."""
+    server.responders = [error(code, status)]
+    errors, drops = [], []
+    c = make_client(on_error=errors.append, on_drop=lambda reason, events: drops.append((reason, len(events))))
+    with caplog.at_level(logging.WARNING, logger="solace"):
+        one_run(c)
+        r1 = c.flush(5)
+        one_run(c)  # dropped locally, never sent
+        r2 = c.flush(5)
+    s = c.stats()
+    assert s["disabled"] == code and s["disabled_reason"] == "disabled"
+    assert s["dropped"]["disabled"] == 8 and s["dropped"]["auth"] == 0 and s["dropped_total"] == 8
+    assert r1 == {"delivered": 0, "pending": 0, "dropped": 4} and r2 == {"delivered": 0, "pending": 0, "dropped": 4}
+    assert len(server.requests) == 1
+    assert errors[0].kind == "disabled" and errors[0].status == status and errors[0].code == code
+    assert says in s["disabled_message"] and not_says not in s["disabled_message"]
+    assert s["last_error"].startswith("disabled:")
+    assert {reason for reason, _ in drops} == {"disabled"}
+    err = [r.getMessage() for r in caplog.records if r.levelno == logging.ERROR]
+    assert len(err) == 1 and says in err[0] and not_says not in err[0]
+    assert "(disabled)" in caplog.text and "(auth)" not in caplog.text
+
+
+def test_disabled_drops_are_reported_per_run(server, make_client):
     server.responders = [error("INGEST_DISABLED", 404)]
     c = make_client()
-    one_run(c)
-    c.flush(5)
-    assert c.stats()["disabled"] == "INGEST_DISABLED"
+    with c.run("r") as run:
+        with run.tool("t"):
+            pass
+        c.flush(5)
+        assert run._dropped == 3  # run.start, tool.start, tool.end
+    assert c.stats()["dropped"]["disabled"] == 4  # and the run.end, dropped locally
 
 
 def test_per_event_rejections_are_counted_and_attributed_to_their_run(server, make_client):

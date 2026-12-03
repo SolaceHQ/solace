@@ -94,9 +94,23 @@ export async function revokeKey(workspaceId: string, keyId: string): Promise<Ing
 
 /** Replace a key: a new key with the same label, and the old one revoked. */
 export async function rotateKey(workspaceId: string, keyId: string): Promise<{ key: IngestKey; secret: string; revoked: IngestKey } | null> {
-  const revoked = await revokeKey(workspaceId, keyId);
-  if (!revoked) return null;
-  return { ...(await createKey(workspaceId, revoked.label)), revoked };
+  // One statement, so it is atomic: either the old key is revoked and the new one exists, or nothing
+  // changed. Two concurrent rotations of the same key cannot both succeed (the UPDATE matches once).
+  const secret = `${KEY_PREFIX}${randomToken(32)}`;
+  const [r] = await (await db()).query<{ revoked: Row | string | null; created: Row | string | null }>(
+    `WITH old AS (
+       UPDATE ingest_keys SET revoked_at = now() WHERE id = $1 AND workspace_id = $2 AND revoked_at IS NULL RETURNING *
+     ), created AS (
+       INSERT INTO ingest_keys (id, workspace_id, label, token_hash, prefix) SELECT $3, workspace_id, label, $4, $5 FROM old RETURNING *
+     )
+     SELECT (SELECT row_to_json(old) FROM old) AS revoked, (SELECT row_to_json(created) FROM created) AS created`,
+    [keyId, workspaceId, newId("ik"), sha256(secret), secret.slice(0, KEY_PREFIX.length + 6)],
+  );
+  const row = (v: Row | string | null) => (typeof v === "string" ? (JSON.parse(v) as Row) : v);
+  const revoked = row(r?.revoked ?? null);
+  const created = row(r?.created ?? null);
+  if (!revoked || !created) return null;
+  return { key: toKey(created), secret, revoked: toKey(revoked) };
 }
 
 export interface KeyPrincipal {

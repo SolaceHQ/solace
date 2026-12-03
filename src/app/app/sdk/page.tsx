@@ -3,7 +3,7 @@ import Link from "next/link";
 import { headers } from "next/headers";
 import { Card, Empty, FormError, FormNotice, When, WsHeader, buttonClass } from "@/components/workspace/ui";
 import { PendingButton } from "@/components/workspace/forms";
-import { CreateKeyForm, RotateKeyForm } from "@/components/workspace/SdkKeyForms";
+import { CreateKeyForm, KeyRotation, RotateKeyForm } from "@/components/workspace/SdkKeyForms";
 import { currentWorkspace, WORKSPACE_DAYS } from "@/lib/workspace/identity";
 import { ingestEnabled, listKeys, workspaceInvited, type IngestKey } from "@/lib/ingest/keys";
 import { listRuns, type RunSummary } from "@/lib/ingest/runs";
@@ -103,7 +103,9 @@ export default async function SdkPage({ searchParams }: PageProps<"/app/sdk">) {
               <p className="text-[13.5px] text-ink-2">
                 A key lets an agent add events to this workspace. It cannot read anything, and it stops working when revoked or when this workspace expires.
               </p>
-              {keys.length > 0 && <ul className="mt-2 divide-y divide-line">{keys.map((k) => <KeyRow key={k.id} k={k} />)}</ul>}
+              <KeyRotation>
+                {keys.length > 0 && <ul className="mt-2 divide-y divide-line">{keys.map((k) => <KeyRow key={k.id} k={k} />)}</ul>}
+              </KeyRotation>
               <div className="mt-4 border-t border-line pt-4">
                 <CreateKeyForm />
               </div>
@@ -117,7 +119,7 @@ export SOLACE_ENDPOINT=${origin}
 
 import solace_sdk as solace
 
-solace.init()   # content capture is OFF by default; redaction is ON
+solace.init()   # content capture is OFF by default: only structure is sent
 with solace.run("fix failing tests", agent="builder") as run:
     with run.tool("pytest", kind="shell") as call:
         result = subprocess.run(["pytest", "-q"])
@@ -125,6 +127,10 @@ with solace.run("fix failing tests", agent="builder") as run:
 solace.shutdown()  # flushes; logs anything that could not be delivered`}</pre>
               <p className="mt-2 text-[12.5px] text-ink-3">
                 By default only structure is sent (names, timings, statuses, exit codes, error types), never inputs, outputs or messages. Batches are sent every {lim.minFlushIntervalMs / 1000} s or {lim.maxEventsPerBatch} events.
+              </p>
+              <p className="mt-2 text-[12.5px] text-ink-3" data-testid="redaction-note">
+                If you turn content capture on, captured text is redacted twice: by the SDK before it leaves your process, and again by Solace before it is stored. Both passes match
+                known secret patterns, so they can miss secrets and are not a guarantee. Capture only what you would be comfortable sending.
               </p>
             </Card>
 

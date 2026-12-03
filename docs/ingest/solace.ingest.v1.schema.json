@@ -79,6 +79,7 @@
               "rejected",
               "oversize",
               "auth",
+              "disabled",
               "quota",
               "shutdown"
             ]

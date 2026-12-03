@@ -130,7 +130,7 @@ export type EventType = IngestEvent["type"];
 export const EVENT_TYPES: EventType[] = ["run.start", "run.end", "tool.start", "tool.end", "message", "error"];
 
 const counter = z.number().int().min(0).max(1_000_000_000);
-export const DROP_REASONS = ["queue_full", "retries_exhausted", "rejected", "oversize", "auth", "quota", "shutdown"] as const;
+export const DROP_REASONS = ["queue_full", "retries_exhausted", "rejected", "oversize", "auth", "disabled", "quota", "shutdown"] as const;
 
 export const envelope = z.object({
   schema: z.literal(INGEST_SCHEMA, { error: `Unsupported schema: send "${INGEST_SCHEMA}".` }),

@@ -7,6 +7,7 @@ import errno as _errno
 import functools
 import hashlib
 import hmac
+import inspect
 import logging
 import os
 import re
@@ -137,7 +138,8 @@ class Client:
         with self._runs_lock:
             r = self._runs.get(run_id)
         if r is not None:
-            r._dropped += n
+            with r._lock:
+                r._dropped += n
 
     def _emit(self, event: Dict[str, Any]) -> None:
         if self.transport is not None:
@@ -211,9 +213,10 @@ class Run:
         self.client._emit(e)
 
     def start(self) -> "Run":
-        if self._started:
-            return self
-        self._started = True
+        with self._lock:
+            if self._started:
+                return self
+            self._started = True
         with self.client._runs_lock:
             self.client._runs[self.id] = self
         self._event("run.start", name=self.name, agent=self.agent, model=self.model, tags=self.tags or None)
@@ -223,13 +226,16 @@ class Run:
         """End the run once. Later calls are ignored (the first end wins, here as on the server)."""
         if status not in ("succeeded", "failed", "cancelled"):
             raise ValueError("status must be 'succeeded', 'failed' or 'cancelled'")
-        if self._ended:
-            return
+        with self._lock:  # exactly one run.end, even if several threads end the run at once
+            if self._ended:
+                return
+            self._ended = True
         if not self._started:
             self.start()
-        self._ended = True
         err = self._error(error, error_type, error_code, message) if (status != "succeeded" and (error or error_type or error_code or message)) else None
-        self._event("run.end", status=status, error=err, dropped=self._dropped)
+        with self._lock:
+            dropped = self._dropped
+        self._event("run.end", status=status, error=err, dropped=dropped)
         with self.client._runs_lock:
             self.client._runs.pop(self.id, None)
 
@@ -309,7 +315,10 @@ class ToolCall:
     def _fingerprint(self) -> Optional[str]:
         if self.target is None and self.input is None:
             return None
-        material = f"{self.name}\0{self.target!r}\0{self.input!r}".encode("utf-8", "replace")
+        try:
+            material = f"{self.name}\0{self.target!r}\0{self.input!r}".encode("utf-8", "replace")
+        except Exception:  # an unrepresentable input: no fingerprint, never an error in the agent
+            return None
         return hmac.new(self.run._key, material, hashlib.sha256).hexdigest()[:32]
 
     def __enter__(self) -> "ToolCall":
@@ -411,6 +420,20 @@ def tool(name: Optional[Union[str, Callable]] = None, *, kind: str = "function",
 
     def wrap(fn: Callable) -> Callable:
         label = name if isinstance(name, str) else getattr(fn, "__name__", "tool")
+
+        if inspect.iscoroutinefunction(fn):
+
+            @functools.wraps(fn)
+            async def ainner(*args: Any, **kwargs: Any) -> Any:
+                r = _current_run.get()
+                if r is None:
+                    return await fn(*args, **kwargs)
+                with r.tool(label, kind=kind, input={"args": args, "kwargs": kwargs} if (args or kwargs) else None, capture_content=capture_content) as call:
+                    out = await fn(*args, **kwargs)
+                    call.set_output(out)
+                    return out
+
+            return ainner
 
         @functools.wraps(fn)
         def inner(*args: Any, **kwargs: Any) -> Any:

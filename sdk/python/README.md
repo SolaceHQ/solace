@@ -1,47 +1,76 @@
 # Solace SDK for Python
 
-**Experimental · invite-only beta.** Not published to PyPI. The package is marked
-`Private :: Do Not Upload`, so PyPI refuses an accidental upload.
+**Version 0.1.0rc1 · experimental · invite-only beta.** Not published to PyPI. The package carries
+the `Private :: Do Not Upload` classifier, so PyPI refuses an accidental upload.
 
-The SDK sends your agent's runs to Solace: tool calls, statuses, timings, retries and failures. Solace
-reconstructs each run into an investigation with evidence-backed findings, the same way it does for
-OpenHands conversations.
+The SDK records what your agent does (runs, tool calls, statuses, timings, retries, failures) and
+sends it to Solace. Solace reconstructs each run into an investigation with evidence-backed findings,
+with the same analysis it applies to OpenHands conversations.
 
-- No runtime dependencies (standard library only). Python 3.9+.
+- **Works with any Python agent.** You instrument your own code: there is no dependency on OpenHands
+  or any agent framework, and no dedicated framework integration (see [Not supported](#not-supported-yet)).
+- **No runtime dependencies** (standard library only). Python 3.9+.
 - **Content capture is off by default.** Only structure is sent unless you opt in.
-- **Redaction is on by default** for anything you do capture. The server enforces your capture
-  settings and redacts again, so content you did not declare is never stored.
-- **Delivery is bounded and never blocks or raises in your code.** Every event that could not be
-  delivered is counted, logged and reported.
+- **What you do capture is redacted twice:** by the SDK before it leaves your process, and again by
+  the Solace server before storing. Both passes are pattern-based and are not a guarantee
+  ([Privacy and redaction](#privacy-and-redaction)).
+- **The SDK never blocks or raises into your code** because of delivery, and nothing is lost silently:
+  every event that is not delivered is counted by reason, logged and reported.
 
-The wire format is [`solace.ingest.v1`](../../docs/ingestion.md).
+Contents: [Install](#install) · [Keys](#authentication-ingestion-keys) · [Quick start](#quick-start) ·
+[Instrumenting an agent](#instrumenting-an-agent) · [API reference](#api-reference) ·
+[What is sent](#what-is-sent) · [Privacy and redaction](#privacy-and-redaction) ·
+[Delivery, errors and retries](#delivery-errors-and-retries) · [Options](#options) ·
+[Limits](#limits-provisional) · [Capabilities and limitations](#capabilities-and-limitations) ·
+[Develop](#develop)
 
 ## Install
 
+From a checkout of the Solace repository (the package is not on PyPI):
+
 ```bash
-pip install ./sdk/python          # from a checkout of the Solace repository
+pip install ./sdk/python
 ```
 
-## Get a key
+or build a wheel to install elsewhere:
 
-In the Solace workspace, open **SDK**, create a key and copy it (it is shown once). The SDK beta must
-be enabled for your workspace.
+```bash
+pip wheel --no-deps -w dist ./sdk/python      # dist/solace_sdk-0.1.0rc1-py3-none-any.whl
+```
 
-A key can only **add** events to that workspace. It cannot read anything. Revoke or rotate it on the
-same page.
+## Authentication: ingestion keys
+
+1. Open the Solace workspace and go to **SDK**. The beta must be enabled on the deployment and for
+   your workspace; otherwise the page says so.
+2. Create a key. The full key (`solace_ik_` followed by 43 characters) is shown **once**. Solace stores
+   only its SHA-256 hash and a short prefix.
+3. Give it to your agent through the environment:
 
 ```bash
 export SOLACE_INGEST_KEY=solace_ik_...
 export SOLACE_ENDPOINT=https://<your Solace deployment>
 ```
 
-## Use
+What a key can do:
+
+- It can only **add** events to its own workspace. It cannot read anything (`GET` is refused), and it
+  carries no workspace data in responses.
+- **Rotate** it on the SDK page: a new key with the same name is shown once above the key list, and the
+  old key stops working in the same step. Update `SOLACE_INGEST_KEY` wherever the agent runs.
+- **Revoke** it on the same page. Requests with a revoked key are refused (`401`).
+- A key stops working when its workspace is deleted (30 days after one of the workspace's browsers last
+  opened it; sending events does not keep a workspace alive).
+- At most 5 active keys per workspace.
+
+Treat a key like a password. The SDK redacts `solace_ik_…` strings from anything it captures.
+
+## Quick start
 
 ```python
 import subprocess
 import solace_sdk as solace
 
-solace.init()
+solace.init()                      # reads SOLACE_INGEST_KEY and SOLACE_ENDPOINT; capture off
 
 with solace.run("fix failing tests", agent="builder", model="my-model") as run:
     with run.tool("pytest", kind="shell", target="pytest -q") as call:
@@ -51,38 +80,123 @@ with solace.run("fix failing tests", agent="builder", model="my-model") as run:
     with run.tool("write_file", kind="file", target="config.yaml"):
         write_config()                            # an exception marks the call failed and is re-raised
 
-solace.shutdown()                                 # also runs at exit
+print(solace.flush())              # {'delivered': 6, 'pending': 0, 'dropped': 0}
+solace.shutdown()                  # also runs automatically at exit
 ```
 
-- **A run** ends `succeeded` when its block completes, `failed` when an exception escapes it, and
-  `cancelled` on `KeyboardInterrupt` or `asyncio.CancelledError`. You can also call
-  `run.start()` / `run.end(status, error=...)`. Only the first end counts.
-- **A tool call** (`run.tool(name, kind=..., target=..., input=...)`):
-  - `kind` is one of `function`, `shell`, `http`, `file`, `llm`, `other`. Use `shell` for commands, so
-    Solace reads exit codes and recognises test commands.
-  - Inside the block, set results with `call.set_exit_code(n)`, `call.set_timed_out()`,
-    `call.set_output(x)`, `call.reject("user" | "policy", reason)` or `call.fail(exc)`.
-- **Decorator:** `@solace.tool(kind="http")` records each call of a function as a tool call of the
-  current run. Outside a run, the function runs unrecorded.
-- **Other events:** `run.message(role, text)` (sent only when messages are captured) and
-  `run.error(exc, fatal=False)` for errors that are not one call's result.
+Open **SDK** in Solace: the run appears in the runs table and, once it ends, as an investigation.
+
+Two runnable examples (all tools simulated, deterministic):
+
+- [`examples/demo_agent.py`](examples/demo_agent.py): the smallest instrumented agent.
+- [`examples/custom_agent.py`](examples/custom_agent.py): a plain-Python agent with sync and `async`
+  decorated tools, a retried HTTP call, an LLM step, a message, a non-fatal error and opt-in capture
+  (`SOLACE_CAPTURE=inputs,outputs,errors,messages`).
+
+## Instrumenting an agent
+
+**Runs.** A run is one execution of your agent, from start to outcome.
+
+```python
+with solace.run("nightly triage", agent="triage-bot", model="my-model",
+                tags={"env": "staging", "repo": "billing-api"}, run_id=None) as run:
+    ...
+```
+
+- It ends `succeeded` when the block completes, `failed` when an exception escapes it, and `cancelled`
+  on `KeyboardInterrupt` or `asyncio.CancelledError`. The exception is always re-raised.
+- Without a `with` block: `run = solace.run(...).start()` and later `run.end("failed", error=exc)`.
+  Only the first end counts, also when several threads end the same run.
+- `agent` is the name Solace shows for the run ("triage-bot (Python SDK)"). Set a default for every run
+  with `solace.init(agent="triage-bot")`.
+- `run_id` defaults to a random id. Pass your own (up to 128 characters: letters, digits, `_ . : -`)
+  to correlate with your logs. Run ids are scoped to your workspace.
+- `tags`: up to 20 string pairs. Keys are lower-cased.
+
+**Tool calls**, as context managers:
+
+```python
+with run.tool("search", kind="http", target=url, input=params) as call:
+    response = http_get(url, params)
+    call.set_output(response.text)
+```
+
+- `kind` is one of `function`, `shell`, `http`, `file`, `llm`, `other`. Use `shell` for commands, so
+  Solace reads exit codes and recognises test commands.
+- Inside the block: `call.set_output(x)`, `call.set_exit_code(n)`, `call.set_timed_out()`,
+  `call.reject("user" | "policy", reason=None)`, `call.fail(exc=None, error_type=…, error_code=…,
+  message=…)`. An exception escaping the block marks the call failed (with its type and `errno` code)
+  and is re-raised.
+- A call is `failed` if it raised, was marked failed, exited non-zero or timed out; `rejected` if
+  rejected; otherwise `succeeded`.
+
+**Decorator**, for functions your agent calls as tools (sync or `async`):
+
+```python
+@solace.tool(kind="http")
+async def fetch(url: str) -> str: ...
+
+@solace.tool("read", kind="file")
+def read_file(path: str) -> str: ...
+```
+
+Each call inside a run is recorded with its arguments as input and its return value as output (both
+sent only when captured). `async` functions are awaited inside the call, so timing and exceptions are
+right. Outside a run, the function runs unrecorded.
+
+**Retries** need no extra code: when the same tool is called again on the same operation after a
+failure, Solace links the calls ("Retry of #3"). Without captured inputs it recognises "the same
+operation" by a per-run fingerprint ([What is sent](#what-is-sent)).
+
+**Other events:** `run.message(role, text)` for user/assistant/system/tool messages (sent only when
+messages are captured), and `run.error(exc=None, fatal=False, error_type=…, error_code=…,
+message=…)` for errors that are not one tool call's result.
+
+**Threads and asyncio.** The current run is a context variable: it follows `asyncio` tasks created
+inside the run. Several threads can record calls of the same run; sequence numbers stay unique and
+gapless. In a thread you start yourself, pass the run object (or use `run.tool` directly), because
+new threads do not inherit context variables.
+
+**Processes.** Each process needs its own `solace.init()`. A child created with `fork()` has no sender
+thread: its events stay pending and are reported as dropped (`shutdown`) when it exits.
+
+## API reference
+
+Module-level functions use one global client, created by `init()` (or lazily from the environment).
+
+| Function | Returns | |
+|---|---|---|
+| `init(api_key=None, endpoint=None, **options)` | `Client` | Configure the SDK. Calling it again flushes and replaces the previous client. Options: [Options](#options). |
+| `run(name, *, agent=None, model=None, tags=None, run_id=None)` | `Run` | Describe a run. Use as a context manager or call `start()`. |
+| `tool(name=None, *, kind="function", capture_content=None)` | decorator | Record each call of a sync or async function as a tool call of the current run. |
+| `current_run()` | `Run` or `None` | The run of the current context. |
+| `flush(timeout=10.0)` | `dict` | Send what is queued now. `{"delivered", "pending", "dropped"}` since the last flush. |
+| `stats()` | `dict` | Cumulative delivery statistics ([below](#observing-delivery)). |
+| `shutdown(timeout=5.0)` | `dict` | Flush, stop the sender, log a summary of any loss. Runs at exit. |
+| `get_client()` | `Client` | The global client. |
+| `redact(text, extra=())` | `str` | The built-in redaction, for your own use or tests. |
+
+Classes: `Client` (the same methods, for using several configurations side by side), `Run`
+(`start`, `end`, `tool`, `message`, `error`, `id`), `ToolCall`, `DeliveryError` (`kind`, `status`,
+`code`, `message`, passed to `on_error`), `SolaceDeliveryError` (raised by `flush()` with
+`strict=True`; `.result` holds the counts). Constants: `CATEGORIES`, `DROP_REASONS`, `REDACTED`,
+`__version__`.
+
+Programming errors (an unknown `kind`, a run status other than `succeeded`/`failed`/`cancelled`, an
+unknown capture category) raise `ValueError` immediately. Nothing else in the SDK raises into your code.
 
 ## What is sent
 
 By default, only structure:
 
-- run, tool and agent names;
-- kinds, timestamps, statuses, exit codes, timeouts;
+- run, tool and agent names, model, tags;
+- kinds, timestamps, statuses, exit codes, timeouts, rejections;
 - error **types** and **codes** (for example `PermissionError` / `EACCES`);
-- a **fingerprint** per call.
+- a **fingerprint** per call: an HMAC of the call's target and input under a random key that exists
+  only in your process for that run and is never sent. It lets Solace recognise retries without seeing
+  the operation.
 
-The fingerprint is an HMAC of the call's target and input under a random key that exists only for
-that run and is never sent. It lets Solace recognise retries of the same operation without seeing
-the operation.
-
-Not sent by default: inputs, call targets, outputs, messages and error messages.
-
-Opt in explicitly:
+Not sent by default: inputs, call targets, outputs, messages and error messages. Opt in explicitly:
 
 ```python
 solace.init(capture={"errors"})                   # error messages only
@@ -90,64 +204,99 @@ solace.init(capture_content=True)                 # inputs, outputs, errors and 
 with run.tool("lookup", input=query, capture_content=False): ...   # per call, capture can only be turned off
 ```
 
+Every batch declares what this process captures, and the server enforces the declaration: content in
+a category that was not declared is removed before storage, and a message event is refused unless
+messages were declared. So when a report says capture was off, no content is stored.
+
 Without captured content, Solace classifies failures from statuses, exit codes and error types. A
 generic error type (say `ValueError`) stays a generic "tool error". The report says what was not
 captured.
 
-### Redaction
+## Privacy and redaction
 
-Captured text (and names) pass through redaction before leaving the process. It covers:
+When you capture content, it is redacted in two passes:
 
-- `Bearer` / `Basic` credentials and passwords in URLs;
-- JWTs and PEM private keys;
-- AWS, GitHub, GitLab, Slack, Stripe, Google, OpenAI-style and Anthropic-style keys, and Solace keys;
-- `password=` / `"token": "…"` style pairs.
+1. **In the SDK, before sending.** On by default for captured text and for names. It removes common
+   secret formats: `Bearer`/`Basic` credentials, passwords in URLs, JWTs, PEM private keys; AWS, GitHub,
+   GitLab, Slack, Stripe, Google, OpenAI-style, Anthropic-style and Solace keys; `password=` /
+   `"token": "…"` style pairs. Your own redactors run after the built-in ones:
 
-Add your own redactors, which run after the built-in ones:
+   ```python
+   solace.init(capture_content=True, redactors=[lambda s: s.replace(CUSTOMER_ID, "[CUSTOMER]")])
+   ```
 
-```python
-solace.init(capture_content=True, redactors=[lambda s: s.replace(CUSTOMER_ID, "[CUSTOMER]")])
-```
+   If a redactor raises, the affected text is withheld (`[WITHHELD: redactor failed]`) and a warning is
+   logged once. `redact=False` turns the built-in patterns off (a warning is logged when capture is on).
+2. **On the Solace server, before storing.** The same patterns run again on every captured field and
+   every name, whatever the client did. Both implementations are tested against one shared case file
+   (`docs/ingest/redaction-cases.json`).
 
-Redaction is pattern-based and can miss secrets; keep capture off unless you need it.
-`redact=False` turns the built-in patterns off and logs a warning when capture is on.
+What this does **not** give you:
 
-Captured text is shortened to `max_content_chars` (default 4,000). A marker says how many characters
-were removed.
+- **No guarantee.** Both passes match known patterns. A secret in an unusual format, or personal data
+  that looks like ordinary text, can pass through both.
+- **No verification of the client.** Solace cannot confirm what the SDK removed (or whether it ran),
+  only what its own pass removed. Reports say this.
 
-## Delivery
+So keep capture off unless you need it, capture only the categories you need, turn it off for
+sensitive calls (`capture_content=False`), and add redactors for identifiers specific to you.
+Captured text is shortened to `max_content_chars` (default 4,000; up to 8,000), with a marker saying
+how much was removed.
+
+## Delivery, errors and retries
 
 - Events go into a bounded queue (`max_queue=10_000`). A background thread sends batches every
-  `flush_interval` seconds (default 10; never more often than the server asks) or as soon as 200 events
-  are waiting.
-- Network errors, 5xx and rate limiting are retried with exponential backoff (honouring `Retry-After`)
-  up to `max_retries` (default 3) times. Re-sending is safe: the server deduplicates by event id.
-- A refused key (401/403) or a deployment without ingestion stops sending for the process and logs an
-  **error**. A daily quota or a paused service suspends sending until the server's `Retry-After`.
+  `flush_interval` seconds (default 10, never more often than the server asks) or as soon as
+  `max_batch` (200) events are waiting.
+- **Ordering:** each run's events carry a sequence number assigned when they happen; Solace orders by
+  it, so batches can arrive in any order. A batch that is too large is split in order.
+- **Retries:** network errors, `5xx` and `429 RATE_LIMITED` are retried with exponential backoff and
+  jitter, honouring `Retry-After`, up to `max_retries` (default 3). Then the batch is dropped as
+  `retries_exhausted`.
+- **Idempotency:** every event has a unique id. Re-sending is safe: Solace acknowledges events it already
+  has as duplicates and stores nothing twice.
+- `flush()` waits up to its timeout and reports what is still `pending`. `shutdown()` (also at exit)
+  flushes for up to 5 seconds; what is still queued then is dropped as `shutdown` and logged.
 
-Nothing is dropped silently:
+### When Solace refuses
+
+| Response | What it means | What the SDK does | What to do |
+|---|---|---|---|
+| `401 UNAUTHENTICATED` | The key is missing, mistyped or revoked, or its workspace no longer exists. | Logs an **error**, stops sending for this process. Later events are dropped as `auth`. | Check `SOLACE_INGEST_KEY`, or create a new key. |
+| `404 INGEST_DISABLED` | SDK ingestion is not enabled on that deployment. The key was not checked. | Logs an **error**, stops sending. Events are dropped as `disabled`. | Check `SOLACE_ENDPOINT`. If it is right, that deployment does not accept SDK events. |
+| `403 INGEST_NOT_ENABLED` | The key is valid, but its workspace is not in the invite-only beta. | Logs an **error**, stops sending. Events are dropped as `disabled`. | Ask the Solace team to enable your workspace. |
+| `429 QUOTA_EXCEEDED`, `503 INGEST_PAUSED` | The workspace's daily quota, or the service's capacity, is used up. | Pauses until `Retry-After`; events in that time are dropped as `quota`. | Wait, or send less. |
+| `429 RATE_LIMITED`, `5xx`, network error | Temporary. | Retries with backoff. | Nothing, unless it persists. |
+| `413 PAYLOAD_TOO_LARGE` | The batch was too big. | Splits it; a single event that is still too large is dropped as `oversize`. | Capture less content per call. |
+| `200` with `rejected` entries | Some events were refused (invalid, run closed, quota, …). | Drops those events as `rejected`, logs the codes. | See the codes in [docs/ingestion.md](../../docs/ingestion.md). |
+
+### Observing delivery
 
 ```python
 solace.stats()
-# {'enabled': True, 'queued': 120, 'pending': 0, 'sent': 118, 'retries': 1,
+# {'enabled': True, 'endpoint': 'https://…', 'capture': {...}, 'process_id': '…',
+#  'queued': 120, 'pending': 0, 'sent': 118, 'duplicates': 0, 'requests': 3, 'failed_requests': 1,
+#  'retries': 1,
 #  'dropped': {'queue_full': 0, 'retries_exhausted': 0, 'rejected': 2, 'oversize': 0,
-#              'auth': 0, 'quota': 0, 'shutdown': 0},
-#  'dropped_total': 2, 'last_error': 'rejected: 200 INVALID_EVENT ...', ...}
-
-solace.flush()          # {'delivered': 118, 'pending': 0, 'dropped': 2} since the last flush
+#              'auth': 0, 'disabled': 0, 'quota': 0, 'shutdown': 0},
+#  'dropped_total': 2, 'last_error': 'rejected: 200 INVALID_EVENT …', 'last_error_at': …,
+#  'last_success_at': …, 'disabled': None, 'disabled_reason': None, 'disabled_message': None}
 ```
 
-- Warnings go to the `solace` logger: the first time each kind of loss happens, then at most one
-  summary a minute. `shutdown()` logs a final summary if anything was lost.
-- Callbacks: `on_error(DeliveryError)` for failed requests and `on_drop(reason, events)` for lost events.
+- `disabled` is the refusal code once sending stopped for good (`UNAUTHENTICATED`, `INGEST_DISABLED`,
+  `INGEST_NOT_ENABLED`); `disabled_reason` is `auth` or `disabled`; `disabled_message` says what to do.
+- The `solace` logger gets a warning the first time each kind of loss happens, then at most one summary
+  a minute. Refusals that stop sending are logged at **error** level.
+- Callbacks: `on_error(DeliveryError)` for failed requests, `on_drop(reason, events)` for lost events.
   Exceptions in callbacks are logged, never raised into your code.
 - `strict=True` makes `flush()` raise `SolaceDeliveryError` when anything was dropped or is still
-  pending. This is useful in tests and CI.
-- Each run's end event carries how many of its events were dropped. Solace also detects missing
-  sequence numbers on its side, so a crash or a lost end is visible in the report.
-
-If the queue fills, new events are dropped (`queue_full`), except a run's end event. That evicts the
-oldest other event, so completions still arrive.
+  pending. Useful in tests and CI.
+- Loss is also visible in Solace: each run's end event carries how many of its events were dropped, each
+  batch reports the process's drop counts (shown on the key), and Solace detects missing sequence
+  numbers, so a crash or a lost end shows in the report.
+- If the queue fills, new events are dropped (`queue_full`), except a run's end event, which evicts the
+  oldest other event so completions still arrive.
+- Without a key the SDK is disabled: one warning, `stats()["enabled"] is False`, nothing is recorded.
 
 ## Options
 
@@ -155,36 +304,51 @@ oldest other event, so completions still arrive.
 |---|---|---|
 | `api_key` | `$SOLACE_INGEST_KEY` | Without a key the SDK is disabled (one warning) and records nothing. |
 | `endpoint` | `$SOLACE_ENDPOINT` or `https://www.solace.fast` | Base URL of your Solace deployment. |
-| `capture_content` / `capture` | off | See above. |
+| `capture_content` / `capture` | off | `True`, or a set of `inputs`, `outputs`, `errors`, `messages`. |
 | `redact` / `redactors` | on / none | |
-| `max_content_chars` | 4000 | Up to 8000. |
+| `max_content_chars` | 4000 | 200 to 8000. |
 | `flush_interval`, `max_batch`, `max_queue` | 10 s, 200, 10,000 | |
 | `timeout`, `max_retries` | 10 s, 3 | Per request. |
-| `strict` | False | |
-| `on_error`, `on_drop` | None | |
+| `strict` | False | `flush()` raises on loss. |
+| `on_error`, `on_drop` | None | Delivery callbacks. |
 | `agent` | None | Default agent name for runs. |
 | `enabled` | True | False makes every call a no-op. |
 
 ## Limits (provisional)
 
-The beta's limits are provisional and may change. See [docs/ingestion.md](../../docs/ingestion.md).
+The beta's limits are provisional and may change. Details: [docs/ingestion.md](../../docs/ingestion.md).
 
-- 200 events and 512 KB per request;
+- 200 events and 512,000 bytes per request; 32,768 bytes per event;
 - 2,000 events per run;
 - 30 requests per minute per key;
-- 5,000 events and 5 MB stored per workspace;
-- 1,000 requests per workspace per day;
-- raw events kept 7 days; investigation reports kept 30 days.
+- 5,000 events and 5 MB stored per workspace; 1,000 requests per workspace per day;
+- raw events kept 7 days; SDK investigation reports kept 30 days;
+- events must be timestamped within the last 7 days and at most 24 hours ahead of the server's clock.
 
-## Your workspace
+## Capabilities and limitations
 
-Solace workspaces are anonymous and live in the browsers attached to them:
+### Supported
 
-- Agents sending events do **not** keep a workspace alive. It is deleted 30 days after one of its
-  browsers last opened it, together with its keys and runs.
-- To open it in another browser, or keep a way back in if cookies are cleared, create a transfer link
-  or a recovery code in **Settings › Browsers and recovery**. Whoever holds a valid link or code gets
-  the workspace.
+- Instrumenting any Python 3.9+ agent by hand: runs, tool calls (context manager or decorator, sync or
+  `async`), messages, errors, agent/model/tags, custom run ids.
+- Investigations built from SDK runs with the same analysis as OpenHands conversations: outcome,
+  findings with evidence and confidence, retries, timeline, limitations.
+- Opt-in content capture with two-pass redaction; server-side enforcement of capture declarations.
+- Bounded, non-blocking, idempotent delivery with retries and full loss accounting.
+- Write-only, rotatable, revocable keys; per-workspace isolation; quotas and retention.
+
+### Not supported (yet)
+
+- **No framework integrations.** There is no LangChain, LlamaIndex, CrewAI, AutoGen, OpenAI Agents SDK
+  or other integration; you call the SDK from your own code. The `llm` tool kind is a label, not an
+  automatic LLM-call capture.
+- **No sessions or conversations above runs.** A run is the unit. Group related runs with tags.
+- **No nested spans.** Tool calls inside tool calls are recorded as separate calls of the run, without a
+  parent link.
+- **No offline buffering.** Events live in memory; if the process is killed, queued events are lost (the
+  missing sequence numbers show in the report).
+- **No other languages.** Python only.
+- **Not on PyPI**, and the beta is invite-only.
 
 ## Develop
 
@@ -197,4 +361,7 @@ pytest
 
 The tests send to a local fake server that validates every request against the committed JSON Schema
 (`docs/ingest/solace.ingest.v1.schema.json`, generated from the server's contract). The repository's
-Playwright suite also runs `examples/demo_agent.py` against a real local Solace build.
+Playwright suite runs both examples against a real local production build of Solace, with ingestion
+enabled and with it disabled (`e2e/sdk.spec.ts`, `e2e/flag-off.spec.ts`).
+
+Changes: [CHANGELOG.md](CHANGELOG.md).

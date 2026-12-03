@@ -27,7 +27,14 @@ from ._version import SDK_NAME, __version__
 log = logging.getLogger("solace")
 
 SCHEMA = "solace.ingest.v1"
-DROP_REASONS = ("queue_full", "retries_exhausted", "rejected", "oversize", "auth", "quota", "shutdown")
+DROP_REASONS = ("queue_full", "retries_exhausted", "rejected", "oversize", "auth", "disabled", "quota", "shutdown")
+# Why sending stopped for good in this process. "auth": the key was refused. "disabled": ingestion is not
+# enabled (on the deployment, or for the key's workspace); the key itself was not the problem.
+_REFUSALS = {
+    "INGEST_DISABLED": ("disabled", "SDK ingestion is not enabled on the Solace deployment at {url}. Check SOLACE_ENDPOINT; if it is right, the deployment does not accept SDK events."),
+    "INGEST_NOT_ENABLED": ("disabled", "The key is valid, but its workspace is not in the invite-only SDK beta yet. Ask the Solace team to enable the workspace."),
+    "UNAUTHENTICATED": ("auth", "The ingestion key was refused: it is missing, mistyped or revoked, or its workspace no longer exists. Check SOLACE_INGEST_KEY, or create a new key in Solace (SDK page)."),
+}
 MAX_BODY_BYTES = 450_000  # below the server's 512,000-byte limit, leaving room for the envelope
 
 
@@ -35,7 +42,7 @@ MAX_BODY_BYTES = 450_000  # below the server's 512,000-byte limit, leaving room 
 class DeliveryError:
     """What went wrong with a request (passed to on_error)."""
 
-    kind: str  # "network", "http", "auth", "quota", "rejected"
+    kind: str  # "network", "http", "auth", "disabled", "quota", "rejected"
     status: Optional[int]
     code: Optional[str]
     message: str
@@ -93,7 +100,9 @@ class Transport:
         self._inflight = 0
         self._flush_requested = False
         self._closed = False
-        self._disabled: Optional[str] = None  # reason, once the server refused the key
+        self._disabled: Optional[str] = None  # error code, once the server refused this process for good
+        self._disabled_reason: Optional[str] = None  # "auth" or "disabled": the drop reason for later events
+        self._disabled_message: Optional[str] = None
         self._paused_until = 0.0  # quota / capacity pause
         self._min_interval = flush_interval
         self._last_send = 0.0
@@ -113,7 +122,7 @@ class Transport:
                 self._drop_locked("shutdown", [event])
                 return
             if self._disabled:
-                self._drop_locked("auth", [event])
+                self._drop_locked(self._disabled_reason or "auth", [event])
                 return
             if time.monotonic() < self._paused_until:
                 self._drop_locked("quota", [event])
@@ -224,7 +233,7 @@ class Transport:
         while True:
             if self._disabled:
                 with self._lock:
-                    self._drop_locked("auth", batch)
+                    self._drop_locked(self._disabled_reason or "auth", batch)
                 return
             status, payload, retry_after = self._post(self._envelope(batch))
             with self._lock:
@@ -237,15 +246,19 @@ class Transport:
             with self._lock:
                 self.stats.failed_requests += 1
             if status in (401, 403) or (status == 404 and code == "INGEST_DISABLED"):
-                self._record_error(DeliveryError("auth", status, code, message or "The key was refused."))
+                reason, advice = _REFUSALS.get(code or "", ("auth", "The server refused the ingestion key (HTTP {status}). Check SOLACE_INGEST_KEY."))
+                advice = advice.format(url=self.url, status=status)
+                self._record_error(DeliveryError(reason, status, code, advice))
                 with self._lock:
                     self._disabled = code or str(status)
-                    self._drop_locked("auth", batch)
+                    self._disabled_reason = reason
+                    self._disabled_message = advice
+                    self._drop_locked(reason, batch)
                     left = list(self._q)
                     self._q.clear()
                     if left:
-                        self._drop_locked("auth", left)
-                log.error("solace: ingestion refused (%s %s): %s. Sending is disabled for this process; check SOLACE_INGEST_KEY.", status, code, message)
+                        self._drop_locked(reason, left)
+                log.error("solace: %s %s: %s Sending is stopped for this process; later events are counted as dropped (%s).", status, code or "", advice, reason)
                 return
             if status == 413 and len(batch) > 1:
                 half = len(batch) // 2
@@ -377,6 +390,8 @@ class Transport:
                 "last_error_at": s.last_error_at,
                 "last_success_at": s.last_success_at,
                 "disabled": self._disabled,
+                "disabled_reason": self._disabled_reason,
+                "disabled_message": self._disabled_message,
             }
 
 

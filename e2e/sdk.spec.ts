@@ -134,6 +134,77 @@ test("the real Python SDK sends a run that is investigated the same way", async 
   await expect(page.locator("main")).not.toContainText("pytest -q");
 });
 
+test("a plain-Python agent (sync and async tools, retries, captured content) is attributed and redacted", async ({ page }) => {
+  await page.context().addCookies(cookies);
+  const bin = python();
+  test.skip(!bin, "Python 3.9+ is not available");
+  const out = execFileSync(bin!, ["sdk/python/examples/custom_agent.py"], {
+    env: { ...process.env, SOLACE_INGEST_KEY: key, SOLACE_ENDPOINT: "http://127.0.0.1:3200", SOLACE_CAPTURE: "inputs,outputs,errors,messages", DEMO_RUN_NAME: "custom agent run", PYTHONDONTWRITEBYTECODE: "1" },
+    encoding: "utf8",
+    timeout: 60_000,
+  });
+  const report = JSON.parse(out.trim().split("\n").pop()!);
+  expect(report.flush).toEqual({ delivered: 18, pending: 0, dropped: 0 });
+  expect(report.stats.dropped_total).toBe(0);
+  expect(report.stats.capture).toEqual({ inputs: true, outputs: true, errors: true, messages: true });
+
+  await page.goto("/app/sdk");
+  const row = page.getByTestId("run-row").filter({ hasText: "custom agent run" });
+  await expect(row).toContainText("Ended (failed)");
+  await expect(row).toContainText("research-bot");
+  await expect(row).toContainText("complete");
+  await row.getByRole("link", { name: "Open" }).click();
+  await expect(page.getByTestId("sdk-agent")).toHaveText("research-bot");
+  const timeline = page.getByTestId("timeline");
+  await expect(timeline).toContainText("fetch");
+  await expect(timeline).toContainText("Retry of");
+  await expect(timeline).toContainText("publish_report");
+  await timeline.locator("details").evaluateAll((all) => all.forEach((d) => ((d as HTMLDetailsElement).open = true)));
+  await expect(timeline).toContainText("Bearer [REDACTED]");
+  await expect(page.locator("main")).not.toContainText("sk-live-7d1e2f3a4b5c6d7e8f9a0b1c");
+  await expect(page.locator("main")).toContainText("redacted in two passes");
+  await expect(page.locator("main")).toContainText("again by the Solace server before storing");
+  await page.goto("/app/investigations");
+  await expect(page.locator("main")).toContainText("research-bot (Python SDK)");
+});
+
+test("rotating a key shows the new key once, invalidates the old key, and the new key works", async ({ page }) => {
+  await page.context().addCookies(cookies);
+  await page.goto("/app/sdk");
+  await expect(page.getByTestId("ingest-key")).toHaveCount(1);
+  await page.getByTestId("ingest-key").getByRole("button", { name: "Rotate" }).click();
+  // Regression: the new key used to vanish with the old key's row. It is shown above the list.
+  const shown = page.getByTestId("rotated-key");
+  await expect(shown).toContainText("the old key is revoked");
+  const value = shown.getByTestId("new-key-value");
+  await expect(value).toHaveText(/^solace_ik_[A-Za-z0-9_-]{43}$/);
+  const rotated = (await value.textContent())!;
+  expect(rotated).not.toBe(key);
+  const rows = page.getByTestId("ingest-key");
+  await expect(rows).toHaveCount(2);
+  await expect(rows.filter({ hasText: "Revoked" })).toHaveCount(1);
+  await expect(rows.filter({ hasText: "never used" })).toContainText(rotated.slice(0, 16));
+  await expect(rows.filter({ hasText: "never used" }).getByRole("button", { name: "Rotate" })).toBeVisible();
+
+  // Shown once: gone after a reload.
+  await page.reload();
+  await expect(page.getByTestId("rotated-key")).toHaveCount(0);
+  await expect(page.getByTestId("new-key-value")).toHaveCount(0);
+
+  const old = await page.request.post("/api/v1/ingest", { data: exampleBatch("run_old_key"), headers: { authorization: `Bearer ${key}` } });
+  expect(old.status()).toBe(401);
+  expect((await old.json()).error.code).toBe("UNAUTHENTICATED");
+  const fresh = await page.request.post("/api/v1/ingest", { data: exampleBatch("run_rotated_key"), headers: { authorization: `Bearer ${rotated}` } });
+  expect(fresh.status()).toBe(200);
+  expect((await fresh.json()).accepted).toBe(6);
+  await page.goto("/app/sdk");
+  await expect(page.getByTestId("run-row").filter({ hasText: "run_rotated_key" })).toHaveCount(1);
+  await expect(page.getByTestId("run-row").filter({ hasText: "run_old_key" })).toHaveCount(0);
+  await page.goto("/app/activity");
+  await expect(page.getByTestId("activity")).toContainText("Rotated ingestion key");
+  key = rotated;
+});
+
 test("another browser sees none of it; a revoked key is refused", async ({ page, browser }) => {
   await page.context().addCookies(cookies);
   const other = await (await browser.newContext()).newPage();

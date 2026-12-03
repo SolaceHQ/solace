@@ -187,6 +187,7 @@ export function normalizeSdk(meta: SdkRunMeta, stored: StoredSdkEvent[], opts: S
     title: meta.name ?? start?.name ?? null,
     executionStatus: end?.status ?? null,
     model: meta.model ?? start?.model ?? null,
+    agent: meta.agent ?? start?.agent ?? null,
     repository: null,
     createdAt: start?.ts ?? times[0] ?? null,
     updatedAt: times[times.length - 1] ?? null,
@@ -203,7 +204,10 @@ export function normalizeSdk(meta: SdkRunMeta, stored: StoredSdkEvent[], opts: S
   if (notCaptured === null) limitations.push("The SDK's content-capture settings were not recorded.");
   else if (notCaptured.length === 4) limitations.push("Content capture was off: inputs, outputs, messages and error messages were not sent. Failure categories rely on statuses, exit codes and error types only.");
   else if (notCaptured.length) limitations.push(`Not captured: ${notCaptured.join(", ")}. Findings that depend on them rely on statuses, exit codes and error types.`);
-  if (captured.length) limitations.push(`Captured text (${captured.join(", ")}) was redacted by the SDK before sending. Redaction is pattern-based and can miss secrets. Inputs and outputs longer than ${MAX_TEXT.toLocaleString("en-US")} characters are shortened.`);
+  if (captured.length)
+    limitations.push(
+      `Captured text (${captured.join(", ")}) was redacted in two passes, both by pattern matching: by the SDK before sending (on by default; a developer can turn it off, and Solace cannot confirm what the SDK removed), then again by the Solace server before storing. Pattern matching can miss secrets, so neither pass is a guarantee and the result has not been independently verified. Inputs and outputs longer than ${MAX_TEXT.toLocaleString("en-US")} characters are shortened.`,
+    );
   limitations.push(
     "A retry is inferred when the same tool runs again on the same operation after a failure, until it succeeds. Without captured inputs, the same operation is recognised by the SDK's per-run fingerprint. Intent is not recorded.",
     "Failure categories come from recorded fields (exit codes, timeouts, rejections, error types). Root causes are inferred from the order of events.",

@@ -1,17 +1,20 @@
 "use client";
-import { useActionState, useId, useState } from "react";
+import { createContext, useActionState, useContext, useId, useState, type ReactNode } from "react";
 import { Copy, KeyRound } from "lucide-react";
 import { createKeyAction, rotateKeyAction, type KeyState } from "@/lib/ingest/actions";
 import { PendingButton } from "./forms";
 
 /** The new key, shown once with a copy button. It is not stored anywhere readable. */
-function NewKey({ state }: { state: KeyState }) {
+function NewKey({ state, rotated = false }: { state: KeyState; rotated?: boolean }) {
   const [copied, setCopied] = useState(false);
   if (!state.secret) return null;
   return (
-    <div role="status" className="mt-4 rounded-md border border-accent-ring bg-accent-soft p-3" data-testid="new-key">
+    <div role="status" className="mt-4 rounded-md border border-accent-ring bg-accent-soft p-3" data-testid={rotated ? "rotated-key" : "new-key"}>
       <p className="flex items-center gap-2 text-[14px] font-medium text-accent-text">
-        <KeyRound className="size-4" strokeWidth={2} aria-hidden /> New key for &ldquo;{state.label}&rdquo;. Copy it now: it will not be shown again.
+        <KeyRound className="size-4 shrink-0" strokeWidth={2} aria-hidden />
+        {rotated
+          ? <>Rotated &ldquo;{state.label}&rdquo;: the old key is revoked. Copy the new key now: it will not be shown again.</>
+          : <>New key for &ldquo;{state.label}&rdquo;. Copy it now: it will not be shown again.</>}
       </p>
       <div className="mt-2 flex min-w-0 items-center gap-2">
         <code className="min-w-0 flex-1 break-all rounded bg-surface px-2 py-1.5 font-mono text-[13px] text-ink" data-testid="new-key-value">{state.secret}</code>
@@ -53,14 +56,32 @@ export function CreateKeyForm() {
   );
 }
 
-export function RotateKeyForm({ keyId }: { keyId: string }) {
+/**
+ * Rotation state lives above the key list, not in a row. Rotating revokes the old key, and the server
+ * re-render then removes that row's Rotate button; if the state lived in the row, the one-time secret
+ * would disappear with it. The provider stays mounted across re-renders, so the new key is shown once
+ * here, above the list.
+ */
+const RotateContext = createContext<((form: FormData) => void) | null>(null);
+
+export function KeyRotation({ children }: { children: ReactNode }) {
   const [state, action] = useActionState(rotateKeyAction, {});
+  return (
+    <RotateContext.Provider value={action}>
+      {state.error && <p role="alert" className="mt-3 text-[13px] text-danger" data-testid="rotate-error">{state.error}</p>}
+      <NewKey key={state.secret} state={state} rotated />
+      {children}
+    </RotateContext.Provider>
+  );
+}
+
+export function RotateKeyForm({ keyId }: { keyId: string }) {
+  const action = useContext(RotateContext);
+  if (!action) throw new Error("RotateKeyForm must be rendered inside <KeyRotation>");
   return (
     <form action={action}>
       <input type="hidden" name="keyId" value={keyId} />
-      {!state.secret && <PendingButton variant="secondary" pendingLabel="Rotating…">Rotate</PendingButton>}
-      {state.error && <p role="alert" className="mt-2 text-[13px] text-danger">{state.error}</p>}
-      <NewKey state={state} />
+      <PendingButton variant="secondary" pendingLabel="Rotating…">Rotate</PendingButton>
     </form>
   );
 }

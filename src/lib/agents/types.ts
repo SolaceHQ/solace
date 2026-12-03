@@ -99,7 +99,7 @@ export interface AgentReport {
   schema: "solace.agent-investigation.v1" | "solace.agent-investigation.v2";
   /** "solace-sdk": a run sent by a Solace SDK (solace.ingest.v1). */
   framework: "openhands" | "solace-sdk";
-  conversation: { id: string; title: string | null; executionStatus: string | null; model: string | null; repository: string | null; createdAt: string | null; updatedAt: string | null };
+  conversation: { id: string; title: string | null; executionStatus: string | null; model: string | null; repository: string | null; createdAt: string | null; updatedAt: string | null; /** The agent name the run reported (SDK runs only). */ agent?: string | null };
   summary: string;
   outcome?: { status: OutcomeStatus; text: string };
   rootCause?: RootCause | null;

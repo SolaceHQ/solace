@@ -2,15 +2,18 @@
 
 Redaction is on by default and runs on every string the SDK sends that could carry data (captured
 inputs, outputs, messages, error messages, call targets) and on names. It is pattern-based: it
-removes common secret formats but cannot recognise every secret, so content capture stays off by
-default and Solace's reports say that redaction can miss things.
+removes common secret formats but cannot recognise every secret. The Solace server applies the same
+patterns again before storing (src/lib/ingest/redact.ts), which is a second pass, not a verification:
+both can miss secrets. Content capture therefore stays off by default, and reports say so.
 """
 from __future__ import annotations
 
+import logging
 import re
 from typing import Callable, Iterable, Optional
 
 REDACTED = "[REDACTED]"
+WITHHELD = "[WITHHELD: redactor failed]"
 
 # (pattern, replacement). Replacements keep the structure (the key name, the scheme) and drop the secret.
 _PATTERNS: list[tuple[re.Pattern[str], str]] = [
@@ -43,6 +46,7 @@ _PATTERNS: list[tuple[re.Pattern[str], str]] = [
 ]
 
 Redactor = Callable[[str], str]
+log = logging.getLogger("solace")
 
 
 def redact(text: str, extra: Iterable[Redactor] = ()) -> str:
@@ -65,24 +69,44 @@ def shorten(text: str, limit: int) -> str:
 
 
 class Sanitizer:
-    """Applies the client's redaction and length settings to outgoing strings."""
+    """Applies the client's redaction and length settings to outgoing strings.
+
+    It never raises into the agent's code: a value whose repr() fails is replaced by a placeholder,
+    and if a custom redactor raises, the text is withheld entirely (it might still hold the secret
+    that redactor was meant to remove).
+    """
 
     def __init__(self, enabled: bool, extra: Iterable[Redactor], max_chars: int) -> None:
         self.enabled = enabled
         self.extra = tuple(extra)
         self.max_chars = max_chars
+        self._warned = False
 
-    def text(self, value: object, limit: Optional[int] = None) -> str:
-        s = value if isinstance(value, str) else repr(value)
-        if self.enabled:
-            s = redact(s, self.extra)
-        else:
+    def _apply(self, s: str) -> str:
+        try:
+            if self.enabled:
+                return redact(s, self.extra)
             for fn in self.extra:
                 s = fn(s)
-        return shorten(s, min(limit or self.max_chars, self.max_chars))
+            return s
+        except Exception as e:
+            if not self._warned:
+                self._warned = True
+                log.warning("solace: a custom redactor raised %s; affected text is withheld (sent as %s).", type(e).__name__, WITHHELD)
+            return WITHHELD
 
-    def name(self, value: str, limit: int) -> str:
+    def text(self, value: object, limit: Optional[int] = None) -> str:
+        if isinstance(value, str):
+            s = value
+        else:
+            try:
+                s = repr(value)
+            except Exception:
+                s = f"<unrepresentable {type(value).__name__}>"
+        return shorten(self._apply(s), min(limit or self.max_chars, self.max_chars))
+
+    def name(self, value: object, limit: int) -> str:
         """Names are structural but chosen by people: redact and cap, never empty."""
-        s = redact(value, self.extra) if self.enabled else value
+        s = self._apply(value if isinstance(value, str) else str(value))
         s = s.strip()[:limit]
         return s or "unnamed"

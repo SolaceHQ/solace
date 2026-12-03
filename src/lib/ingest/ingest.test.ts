@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { db, resetDbForTests } from "@/lib/db";
 import { resetThrottleForTests } from "@/lib/security/throttle";
-import { getInvestigation, listActivity } from "@/lib/workspace/service";
+import { getInvestigation, listActivity, listInvestigations, listSignals, sourceLabel } from "@/lib/workspace/service";
 import type { AgentReport } from "@/lib/agents/types";
 import { createKey, listKeys, revokeKey, rotateKey, authenticateKey, KeyLimitReached } from "./keys";
 import { handleIngest, resetIngestStateForTests } from "./service";
@@ -116,6 +116,45 @@ describe("keys: write-only, scoped, revocable", () => {
     expect(rotated.revoked.revokedAt).not.toBeNull();
     expect(rotated.key.label).toBe("deploy");
     expect(await authenticateKey(rotated.secret)).toMatchObject({ workspaceId: ws });
+  });
+
+  it("rotation regression: the old key stops working, the new key ingests, and rotation is atomic and single-use", async () => {
+    const { key: k, secret: oldSecret } = await createKey(ws, "release-bot");
+    expect((await post(oldSecret, envelope(failingRun("r-before")))).status).toBe(200);
+    const rotated = (await rotateKey(ws, k.id))!;
+    expect(rotated.secret).toMatch(/^solace_ik_[A-Za-z0-9_-]{43}$/);
+    expect(rotated.secret).not.toBe(oldSecret);
+    expect(rotated.key.id).not.toBe(k.id);
+    expect(rotated.key.prefix).toBe(rotated.secret.slice(0, 16));
+    expect(rotated.revoked.id).toBe(k.id);
+    // Old key invalidated: refused before anything is stored.
+    const refused = await post(oldSecret, envelope(failingRun("r-old")));
+    expect(refused.status).toBe(401);
+    expect(refused.body.error?.code).toBe("UNAUTHENTICATED");
+    // New key usable: accepted into the same workspace, attributed to the new key.
+    const ok = await post(rotated.secret, envelope(failingRun("r-new")));
+    expect(ok.status).toBe(200);
+    expect(ok.body.accepted).toBeGreaterThan(0);
+    const keys = await listKeys(ws);
+    const fresh = keys.find((x) => x.id === rotated.key.id)!;
+    expect(fresh.revokedAt).toBeNull();
+    expect(fresh.acceptedEvents).toBe(ok.body.accepted);
+    expect(keys.find((x) => x.id === k.id)!.revokedAt).not.toBeNull();
+    expect((await listRuns(ws)).map((r) => r.runId).sort()).toEqual(["r-before", "r-new"]);
+    // A revoked key cannot be rotated again, and concurrent rotations of one key issue one new key.
+    expect(await rotateKey(ws, k.id)).toBeNull();
+    const { key: k2 } = await createKey(ws, "ci");
+    const both = await Promise.all([rotateKey(ws, k2.id), rotateKey(ws, k2.id)]);
+    expect(both.filter(Boolean)).toHaveLength(1);
+    expect((await listKeys(ws)).filter((x) => x.label === "ci" && !x.revokedAt)).toHaveLength(1);
+  });
+
+  it("rotation works when the workspace is at its active-key limit (one out, one in)", async () => {
+    const keys = [];
+    for (let i = 0; i < 4; i++) keys.push((await createKey(ws, `k${i}`)).key); // plus the key from beforeEach: 5 active
+    const rotated = (await rotateKey(ws, keys[0].id))!;
+    expect(await authenticateKey(rotated.secret)).toMatchObject({ workspaceId: ws });
+    expect((await listKeys(ws)).filter((x) => !x.revokedAt)).toHaveLength(5);
   });
 
   it("at most five active keys per workspace", async () => {
@@ -298,6 +337,39 @@ describe("runs: completion, late events, investigations", () => {
     expect(rep.limitations.join(" ")).toContain("2 events never arrived (missing sequence numbers 3–4)");
     expect(rep.limitations.join(" ")).toContain("The SDK reported 2 events of this run dropped before delivery.");
     expect((await listKeys(ws))[0].lastDelivery).toMatchObject({ processId: "proc-12345", dropped: { queue_full: 2 }, sdk: "solace-python/0.1.0" });
+  });
+});
+
+describe("association: agents, runs and workspaces", () => {
+  it("the agent name a run reports is kept on its investigation, list and signals, labelled as an SDK run", async () => {
+    await post(key, envelope(failingRun("run-assoc")));
+    const [run] = await listRuns(ws);
+    expect(run).toMatchObject({ runId: "run-assoc", agent: "builder", name: "fix tests" });
+    const inv = (await getInvestigation(ws, run.investigationId!))!;
+    expect(inv.agentName).toBe("builder");
+    expect(inv.report!.conversation.agent).toBe("builder");
+    expect((await listInvestigations(ws))[0].agentName).toBe("builder");
+    expect((await listSignals(ws))[0].agentName).toBe("builder");
+    expect(sourceLabel("builder", "sdk")).toBe("builder (Python SDK)");
+    expect(sourceLabel(null, "sdk")).toBe("Python SDK");
+    expect(sourceLabel(null, "openhands")).toBe("Removed agent");
+  });
+
+  it("the same run id and event ids in two workspaces stay two separate runs", async () => {
+    const other = await newWorkspace();
+    const otherKey = (await createKey(other, "other")).secret;
+    const events = failingRun("shared-run-id");
+    expect((await post(key, envelope(events))).body.accepted).toBe(8);
+    const renamed = events.map((e) => ((e as Ev).type === "run.start" ? { ...e, name: "other workspace's run", agent: "other-agent" } : e));
+    const res = await post(otherKey, envelope(renamed));
+    expect(res.body).toMatchObject({ accepted: 8, duplicates: 0, rejected: [] }); // not conflicts: ids are per workspace
+    const [a] = await listRuns(ws);
+    const [b] = await listRuns(other);
+    expect(a).toMatchObject({ runId: "shared-run-id", agent: "builder", events: 8 });
+    expect(b).toMatchObject({ runId: "shared-run-id", agent: "other-agent", events: 8 });
+    expect(a.investigationId).not.toBe(b.investigationId);
+    expect(await getInvestigation(other, a.investigationId!)).toBeNull();
+    expect((await getInvestigation(ws, a.investigationId!))!.name).toBe("fix tests");
   });
 });
 

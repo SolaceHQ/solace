@@ -69,7 +69,13 @@ describe("SDK adapter: failures in the analysis' phrases, from recorded fields o
     const r = report(m, [...call("t", { exit_code: 1, output: "3 failed, 9 passed" }, 0, { kind: "shell", tool: "bash", target: "pytest -q" }), ev({ type: "message", role: "assistant", text: "tests fail" }, 2)]);
     expect(r.findings[0]).toMatchObject({ category: "test-failure", confidence: "high" });
     expect(r.timeline.at(-1)).toMatchObject({ type: "message", role: "assistant", text: "tests fail" });
-    expect(r.limitations.join(" ")).toContain("was redacted by the SDK before sending");
+    const text = r.limitations.join(" ");
+    expect(text).toContain("redacted in two passes");
+    expect(text).toContain("by the SDK before sending");
+    expect(text).toContain("again by the Solace server before storing");
+    expect(text).toContain("Solace cannot confirm what the SDK removed");
+    expect(text).toContain("neither pass is a guarantee");
+    expect(text).not.toMatch(/guaranteed to|fully redacted|verified redaction/i);
   });
 
   it("only kind=shell steps count as shell commands", () => {
