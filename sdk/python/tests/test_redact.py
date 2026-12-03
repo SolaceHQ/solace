@@ -1,41 +1,25 @@
+import json
+from pathlib import Path
+
 import pytest
 
 from solace_sdk import REDACTED, redact
 from solace_sdk._redact import Sanitizer, shorten
 
+# Shared with the server's redactor (src/lib/ingest/redact.test.ts), so the two cannot drift.
+CASES = json.loads((Path(__file__).resolve().parents[3] / "docs" / "ingest" / "redaction-cases.json").read_text())
 
-@pytest.mark.parametrize(
-    "text, secret",
-    [
-        ("Authorization: Bearer abcdefghijklmnopqrstuvwxyz", "abcdefghijklmnopqrstuvwxyz"),
-        ("curl -H 'Authorization: Basic dXNlcjpwYXNzd29yZA=='", "dXNlcjpwYXNzd29yZA=="),
-        ("postgres://app:s3cr3t-pw@db.internal:5432/x", "s3cr3t-pw"),
-        ("token eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0In0.dozjgNryP4J3jVmNHl0w5N", "eyJhbGciOiJIUzI1NiJ9"),
-        ("key AKIAIOSFODNN7EXAMPLE used", "AKIAIOSFODNN7EXAMPLE"),
-        ("gh token ghp_aBcDeFgHiJkLmNoPqRsTuVwXyZ0123456789", "ghp_aBcDeFgHiJkLmNoPqRsTuVwXyZ0123456789"),
-        ("sk-ant-api03-abcdefghijklmnopqrstuvwxyz012345", "abcdefghijklmnopqrstuvwxyz012345"),
-        ("stripe sk_live_abcdefghijklmnop1234", "sk_live_abcdefghijklmnop1234"),
-        ("slack xoxb-1234567890-abcdefghij", "xoxb-1234567890-abcdefghij"),
-        ("google AIzaSyA-abcdefghijklmnopqrstuvwxyz12345", "AIzaSyA-abcdefghijklmnopqrstuvwxyz12345"),
-        ("solace_ik_" + "Z" * 43, "Z" * 43),
-        ('{"password": "hunter2", "user": "me"}', "hunter2"),
-        ("DB_PASSWORD=hunter2 ./run", "hunter2"),
-        ("api_key: 'abc-123-def'", "abc-123-def"),
-        ("https://x.example/cb?access_token=abc123&ok=1", "abc123"),
-        ("-----BEGIN RSA PRIVATE KEY-----\nMIIEow\n-----END RSA PRIVATE KEY-----", "MIIEow"),
-    ],
-)
+
+@pytest.mark.parametrize("text, secret", CASES["removed"])
 def test_common_secret_formats_are_redacted(text, secret):
     out = redact(text)
     assert secret not in out
     assert REDACTED in out
 
 
-def test_structure_is_kept():
-    assert redact('{"password": "hunter2", "user": "me"}') == '{"password": "[REDACTED]", "user": "me"}'
-    assert redact("Bearer abcdefghijkl") == "Bearer [REDACTED]"
-    assert redact("Authorization: Bearer abcdefghijkl") == "Authorization: Bearer [REDACTED]"
-    assert redact("nothing secret here: ls -la /tmp") == "nothing secret here: ls -la /tmp"
+@pytest.mark.parametrize("text, expected", CASES["exact"])
+def test_structure_is_kept(text, expected):
+    assert redact(text) == expected
 
 
 def test_custom_redactors_run_after_the_builtins_and_can_be_used_alone():

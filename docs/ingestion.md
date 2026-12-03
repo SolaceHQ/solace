@@ -13,8 +13,9 @@ everything it sends against the same JSON Schema.
 
 ```
 agent code ─► Solace SDK ─► POST /api/v1/ingest ─► ingest_events ─► SDK adapter ─► NormalizedRun ─► buildReport() ─► investigation
-              (bounded queue,   (key, quotas,         (raw, 14 days)   (adapters/sdk.ts)                 (same as OpenHands)
-               redaction)        validation)
+              (bounded queue,   (limits, key, quotas,  (raw, 7 days)    (adapters/sdk.ts)                 (same as OpenHands)  (30 days)
+               redaction)        validation, capture
+                                 enforcement, redaction)
 ```
 
 SDK runs and OpenHands conversations become the same kind of investigation through the same
@@ -57,6 +58,9 @@ analysis. The OpenHands integration is unchanged; its reports are pinned byte fo
 | `capture` | `{ inputs, outputs, errors, messages }` booleans | What the sending process captures. Stored with each run and stated in its report. |
 | `delivery` | `{ process_id, sent_events?, dropped? }` | Optional. The process's cumulative delivery health: `dropped` counts by reason (`queue_full`, `retries_exhausted`, `rejected`, `oversize`, `auth`, `quota`, `shutdown`). Shown on the key in the dashboard. |
 | `events` | array, 1 to 200 | Each event is validated on its own. |
+
+The whole body may be nested at most 8 levels deep (the contract needs 4). Deeper bodies are refused
+with `INVALID_ENVELOPE` before any recursive processing.
 
 Unknown fields anywhere are ignored, never an error. Optional fields may be added within v1;
 anything else is a new version (`solace.ingest.v2`), and both would be accepted during a published
@@ -115,6 +119,9 @@ A batch may mix runs. Events need not arrive in order; they are ordered by `seq`
 - `rejected`: every event that was not stored, with its position, id and code. A 200 can contain
   rejections; SDKs count them as dropped (`rejected`). None is worth retrying unchanged.
 - `min_flush_interval_ms`: SDKs must not send more often than this.
+- `content_removed` (only when non-zero): content fields the server removed because the envelope's
+  `capture` did not declare them (see [Content capture and redaction](#content-capture-and-redaction)).
+  A correct SDK never causes this; it signals a client bug.
 
 Per-event rejection codes:
 
@@ -126,8 +133,9 @@ Per-event rejection codes:
 | `EVENT_ID_CONFLICT` | The `event_id` is already stored with different content. The first version is kept. |
 | `RUN_CLOSED` | The run ended more than 24 hours ago (see late events). |
 | `RUN_EVENT_LIMIT` | The run already holds 2,000 events. |
-| `WORKSPACE_EVENT_QUOTA` | The workspace stores 10,000 events (within retention). |
-| `WORKSPACE_STORAGE_QUOTA` | The workspace stores 10 MB of events (within retention). |
+| `WORKSPACE_EVENT_QUOTA` | The workspace stores 5,000 events (within retention). |
+| `WORKSPACE_STORAGE_QUOTA` | The workspace stores 5 MB of events (within retention). |
+| `CONTENT_NOT_DECLARED` | A `message` event, but the envelope's `capture.messages` is false. |
 
 ### Errors (whole request refused)
 
@@ -144,8 +152,8 @@ Same shape as the rest of the API: `{ "error": { "code", "message", "retryAfterS
 | `INVALID_JSON` | 400 | no | Body is not JSON. |
 | `INVALID_ENVELOPE` | 400 | no | Envelope fails validation (wrong `schema`, missing `capture`, no events, ...). |
 | `TOO_MANY_EVENTS` | 400 | no | More than 200 events. |
-| `RATE_LIMITED` | 429 | yes | Over 60 requests a minute with this key (per server instance). |
-| `QUOTA_EXCEEDED` | 429 | yes | The workspace used its 2,000 requests for the day (UTC). `Retry-After`: until midnight UTC. |
+| `RATE_LIMITED` | 429 | yes | Too many requests: over 120 a minute from this client, over 20 failed authentications in 10 minutes from this client (checked before any key lookup), or over 30 a minute with this key. All per server instance. |
+| `QUOTA_EXCEEDED` | 429 | yes | The workspace used its 1,000 requests for the day (UTC). `Retry-After`: until midnight UTC. |
 | `INGEST_PAUSED` | 503 | yes | The service's monthly request capacity or storage ceiling is used up. |
 | `INTERNAL` | 500 | yes | Unexpected server error. |
 
@@ -192,6 +200,17 @@ visible in the dashboard even when the SDK's logs are not.
   bearer and basic credentials, API keys, private keys, JWTs, passwords in URLs, cloud keys, and
   `password=` / `token=` style pairs. A developer can add a redactor; disabling redaction requires an
   explicit setting. Redaction is pattern-based and can miss secrets, and the report says so.
+- **The server enforces the declaration and redacts again.** It cannot verify what a client did, so it
+  does not trust it (`src/lib/ingest/sanitize.ts`):
+  - Content fields the envelope did not declare are removed before storage: `target` and `input`
+    unless `inputs`, `output` unless `outputs`, error `message` unless `errors`. The response counts
+    them (`content_removed`). A `message` event without `messages` declared is refused
+    (`CONTENT_NOT_DECLARED`). So a report that says capture was off really holds no content.
+  - Every content field that is kept, and every name (run, agent, model, tool, tag values), passes
+    through the same redaction patterns as the Python SDK (`src/lib/ingest/redact.ts`). Both
+    implementations are tested against one shared case file, `docs/ingest/redaction-cases.json`.
+  - A run's recorded capture is the union of what its batches declared, so the report's statement
+    covers every batch.
 - Content is shortened by the SDK (4,000 characters by default) before sending; the server's hard caps
   are in the event table above.
 - The report states what was and was not captured.
@@ -222,53 +241,111 @@ Nothing is dropped silently:
 
 ## Quotas and retention
 
-All values are provisional and configurable (`src/lib/ingest/limits.ts`).
+All values are **provisional**, deliberately conservative for an invite-only beta of at most about
+10 workspaces, and configurable (`src/lib/ingest/limits.ts`; environment variable in brackets).
 
-| Limit | Value | Enforced |
-|---|---|---|
-| Body / events per batch / event size | 512,000 B / 200 / 32,768 B | per request |
-| Events per run | 2,000 | durable |
-| Events stored per workspace | 10,000 | durable (counted within retention) |
-| Bytes stored per workspace | 10 MB | durable |
-| Requests per workspace per day (UTC) | 2,000 | durable (`ingest_usage`) |
-| Requests per key per minute | 60 | in memory, per server instance (burst only) |
-| Requests per month, whole service | 500,000 | durable (`ingest_global_usage`); then `INGEST_PAUSED` |
-| Events stored, whole service | 400,000 | count cached 60 s; then `INGEST_PAUSED` |
-| SDK flush interval | ≥ 10 s or 200 events | advertised in every response |
-| Raw event retention | 14 days after receipt | deleted in bounded batches by the ingest endpoint |
+| Scope | Limit | Value | Enforced |
+|---|---|---|---|
+| Per client, before any key lookup | Requests per minute (`SOLACE_INGEST_CLIENT_RPM`) | 120 | in memory, per instance |
+| Per client, before any key lookup | Failed authentications per 10 minutes (`SOLACE_INGEST_AUTH_FAILURES`) | 20; past it, keys are not looked up | in memory, per instance |
+| Per request | Body (`SOLACE_INGEST_MAX_BODY_BYTES`) / events (`SOLACE_INGEST_MAX_BATCH`) / one event (`SOLACE_INGEST_MAX_EVENT_BYTES`) | 512,000 B / 200 / 32,768 B | per request |
+| Per request | Nesting depth | 8 | per request |
+| Per request | Event timestamp window | 7 days back, 24 hours ahead | per event |
+| Per key | Requests per minute (`SOLACE_INGEST_KEY_RPM`) | 30 | in memory, per instance (burst only) |
+| Per workspace | Active keys (`SOLACE_INGEST_MAX_KEYS`) | 5 | durable |
+| Per run | Events (`SOLACE_INGEST_MAX_RUN_EVENTS`) | 2,000 | durable |
+| Per run | Late events after `run.end` (`SOLACE_INGEST_LATE_GRACE_HOURS`) | 24 hours, then `RUN_CLOSED` | durable |
+| Per workspace | Events stored (`SOLACE_INGEST_WORKSPACE_EVENTS`) | 5,000 | durable (counted within retention) |
+| Per workspace | Bytes stored (`SOLACE_INGEST_WORKSPACE_BYTES`) | 5 MB | durable |
+| Per workspace | Requests per UTC day (`SOLACE_INGEST_WORKSPACE_DAILY_REQUESTS`) | 1,000 | durable (`ingest_usage`) |
+| Whole service | Authenticated requests per UTC month (`SOLACE_INGEST_GLOBAL_MONTHLY_REQUESTS`) | 100,000 (10% of Vercel Hobby's invocations) | durable atomic counter; then `INGEST_PAUSED` |
+| Whole service | Events stored (`SOLACE_INGEST_GLOBAL_EVENTS`) | 50,000 until Neon's storage limit is confirmed | count cached 60 s per instance; then `INGEST_PAUSED` |
+| SDK | Flush interval (`SOLACE_INGEST_MIN_FLUSH_MS`) | at least 10 s, or 200 events | advertised in every response |
+| Retention | Raw events and run records (`SOLACE_INGEST_RETENTION_DAYS`) | 7 days after receipt | housekeeping |
+| Retention | SDK investigation reports (`SOLACE_SDK_REPORT_RETENTION_DAYS`) | 30 days after the report was first built | hidden at once, deleted by housekeeping |
 
-Reports (investigations) are kept with the workspace. Raw events and run records are deleted after
-retention, so a run can no longer be rebuilt after 14 days.
+**How approximate the in-memory limits are.** Per-instance limits multiply by the number of server
+instances, and the per-workspace and per-run quotas are checked, then inserted, so concurrent
+requests can overshoot by about one batch each. The durable caps bound the total regardless: storage
+can never exceed (invited workspaces × 5,000) events, and the global monthly counter is exact.
+
+**Retention is enforced in two ways:**
+
+- **Reads:** an SDK report past its retention is never shown (lists, the report page, signals,
+  overview), even before it is deleted.
+- **Deletion:** housekeeping (`src/lib/ingest/retention.ts`) deletes, in bounded batches:
+  - expired workspaces;
+  - raw events and run records past retention;
+  - SDK reports past retention, together with their run's remaining raw data, so a deleted report
+    can never be rebuilt;
+  - usage rows older than 90 days;
+  - used or expired transfer links.
+
+  It does **not** depend on ingest traffic. It runs after workspace page loads (scheduled after the
+  response is sent), after ingest requests, and when a workspace is created. Each server instance runs
+  it at most once per 10 minutes, repeating batches until done or 5 seconds have passed.
+
+  If the site has no visitors at all, nothing runs. Nothing is shown in that case either, and
+  deletion catches up on the next visit. A Vercel cron job would make deletion strictly periodic: it
+  is free on Hobby but changes production configuration, so it needs the owner's approval.
+
+OpenHands investigations are not affected by report retention. They are kept with the workspace, as
+before.
 
 **Workspace lifetime.** SDK ingestion **never** extends a workspace's lifetime. Only the workspace's
-browser does:
+browsers do:
 
-- Any visit by the browser that holds the workspace cookie slides the expiry (cookie and database) to
-  30 days from the visit. The database is updated at most once a day.
-- An orphaned workspace, whose browser is gone, expires 30 days after that browser's last visit,
-  however much its agents keep sending.
+- Any visit by a browser attached to the workspace slides the expiry (cookie and database) to 30 days
+  from the visit. The database is updated at most once a day per browser.
+- An orphaned workspace, whose browsers are all gone, expires 30 days after the last visit, however
+  much its agents keep sending. Attaching a browser with a link or code does not extend it either.
 - On expiry, its keys stop working (`UNAUTHENTICATED`) and everything is deleted.
 
-## Workspace recovery and transfer (decision)
+## Workspace recovery and transfer
 
-Solace keeps its anonymous model: no accounts, no email, no personal data. The design below is
-approved in principle but **not implemented in this beta**. It needs the owner's go-ahead because it
-changes how browsers are attached to workspaces.
+Solace keeps its anonymous model: no accounts, no email, no personal data. Implemented in
+`src/lib/workspace/sessions.ts`. The page is `/app/recover`; the controls are under **Settings ›
+Browsers and recovery**.
 
-- **Per-browser sessions:** a `workspace_sessions` table (hash, created, last seen, revoked) replaces the
-  single token per workspace. Existing cookies are migrated as the first session.
-- **Transfer link (primary):** an attached browser creates a single-use link valid for 15 minutes,
-  stored as a hash. Opening it attaches the new browser with its own cookie.
-- **Recovery code (opt-in backup):** a 128-bit code shown once and stored as a hash. Regenerating it
-  invalidates the old one.
-- **Protections:** `/app/recover` is rate-limited and protected by Turnstile. A visible activity entry
-  ("A new browser was attached") is added. Settings lists the attached browsers, with revoke and
-  "revoke all others".
-- **Holder model:** whoever holds a valid link or code holds the workspace, and the UI says exactly that.
-
-**Until then:** a beta workspace lives in one browser. If its cookie is lost, its keys keep working
-until the workspace expires (30 days after the browser's last visit), but its data cannot be viewed.
-The SDK page says this plainly.
+- **Browsers are sessions.** Each attached browser has its own random cookie token, stored as a SHA-256
+  hash in `workspace_sessions`.
+  - The first browser's session uses the same hash as `workspaces.token_hash`, so cookies issued before
+    this change keep working. The migration creates one for every existing workspace.
+  - A workspace created by the previous release during a rolling deploy is recognised by its own
+    token hash, and only while it has no sessions at all, so a revoked browser can never come back
+    that way.
+- **Transfer link (primary):**
+  - Created in Settings by an attached browser. Single use, valid 15 minutes.
+  - Creating a new link invalidates the previous unused one.
+  - The token is in the URL fragment (`/app/recover#t=…`). Browsers never send the fragment to a
+    server, so the token is not logged and does not leak in a `Referer` header.
+  - The recover page reads it, removes it from the address bar, and attaches only when the visitor
+    confirms.
+- **Recovery code (opt-in backup):**
+  - 140 random bits, shown once as seven groups of four Crockford base32 characters.
+  - Single use; creating a new code invalidates the old one.
+  - Typing is forgiving: case, spaces and dashes are ignored; O, I and L are read as 0, 1 and 1.
+- **Consumption is atomic.** A single conditional update marks a link or code used, so it attaches at
+  most one browser even when used concurrently. The attached browser gets a new token of its own; the
+  link or code is never a cookie.
+- **Protections:**
+  - Attempts are limited to 10 per 15 minutes per client and 500 overall.
+  - The form is checked by Turnstile when it is configured.
+  - Only hashes are stored.
+  - Every attach adds an activity entry ("A new browser was attached with a transfer link (Chrome on
+    macOS)"), and creating a link or code is recorded too.
+  - Settings lists the attached browsers, with **Revoke**, **Revoke all other browsers**, and **Detach
+    this browser** (only while another browser remains). A revoked browser's cookie stops working on
+    its next request.
+  - When the workspace's first browser is revoked, `workspaces.token_hash` is replaced by the hash of a
+    discarded random value, so even the previous release (after a rollback) cannot recognise it.
+- **A browser that already holds a workspace** is asked to confirm. On confirmation it leaves that
+  workspace, which stays with its other browsers or until it expires, and joins the new one. An
+  activity entry is added to both.
+- **Holder model:** whoever holds a valid link or code gets the workspace, and the interface says so
+  wherever links and codes are created or used.
+- Browser labels are coarse ("Chrome on macOS"), derived from the User-Agent when the browser is
+  attached. No IP address or full User-Agent is stored.
 
 ## Capacity and limits
 
@@ -278,14 +355,17 @@ Hosting constraints were verified on 2026-12-03 against Vercel's published Hobby
 - 4.5 MB request body;
 - Hobby is for **personal, non-commercial use only**.
 
-The binding constraint is invocations: every ingest request is one. The global monthly cap of 500,000
-leaves the site half the allowance.
+The binding constraint is invocations: every ingest request is one. The global monthly cap of 100,000
+uses at most 10% of the allowance. Requests refused before authentication (per-client limits, bad
+keys) are invocations too but are not counted by that cap. The per-client limits bound them per
+client, not across many clients, so a distributed flood is a platform-level concern (Vercel's
+firewall), not something the application can prevent.
 
 **Neon limits are not verified.** neon.com is blocked by this environment's network policy, so the
 free-plan storage and compute limits must be confirmed from the Neon console. The storage
-ceiling assumes about 1 KB per stored event with content off and 2–4 KB with content on, so
-400,000 events is about 0.4–1.6 GB. That may exceed a free plan; lower `SOLACE_INGEST_GLOBAL_EVENTS`
-accordingly.
+ceiling assumes about 1 KB per stored event with content off and 2–4 KB with content on, so the
+provisional 50,000 events is about 50–200 MB of raw events, plus reports (30 days). Confirm against
+Neon's actual limit before raising it.
 
 **Before any real production ingestion:**
 
@@ -296,8 +376,11 @@ accordingly.
 
 ## Data model
 
-All tables were added idempotently and are additive. `investigations.source` is new and `NULL` for
-OpenHands.
+All tables were added idempotently and are additive (`CREATE TABLE IF NOT EXISTS`, `ADD COLUMN IF NOT
+EXISTS`, an idempotent backfill). `investigations.source` is new and `NULL` for OpenHands. The
+migration is tested against the production schema of 381a8c9 (`src/lib/db/migration.test.ts`):
+existing rows unchanged, idempotent, existing cookies keep working, and the previous release's queries
+still work on the migrated database (rollback).
 
 | Table | Contents |
 |---|---|
@@ -306,5 +389,7 @@ OpenHands.
 | `ingest_events` | Raw events (validated, unknown fields stripped), unique on (workspace, event id), with a content hash |
 | `ingest_usage` | Requests, accepted/rejected events and bytes per workspace per UTC day |
 | `ingest_global_usage` | Requests per UTC month for the whole service |
+| `workspace_sessions` | One row per attached browser: token hash, how it was attached, coarse label, created / last seen / revoked |
+| `workspace_transfers` | Transfer links and recovery codes: hash, kind, expiry, used time |
 
-Deleting or expiring a workspace deletes its keys, runs, events and usage (`ON DELETE CASCADE`).
+Deleting or expiring a workspace deletes its sessions, transfers, keys, runs, events and usage (`ON DELETE CASCADE`).

@@ -12,20 +12,62 @@ configuration; the release procedure is in [release.md](release.md).
   2026-12-02. It is the rollback target for the next release.
 - Production environment variables are set by the owner in the Vercel dashboard.
 
-### What the SDK beta changes for the next deployment
+### What the next deployment changes
 
-Not deployed. Needs the owner's approval. See [ingestion.md](ingestion.md#capacity-and-limits).
+Not deployed. Needs the owner's approval. Details: [ingestion.md](ingestion.md#quotas-and-retention)
+(SDK beta, quotas, retention) and [ingestion.md](ingestion.md#workspace-recovery-and-transfer)
+(recovery).
 
-- **Schema:** additive only. There are new `ingest_*` tables, plus a nullable `source` column on
-  `investigations`. They are created at startup like the rest of the schema; existing rows are
-  untouched.
-- **Ingestion stays off** unless `SOLACE_INGEST_ENABLED=1` is set. Without it, `/api/v1/ingest`
-  answers `404 INGEST_DISABLED`, and the SDK page and its nav link are hidden.
-  `SOLACE_INGEST_WORKSPACES` lists the invited workspace ids.
-- **Behaviour change:** workspaces now expire 30 days after their browser **last** opened them, not
-  30 days after they were created. Ingestion never extends a workspace.
-- **Hobby plan:** Vercel's Hobby plan is for non-commercial use only. Neon's limits have not been
-  verified. Both must be checked before ingestion is enabled for real users.
+**No environment variable needs to be added, changed or removed.** Every new setting has a safe
+default, and ingestion stays off without `SOLACE_INGEST_ENABLED`.
+
+**Schema (applied automatically at startup).** The changes are additive, idempotent, and tested
+against the 381a8c9 schema (`src/lib/db/migration.test.ts`):
+
+- new tables `ingest_keys`, `ingest_runs`, `ingest_events`, `ingest_usage`, `ingest_global_usage`,
+  `workspace_sessions`, `workspace_transfers`;
+- a nullable `investigations.source` column;
+- a partial index on SDK investigations;
+- a backfill that gives every existing workspace's browser its first session, using the same cookie
+  hash, so existing cookies keep working.
+
+No existing column, constraint or row is changed.
+
+The first cold starts of a new deployment run it. If two start at once, one request can fail with
+a duplicate-type error from `CREATE TABLE IF NOT EXISTS`; the next request retries and succeeds.
+
+**Behaviour changes for existing users (with the flag unset):**
+
+1. **Sliding expiry.** Workspaces expire 30 days after any of their browsers last opened them, not 30
+   days after the last write. Ingestion never extends a workspace.
+2. **Recovery and transfer.**
+   - Settings gains **Browsers and recovery**: attached browsers, transfer links, recovery codes,
+     revoke.
+   - There is a new page, `/app/recover`.
+   - Turnstile protects it if Turnstile is configured.
+3. **Housekeeping.** It runs after workspace page loads (at most every 10 minutes per instance, after
+   the response is sent). It deletes expired workspaces and data past retention.
+4. **Ingestion stays off.**
+   - `/api/v1/ingest` answers `404 INGEST_DISABLED` before any other work.
+   - The SDK nav link is hidden, and `/app/sdk` shows only "Not enabled on this deployment".
+   - Every SDK server action does nothing.
+   - This is tested against a server configured like production (`e2e/flag-off.spec.ts`,
+     `src/lib/ingest/actions.test.ts`).
+
+**Rollback to 381a8c9 is safe.**
+
+- The old release ignores the new tables and column, and its queries run unchanged on the migrated
+  database (tested).
+- After a rollback, browsers attached with a link or code (not the first browser) lose access, because
+  the old release only knows the first browser's cookie.
+- A first browser that was revoked stays revoked: its hash is retired.
+
+**Before ingestion is ever enabled** (separate approval):
+
+- confirm Neon's plan limits;
+- decide whether the Hobby plan's non-commercial terms fit;
+- review the provisional limits;
+- then set `SOLACE_INGEST_ENABLED=1` and `SOLACE_INGEST_WORKSPACES` (the invited workspace ids).
 
 ## Production environment variables
 
@@ -149,7 +191,9 @@ Not set in solace-new yet (as of 2026-12-02). When the owner approves the first 
 
 Solace launches without accounts. Every visitor can open the workspace; agent connections and
 investigations are stored in an anonymous workspace tied to the browser by a random, HttpOnly cookie
-(only its SHA-256 is stored). Workspaces unused for 30 days are deleted with everything in them.
+(only its SHA-256 is stored). More browsers can be attached with a single-use transfer link or a
+recovery code (Settings › Browsers and recovery). Workspaces none of whose browsers has visited for
+30 days are deleted with everything in them.
 Without `DATABASE_URL`, a Vercel deployment still serves the public site, the example investigation
 and the on-chain tools, but connecting an agent says workspaces are not available yet.
 

@@ -163,6 +163,7 @@ export const REJECTION_CODES = [
   "RUN_EVENT_LIMIT",
   "WORKSPACE_EVENT_QUOTA",
   "WORKSPACE_STORAGE_QUOTA",
+  "CONTENT_NOT_DECLARED",
 ] as const;
 export type RejectionCode = (typeof REJECTION_CODES)[number];
 
@@ -184,6 +185,11 @@ export interface IngestResult {
   rejected: Rejection[];
   /** The SDK should not send more often than this. */
   min_flush_interval_ms: number;
+  /**
+   * Content fields the server removed because the envelope's `capture` did not declare them (present
+   * only when non-zero). A correct SDK never sends undeclared content, so this signals a client bug.
+   */
+  content_removed?: number;
 }
 
 /** Request-level error codes (non-200), in the same shape as the rest of the API: { error: { code, message, retryAfterSeconds? } }. */

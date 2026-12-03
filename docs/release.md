@@ -76,6 +76,14 @@ existing preview deployment: it was built with Preview variables.
 
 - [ ] `/`, `/pricing`, `/app`, `/app/connect`, `/app/investigations/example`, `/chain` and `/docs` load (200).
 - [ ] `/api/v1/health` and `/api/v1/network` answer with JSON. An old URL such as `/login` redirects to `/app`.
+- [ ] SDK ingestion is off: `POST /api/v1/ingest` answers `404` with `INGEST_DISABLED`, the workspace
+      navigation has no **SDK** link, and `/app/sdk` says "Not enabled on this deployment".
+- [ ] An existing workspace (a browser that used production before the release) still opens with its
+      data, and **Settings** lists it under **Browsers and recovery** as the browser that created it.
+- [ ] `/app/recover` loads. In a test workspace, a transfer link attaches a second private window
+      once, and a second use is refused. Delete the test workspace afterwards.
+- [ ] Neon shows the new tables (`workspace_sessions`, `workspace_transfers`, `ingest_*`) and
+      `workspace_sessions` has one row per existing workspace.
 - [ ] The domain is public: it answers without a Vercel login (Deployment Protection covers only preview URLs).
 - [ ] In a fresh private window: opening `/app` and reading stores nothing. Connecting OpenHands with a
       deliberately wrong key is rejected and saves nothing. No API key appears in any page or response.

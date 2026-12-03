@@ -4,6 +4,7 @@ import { decryptSecret, encryptSecret, newId } from "@/lib/security/crypto";
 import { fetchEvents, getConversation, listConversations, OpenHandsError, verifyConnection, type AuthHeader, type Connection, type Conversation } from "@/lib/agents/openhands";
 import { reconstructConversation } from "@/lib/agents/reconstruct";
 import type { AgentReport, Finding, Severity } from "@/lib/agents/types";
+import { ingestLimits } from "@/lib/ingest/limits";
 
 /**
  * Workspace data. Every query is scoped to the caller's anonymous workspace id (from its cookie). Nothing here invents data:
@@ -11,7 +12,7 @@ import type { AgentReport, Finding, Severity } from "@/lib/agents/types";
  */
 
 // ---------------- activity ----------------
-export type ActivityKind = "agent-connected" | "agent-verified" | "agent-failed" | "agent-removed" | "investigation-created" | "investigation-failed" | "ingest-key-created" | "ingest-key-revoked";
+export type ActivityKind = "agent-connected" | "agent-verified" | "agent-failed" | "agent-removed" | "investigation-created" | "investigation-failed" | "ingest-key-created" | "ingest-key-revoked" | "browser-attached" | "browser-revoked" | "transfer-created";
 export interface Activity {
   id: string;
   kind: ActivityKind;
@@ -198,6 +199,15 @@ export type InvestigationStatus = "completed" | "failed";
 /** Where an investigation's events came from: an OpenHands connection, or runs sent by a Solace SDK. */
 export type InvestigationSource = "openhands" | "sdk";
 /** Who an investigation belongs to, for lists: the connection's name, or the SDK. */
+/**
+ * SDK reports past their maximum age (SOLACE_SDK_REPORT_RETENTION_DAYS) are never shown, even before
+ * housekeeping deletes them (lib/ingest/retention.ts). OpenHands investigations are unaffected.
+ */
+function visible(alias: string): string {
+  const days = Math.max(1, Math.floor(ingestLimits().reportRetentionDays));
+  return `(${alias}.source IS DISTINCT FROM 'sdk' OR ${alias}.created_at >= now() - interval '${days} days')`;
+}
+
 export const sourceLabel = (agentName: string | null, source: InvestigationSource) => agentName ?? (source === "sdk" ? "Python SDK" : "Removed agent");
 export interface InvestigationSummary {
   id: string;
@@ -239,14 +249,14 @@ const toSummary = (r: InvRow): InvestigationSummary => ({
 
 export async function listInvestigations(workspaceId: string, limit = 200): Promise<InvestigationSummary[]> {
   const rows = await (await db()).query<InvRow>(
-    "SELECT i.id, i.name, i.source, i.agent_id, a.name AS agent_name, i.source_ref, i.status, i.execution_status, NULL AS report, i.error, i.events_count, i.findings_count, i.max_severity, i.created_at, i.updated_at FROM investigations i LEFT JOIN agents a ON a.id = i.agent_id WHERE i.workspace_id = $1 ORDER BY i.updated_at DESC LIMIT $2",
+    `SELECT i.id, i.name, i.source, i.agent_id, a.name AS agent_name, i.source_ref, i.status, i.execution_status, NULL AS report, i.error, i.events_count, i.findings_count, i.max_severity, i.created_at, i.updated_at FROM investigations i LEFT JOIN agents a ON a.id = i.agent_id WHERE i.workspace_id = $1 AND ${visible("i")} ORDER BY i.updated_at DESC LIMIT $2`,
     [workspaceId, limit],
   );
   return rows.map(toSummary);
 }
 
 export async function getInvestigation(workspaceId: string, id: string): Promise<Investigation | null> {
-  const [r] = await (await db()).query<InvRow>("SELECT i.*, a.name AS agent_name FROM investigations i LEFT JOIN agents a ON a.id = i.agent_id WHERE i.id = $1 AND i.workspace_id = $2", [id, workspaceId]);
+  const [r] = await (await db()).query<InvRow>(`SELECT i.*, a.name AS agent_name FROM investigations i LEFT JOIN agents a ON a.id = i.agent_id WHERE i.id = $1 AND i.workspace_id = $2 AND ${visible("i")}`, [id, workspaceId]);
   if (!r) return null;
   const report = typeof r.report === "string" ? (JSON.parse(r.report) as AgentReport) : r.report;
   return { ...toSummary(r), report };
@@ -306,7 +316,7 @@ const SEV: Record<Severity, number> = { high: 0, medium: 1, low: 2 };
 /** Signals are findings from stored investigations, most severe and most recent first. */
 export async function listSignals(workspaceId: string, limit = 100): Promise<Signal[]> {
   const rows = await (await db()).query<InvRow>(
-    "SELECT i.*, a.name AS agent_name FROM investigations i LEFT JOIN agents a ON a.id = i.agent_id WHERE i.workspace_id = $1 AND i.findings_count > 0 ORDER BY i.updated_at DESC LIMIT 200",
+    `SELECT i.*, a.name AS agent_name FROM investigations i LEFT JOIN agents a ON a.id = i.agent_id WHERE i.workspace_id = $1 AND i.findings_count > 0 AND ${visible("i")} ORDER BY i.updated_at DESC LIMIT 200`,
     [workspaceId],
   );
   const out: Signal[] = [];
@@ -328,7 +338,7 @@ export async function overviewMetrics(workspaceId: string): Promise<Overview> {
   const d = await db();
   const [a] = await d.query<{ n: string | number }>("SELECT count(*) AS n FROM agents WHERE workspace_id = $1 AND status = 'connected'", [workspaceId]);
   const [i] = await d.query<{ n: string | number; e: string | number | null; f: string | number }>(
-    "SELECT count(*) AS n, coalesce(sum(events_count), 0) AS e, count(*) FILTER (WHERE max_severity IN ('high', 'medium')) AS f FROM investigations WHERE workspace_id = $1 AND status = 'completed'",
+    `SELECT count(*) AS n, coalesce(sum(events_count), 0) AS e, count(*) FILTER (WHERE max_severity IN ('high', 'medium')) AS f FROM investigations WHERE workspace_id = $1 AND status = 'completed' AND ${visible("investigations")}`,
     [workspaceId],
   );
   return { agentsObserved: Number(a.n), investigations: Number(i.n), eventsReconstructed: Number(i.e ?? 0), flaggedExecutions: Number(i.f) };

@@ -145,4 +145,39 @@ export const SCHEMA: string[] = [
     month TEXT PRIMARY KEY,
     requests BIGINT NOT NULL DEFAULT 0
   )`,
+  `CREATE INDEX IF NOT EXISTS investigations_sdk_age ON investigations(created_at) WHERE source = 'sdk'`,
+
+  // ---- Browsers attached to a workspace (recovery and transfer, lib/workspace/sessions.ts). Additive:
+  // `workspaces.token_hash` stays and keeps naming the workspace's first browser, so existing cookies
+  // keep working, and a rollback to code without sessions still recognises that browser.
+  `CREATE TABLE IF NOT EXISTS workspace_sessions (
+    id TEXT PRIMARY KEY,
+    workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+    token_hash TEXT NOT NULL UNIQUE,
+    via TEXT NOT NULL,
+    label TEXT,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    last_seen_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    revoked_at TIMESTAMPTZ
+  )`,
+  `CREATE INDEX IF NOT EXISTS workspace_sessions_workspace ON workspace_sessions(workspace_id)`,
+  // Backfill: every existing workspace's browser becomes its first session, with the same token hash.
+  // Idempotent (deterministic id), so it is safe on every start and for workspaces created by older code.
+  `INSERT INTO workspace_sessions (id, workspace_id, token_hash, via, created_at, last_seen_at)
+     SELECT 'wss_' || w.id, w.id, w.token_hash, 'original', w.created_at, w.last_seen_at FROM workspaces w
+      WHERE NOT EXISTS (SELECT 1 FROM workspace_sessions s WHERE s.workspace_id = w.id)
+     ON CONFLICT DO NOTHING`,
+  // Single-use transfer links (15 minutes) and opt-in recovery codes. Only SHA-256 hashes are stored.
+  `CREATE TABLE IF NOT EXISTS workspace_transfers (
+    id TEXT PRIMARY KEY,
+    workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+    kind TEXT NOT NULL,
+    token_hash TEXT NOT NULL UNIQUE,
+    created_by TEXT,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    expires_at TIMESTAMPTZ,
+    used_at TIMESTAMPTZ,
+    used_by TEXT
+  )`,
+  `CREATE INDEX IF NOT EXISTS workspace_transfers_workspace ON workspace_transfers(workspace_id, kind)`,
 ];

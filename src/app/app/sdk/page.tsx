@@ -180,9 +180,10 @@ solace.shutdown()  # flushes; logs anything that could not be delivered`}</pre>
 
         <Card title="Where your data lives">
           <p className="text-[13.5px] text-ink-2">
-            This workspace is anonymous and lives in this browser. Agents sending events do not keep it alive: it is deleted {WORKSPACE_DAYS} days after this browser last opened it,
-            together with its keys and runs. If this browser&rsquo;s cookie is lost, keys keep working until then, but the data cannot be viewed (there is no recovery yet). Raw events are kept
-            {" "}{lim.retentionDays} days; investigations stay with the workspace.
+            This workspace is anonymous and lives in the browsers attached to it. Agents sending events do not keep it alive: it is deleted {WORKSPACE_DAYS} days after one of its
+            browsers last opened it, together with its keys and runs. To keep a way back in if this browser&rsquo;s cookies are cleared, create a recovery code or attach another browser in{" "}
+            <Link href="/app/settings#browsers" className="tap inline-block whitespace-nowrap font-medium text-accent-text hover:underline">Settings</Link>. Raw events are kept {lim.retentionDays} days; SDK investigation reports
+            {" "}{lim.reportRetentionDays} days.
           </p>
         </Card>
       </div>

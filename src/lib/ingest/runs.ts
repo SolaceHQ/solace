@@ -105,6 +105,8 @@ export async function buildRunInvestigation(workspaceId: string, runId: string):
      SELECT claim.investigation_id, $1, NULL, 'sdk', $2, $4, 'completed', $5, $6, $7, $8, $9 FROM claim
      ON CONFLICT (id) DO UPDATE SET name = EXCLUDED.name, execution_status = EXCLUDED.execution_status, report = EXCLUDED.report,
        events_count = EXCLUDED.events_count, findings_count = EXCLUDED.findings_count, max_severity = EXCLUDED.max_severity, updated_at = now()
+       -- Only ever this workspace's own SDK report for this run, whatever the id.
+       WHERE investigations.workspace_id = EXCLUDED.workspace_id AND investigations.source = 'sdk' AND investigations.source_ref = EXCLUDED.source_ref
      RETURNING id`,
     [workspaceId, runId, version, name, report.conversation.executionStatus, JSON.stringify(report), report.stats.events, report.findings.length, report.findings[0]?.severity ?? null],
   );

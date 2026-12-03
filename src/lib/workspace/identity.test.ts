@@ -16,6 +16,7 @@ vi.mock("react", async (orig) => ({ ...(await orig<typeof import("react")>()), c
 
 const { db, resetDbForTests } = await import("@/lib/db");
 const { resetThrottleForTests } = await import("@/lib/security/throttle");
+const { resetHousekeepingForTests } = await import("@/lib/ingest/retention");
 const { currentWorkspace, deleteCurrentWorkspace, ensureWorkspace, WORKSPACE_COOKIE, WorkspaceLimit } = await import("./identity");
 const { addAgent, getAgent, listAgents, MAX_AGENTS_PER_WORKSPACE, AgentLimitReached } = await import("./service");
 
@@ -25,6 +26,7 @@ beforeEach(async () => {
   vi.stubEnv("SOLACE_CLIENT_IP_HEADER", "x-real-ip");
   await resetDbForTests();
   resetThrottleForTests();
+  resetHousekeepingForTests();
   jar.clear();
   requestHeaders = new Headers({ host: "localhost:3000", "x-real-ip": "203.0.113.7" });
 });
@@ -49,10 +51,11 @@ describe("anonymous workspaces", () => {
   it("a visit by the workspace's browser extends its expiry at most once a day; nothing else does", async () => {
     const ws = await ensureWorkspace();
     const d = await db();
-    await d.query("UPDATE workspaces SET last_seen_at = now() - interval '2 hours', expires_at = now() + interval '3 days' WHERE id = $1", [ws.id]);
+    await d.query("UPDATE workspaces SET expires_at = now() + interval '3 days' WHERE id = $1", [ws.id]);
+    await d.query("UPDATE workspace_sessions SET last_seen_at = now() - interval '2 hours' WHERE workspace_id = $1", [ws.id]);
     const recent = await currentWorkspace();
     expect(new Date(recent!.expiresAt).getTime() - Date.now()).toBeLessThan(4 * 86_400_000);
-    await d.query("UPDATE workspaces SET last_seen_at = now() - interval '2 days' WHERE id = $1", [ws.id]);
+    await d.query("UPDATE workspace_sessions SET last_seen_at = now() - interval '2 days' WHERE workspace_id = $1", [ws.id]);
     const visited = await currentWorkspace();
     expect(new Date(visited!.expiresAt).getTime() - Date.now()).toBeGreaterThan(29 * 86_400_000);
   });

@@ -6,12 +6,14 @@ import { DatabaseNotConfigured } from "@/lib/db";
 import { throttle } from "@/lib/security/throttle";
 import { currentWorkspace, ensureWorkspace, WorkspaceLimit } from "@/lib/workspace/identity";
 import { logActivity, shortName } from "@/lib/workspace/service";
-import { createKey, KeyLimitReached, revokeKey, rotateKey, workspaceInvited } from "./keys";
+import { createKey, ingestEnabled, KeyLimitReached, revokeKey, rotateKey, workspaceInvited } from "./keys";
 import { buildRunInvestigation } from "./runs";
 
 /**
  * SDK actions, all from the workspace's own browser (cookie). Keys are shown once, in the action's
- * response, and never stored in a readable form. Every action is scoped to the caller's workspace.
+ * response, and never stored in a readable form. Every action is scoped to the caller's workspace,
+ * and every action does nothing unless SDK ingestion is enabled on this deployment (server actions can
+ * be called directly, so hiding their forms is not enough).
  */
 export interface KeyState {
   error?: string;
@@ -26,6 +28,7 @@ const str = (f: FormData, k: string) => (typeof f.get(k) === "string" ? (f.get(k
 
 /** Start a workspace for this browser (so it has an id to be invited with). */
 export async function startWorkspaceAction(): Promise<void> {
+  if (!ingestEnabled()) redirect("/app/sdk");
   try {
     await ensureWorkspace();
   } catch (e) {
@@ -66,6 +69,7 @@ export async function rotateKeyAction(_: KeyState, form: FormData): Promise<KeyS
 }
 
 export async function revokeKeyAction(form: FormData): Promise<void> {
+  if (!ingestEnabled()) redirect("/app/sdk");
   const ws = await currentWorkspace();
   if (ws) {
     const k = await revokeKey(ws.id, str(form, "keyId"));
@@ -77,6 +81,7 @@ export async function revokeKeyAction(form: FormData): Promise<void> {
 
 /** Build (or rebuild) the investigation of a run now, also for runs without an end. */
 export async function investigateRunAction(form: FormData): Promise<void> {
+  if (!ingestEnabled()) redirect("/app/sdk");
   const ws = await currentWorkspace();
   if (!ws) redirect("/app/sdk");
   if (!throttle(`investigate:${ws.id}`, 30, WINDOW).ok) redirect("/app/sdk?error=rate-limited");

@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { connection } from "next/server";
+import { after, connection } from "next/server";
 import { Plus, Settings } from "lucide-react";
 import { TopNav, type NavLink } from "@/components/site/TopNav";
 import { ingestEnabled } from "@/lib/ingest/keys";
+import { maybeRunHousekeeping } from "@/lib/ingest/retention";
 
 export const metadata: Metadata = { title: { default: "Workspace", template: "%s · Solace" }, robots: { index: false } };
 
@@ -20,6 +21,9 @@ export default async function WorkspaceLayout({ children }: LayoutProps<"/app">)
   // The SDK beta appears in the navigation only where ingestion is enabled (not in production). The
   // flag is read per request, not at build time (every workspace page is dynamic already).
   await connection();
+  // Retention housekeeping, independent of ingest traffic: after the response is sent, at most once per
+  // 10 minutes per server instance (lib/ingest/retention). Never delays or fails the page.
+  after(() => maybeRunHousekeeping());
   const links = ingestEnabled() ? [...LINKS, { label: "SDK", href: "/app/sdk" }] : LINKS;
   const actions = (
     <>

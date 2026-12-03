@@ -97,7 +97,7 @@ test("mobile workspace: open without an account, connect form, menu with workspa
   for (const l of ["Overview", "Investigations", "Agents", "Activity", "Signals", "Connect agent", "Settings"]) await expect(menu.getByRole("link", { name: l })).toBeVisible();
   await menu.getByRole("link", { name: "Signals" }).click();
   await expect(page).toHaveURL(/\/app\/signals$/);
-  for (const p of ["/app", "/app/investigations", "/app/investigations/example", "/app/agents", "/app/activity", "/app/signals", "/app/connect", "/app/settings"]) {
+  for (const p of ["/app", "/app/investigations", "/app/investigations/example", "/app/agents", "/app/activity", "/app/signals", "/app/connect", "/app/settings", "/app/recover"]) {
     await page.goto(p);
     expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), p).toBeLessThanOrEqual(0);
   }
@@ -147,7 +147,7 @@ test("QA: long unbroken connection names never cause horizontal overflow", async
   await page.getByTestId("conversations").getByRole("button", { name: "Investigate" }).click();
   await expect(page).toHaveURL(/\/app\/investigations\/inv_/, { timeout: 30_000 });
   await everyWidth("investigation page");
-  for (const p of ["/app", "/app/agents", "/app/investigations", "/app/activity", "/app/signals", "/app/settings"]) {
+  for (const p of ["/app", "/app/agents", "/app/investigations", "/app/activity", "/app/signals", "/app/settings", "/app/recover"]) {
     await page.goto(p);
     await everyWidth(p);
   }

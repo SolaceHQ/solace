@@ -2,9 +2,12 @@ import "server-only";
 import { createHash } from "node:crypto";
 import { db } from "@/lib/db";
 import { throttle } from "@/lib/security/throttle";
+import { clientKeyFrom } from "@/lib/server/rateLimit";
 import { authenticateKey, ingestEnabled, workspaceInvited } from "./keys";
 import { buildRunInvestigation } from "./runs";
 import { ingestLimits } from "./limits";
+import { maybeRunHousekeeping } from "./retention";
+import { exceedsDepth, sanitizeEvent } from "./sanitize";
 import {
   envelope as envelopeSchema,
   ingestEvent,
@@ -20,9 +23,10 @@ import {
 /**
  * POST /api/v1/ingest (solace.ingest.v1). See docs/ingestion.md for the contract.
  *
- * Order of checks: feature flag, media type, size, key, beta allowlist, burst limit, global monthly
- * cap, global storage ceiling, workspace daily quota, envelope; then each event on its own
- * (validation, size, timestamp, idempotency, run state, quotas). Every refusal has a code; nothing is
+ * Order of checks: feature flag, per-client request limit, media type, size, per-client failed-auth
+ * limit, key, beta allowlist, burst limit, global monthly cap, global storage ceiling, workspace daily
+ * quota, body depth, envelope; then each event on its own (validation, size, timestamp, capture
+ * enforcement and redaction, idempotency, run state, quotas). Every refusal has a code; nothing is
  * dropped silently. Ingestion never extends a workspace's expiry: only its browser does.
  */
 const json = (body: unknown, status = 200, extra: Record<string, string> = {}) =>
@@ -39,22 +43,27 @@ const utcMonth = (t = new Date()) => t.toISOString().slice(0, 7);
 const secondsToNextDay = (t = new Date()) => (Date.UTC(t.getUTCFullYear(), t.getUTCMonth(), t.getUTCDate() + 1) - t.getTime()) / 1000;
 const secondsToNextMonth = (t = new Date()) => (Date.UTC(t.getUTCFullYear(), t.getUTCMonth() + 1, 1) - t.getTime()) / 1000;
 
-// Per-instance caches and housekeeping gates.
-const g = globalThis as unknown as { __solaceIngest?: { globalEvents: { n: number; at: number } | null; cleanedAt: number } };
-const state = () => (g.__solaceIngest ??= { globalEvents: null, cleanedAt: 0 });
+// Per-instance cache of the global stored-event count.
+const g = globalThis as unknown as { __solaceIngest?: { globalEvents: { n: number; at: number } | null } };
+const state = () => (g.__solaceIngest ??= { globalEvents: null });
 export function resetIngestStateForTests() {
   g.__solaceIngest = undefined;
+  authFailures.clear();
 }
 
-/** Delete raw events (and run records) past retention. At most once per 10 minutes per instance, in bounded batches. */
-async function housekeeping() {
-  const s = state();
-  if (Date.now() - s.cleanedAt < 600_000) return;
-  s.cleanedAt = Date.now();
-  const d = await db();
-  const cutoff = new Date(Date.now() - ingestLimits().retentionDays * 86_400_000).toISOString();
-  await d.query("DELETE FROM ingest_events WHERE ctid IN (SELECT ctid FROM ingest_events WHERE received_at < $1 LIMIT 5000)", [cutoff]);
-  await d.query("DELETE FROM ingest_runs WHERE ctid IN (SELECT ctid FROM ingest_runs WHERE last_received_at < $1 LIMIT 1000)", [cutoff]);
+/** Failed authentications per client, in a sliding window (per instance). */
+const authFailures = new Map<string, number[]>();
+function authFailuresExceeded(key: string, max: number, windowMs: number): boolean {
+  const now = Date.now();
+  const list = (authFailures.get(key) ?? []).filter((t) => now - t < windowMs);
+  authFailures.set(key, list);
+  return list.length >= max;
+}
+function recordAuthFailure(key: string) {
+  const list = authFailures.get(key) ?? [];
+  list.push(Date.now());
+  authFailures.set(key, list);
+  if (authFailures.size > 10_000) for (const [k, v] of authFailures) if (!v.some((t) => Date.now() - t < 600_000)) authFailures.delete(k);
 }
 
 async function globalStoredEvents(): Promise<number> {
@@ -86,14 +95,28 @@ export async function handleIngest(req: Request): Promise<Response> {
   if (!ingestEnabled()) return fail("INGEST_DISABLED", "SDK ingestion is not enabled on this deployment.");
   const lim = ingestLimits();
 
+  // Before any database work: a per-client limit on all requests, so invalid keys cost little.
+  const client = clientKeyFrom(req);
+  const scale = client === "shared" ? 10 : 1;
+  const perClient = throttle(`ingest-client:${client}`, lim.clientRequestsPerMinute * scale, 60_000);
+  if (!perClient.ok) return fail("RATE_LIMITED", "Too many requests from this client. Slow down.", perClient.retryAfterSeconds);
+
   const type = (req.headers.get("content-type") ?? "").split(";")[0].trim().toLowerCase();
   if (type !== "application/json") return fail("UNSUPPORTED_MEDIA_TYPE", "Send the batch as application/json.");
   const declared = Number(req.headers.get("content-length"));
   if (Number.isFinite(declared) && declared > lim.maxBodyBytes) return fail("PAYLOAD_TOO_LARGE", `A request body may be at most ${lim.maxBodyBytes} bytes. Send smaller batches.`);
 
+  // Failed authentications are limited per client; past the limit, keys are not even looked up.
+  const failures = `ingest-authfail:${client}`;
+  const failWindow = 600_000;
+  if (authFailuresExceeded(failures, lim.authFailuresPer10Minutes * scale, failWindow))
+    return fail("RATE_LIMITED", "Too many failed authentications from this client. Wait before retrying.", failWindow / 1000);
   const auth = /^Bearer\s+(\S+)$/i.exec(req.headers.get("authorization") ?? "")?.[1] ?? null;
   const principal = await authenticateKey(auth);
-  if (!principal) return fail("UNAUTHENTICATED", "Missing, invalid or revoked ingestion key, or its workspace no longer exists.");
+  if (!principal) {
+    recordAuthFailure(failures);
+    return fail("UNAUTHENTICATED", "Missing, invalid or revoked ingestion key, or its workspace no longer exists.");
+  }
   const { keyId, workspaceId } = principal;
   if (!workspaceInvited(workspaceId)) return fail("INGEST_NOT_ENABLED", "SDK ingestion is an invite-only beta and is not enabled for this workspace.");
 
@@ -137,6 +160,10 @@ export async function handleIngest(req: Request): Promise<Response> {
     await noteRejection(keyId, "INVALID_JSON");
     return fail("INVALID_JSON", "The body is not valid JSON.");
   }
+  if (exceedsDepth(body, lim.maxDepth)) {
+    await noteRejection(keyId, "INVALID_ENVELOPE");
+    return fail("INVALID_ENVELOPE", `The body is nested more than ${lim.maxDepth} levels deep.`);
+  }
   const env = envelopeSchema.safeParse(body);
   if (!env.success) {
     await noteRejection(keyId, "INVALID_ENVELOPE");
@@ -148,13 +175,13 @@ export async function handleIngest(req: Request): Promise<Response> {
     return fail("TOO_MANY_EVENTS", `A batch may hold at most ${lim.maxEventsPerBatch} events.`);
   }
 
-  await housekeeping();
 
   // 1. Each event on its own: shape, size, timestamp.
   const now = Date.now();
   const rejected: Rejection[] = [];
   const reject = (index: number, eventId: string | null, code: RejectionCode, message: string) => rejected.push({ index, event_id: eventId, code, message });
   const valid: Candidate[] = [];
+  let contentRemoved = 0;
   batch.events.forEach((raw, index) => {
     const rawId = raw && typeof raw === "object" && typeof (raw as { event_id?: unknown }).event_id === "string" ? ((raw as { event_id: string }).event_id.slice(0, 64)) : null;
     const size = Buffer.byteLength(JSON.stringify(raw));
@@ -164,8 +191,12 @@ export async function handleIngest(req: Request): Promise<Response> {
     const t = Date.parse(p.data.ts);
     if (t < now - lim.maxPastDays * 86_400_000 || t > now + lim.maxFutureHours * 3_600_000)
       return reject(index, p.data.event_id, "TIMESTAMP_OUT_OF_RANGE", `ts must be within the last ${lim.maxPastDays} days and at most ${lim.maxFutureHours} hours ahead of the server clock.`);
-    const payload = JSON.stringify(p.data);
-    valid.push({ index, event: p.data, payload, hash: sha(payload), bytes: Buffer.byteLength(payload) });
+    // Undeclared content is removed and everything kept is redacted again, before hashing and storage.
+    const clean = sanitizeEvent(p.data, batch.capture);
+    contentRemoved += clean.removed;
+    if (!clean.event) return reject(index, p.data.event_id, "CONTENT_NOT_DECLARED", "Message events need capture.messages declared in the envelope.");
+    const payload = JSON.stringify(clean.event);
+    valid.push({ index, event: clean.event, payload, hash: sha(payload), bytes: Buffer.byteLength(payload) });
   });
 
   // 2. Idempotency: an event id already seen (in this batch or stored) is a duplicate if its content is identical, a conflict otherwise.
@@ -264,7 +295,11 @@ export async function handleIngest(req: Request): Promise<Response> {
          model = COALESCE(ingest_runs.model, EXCLUDED.model),
          tags = COALESCE(ingest_runs.tags, EXCLUDED.tags),
          sdk = COALESCE(ingest_runs.sdk, EXCLUDED.sdk),
-         capture = COALESCE(ingest_runs.capture, EXCLUDED.capture),
+         capture = CASE WHEN ingest_runs.capture IS NULL THEN EXCLUDED.capture ELSE jsonb_build_object(
+           'inputs', (ingest_runs.capture->>'inputs')::boolean OR (EXCLUDED.capture->>'inputs')::boolean,
+           'outputs', (ingest_runs.capture->>'outputs')::boolean OR (EXCLUDED.capture->>'outputs')::boolean,
+           'errors', (ingest_runs.capture->>'errors')::boolean OR (EXCLUDED.capture->>'errors')::boolean,
+           'messages', (ingest_runs.capture->>'messages')::boolean OR (EXCLUDED.capture->>'messages')::boolean) END,
          start_event_id = COALESCE(ingest_runs.start_event_id, EXCLUDED.start_event_id),
          events_count = ingest_runs.events_count + EXCLUDED.events_count,
          bytes = ingest_runs.bytes + EXCLUDED.bytes,
@@ -336,6 +371,8 @@ export async function handleIngest(req: Request): Promise<Response> {
   }
 
   rejected.sort((a, b) => a.index - b.index);
-  const result: IngestResult = { schema: INGEST_SCHEMA, accepted: stored_.length, duplicates, rejected, min_flush_interval_ms: lim.minFlushIntervalMs };
+  const result: IngestResult = { schema: INGEST_SCHEMA, accepted: stored_.length, duplicates, rejected, min_flush_interval_ms: lim.minFlushIntervalMs, ...(contentRemoved ? { content_removed: contentRemoved } : {}) };
+  // Retention runs independently of ingest traffic too (see retention.ts); here it is just one more opportunity.
+  await maybeRunHousekeeping();
   return json(result);
 }

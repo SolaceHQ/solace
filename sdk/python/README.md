@@ -9,7 +9,8 @@ OpenHands conversations.
 
 - No runtime dependencies (standard library only). Python 3.9+.
 - **Content capture is off by default.** Only structure is sent unless you opt in.
-- **Redaction is on by default** for anything you do capture.
+- **Redaction is on by default** for anything you do capture. The server enforces your capture
+  settings and redacts again, so content you did not declare is never stored.
 - **Delivery is bounded and never blocks or raises in your code.** Every event that could not be
   delivered is counted, logged and reported.
 
@@ -170,17 +171,20 @@ The beta's limits are provisional and may change. See [docs/ingestion.md](../../
 
 - 200 events and 512 KB per request;
 - 2,000 events per run;
-- 10,000 events and 10 MB stored per workspace;
-- 2,000 requests per workspace per day;
-- raw events kept 14 days.
+- 30 requests per minute per key;
+- 5,000 events and 5 MB stored per workspace;
+- 1,000 requests per workspace per day;
+- raw events kept 7 days; investigation reports kept 30 days.
 
 ## Your workspace
 
-Solace workspaces are anonymous and live in the browser that created them:
+Solace workspaces are anonymous and live in the browsers attached to them:
 
-- Agents sending events do **not** keep a workspace alive. It is deleted 30 days after its browser last
-  opened it, together with its keys and runs.
-- There is no recovery yet: if that browser's cookie is lost, the data cannot be viewed.
+- Agents sending events do **not** keep a workspace alive. It is deleted 30 days after one of its
+  browsers last opened it, together with its keys and runs.
+- To open it in another browser, or keep a way back in if cookies are cleared, create a transfer link
+  or a recovery code in **Settings › Browsers and recovery**. Whoever holds a valid link or code gets
+  the workspace.
 
 ## Develop
 

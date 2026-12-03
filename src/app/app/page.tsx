@@ -43,12 +43,27 @@ export default async function OverviewPage({ searchParams }: PageProps<"/app">) 
           <FormNotice>This browser&apos;s workspace and everything in it were deleted.</FormNotice>
         </div>
       )}
+      {sp.attached && ws && (
+        <div className="mb-6">
+          <FormNotice>This browser is now attached to the workspace. Its other browsers keep their access; you can review them in Settings.</FormNotice>
+        </div>
+      )}
+      {sp.detached && (
+        <div className="mb-6">
+          <FormNotice>This browser was detached from the workspace. The workspace stays available to its other browsers.</FormNotice>
+        </div>
+      )}
 
       {nothingYet && (
         <div className="mb-8 flex flex-col gap-4 rounded-xl border border-accent-ring bg-accent-soft p-5 sm:flex-row sm:items-center sm:justify-between" data-testid="get-started">
           <div>
             <p className="text-[15px] font-semibold text-ink">Connect an agent to start investigating. No account needed.</p>
             <p className="mt-0.5 text-[14px] text-ink-2">Nothing here is filled in until Solace has read real executions from an agent you connect. Want a look first? Open the example investigation.</p>
+            {!ws && (
+              <p className="mt-1.5 text-[13px] text-ink-2">
+                Already using Solace in another browser? <Link href="/app/recover" className="tap inline-block whitespace-nowrap font-medium text-accent-text hover:underline">Attach this browser</Link> with a transfer link or recovery code.
+              </p>
+            )}
           </div>
           <div className="flex shrink-0 flex-wrap gap-2">
             <LinkButton href="/app/connect">Connect agent</LinkButton>

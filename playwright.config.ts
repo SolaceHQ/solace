@@ -4,9 +4,32 @@ import { defineConfig, devices } from "@playwright/test";
  * Browser tests run against a production build backed by a deterministic mock RPC
  * (e2e/mock-rpc.ts replaying e2e/cassettes/e2e.json). No live network is needed.
  * Re-record the cassette with: npm run e2e:record
+ *
+ * Two servers run from the same build:
+ *  - PORT, with the SDK beta enabled (e2e/sdk.spec.ts and everything else);
+ *  - FLAG_OFF_PORT, configured like production: SOLACE_INGEST_ENABLED unset (e2e/flag-off.spec.ts).
  */
 const PORT = 3200;
+const FLAG_OFF_PORT = 3201;
 const RPC = Number(process.env.MOCK_RPC_PORT) || 8545;
+
+const SERVER_ENV = {
+  SOLACE_RPC_URL_MAINNET: `http://127.0.0.1:${RPC}/mainnet`,
+  SOLACE_RPC_URL_TESTNET: `http://127.0.0.1:${RPC}/testnet`,
+  SOLACE_EXPLORER_API_URL_MAINNET: `http://127.0.0.1:${RPC}/explorer/mainnet`,
+  SOLACE_EXPLORER_API_URL_TESTNET: `http://127.0.0.1:${RPC}/explorer/testnet`,
+  SOLACE_TOKEN_REGISTRY_URL: `http://127.0.0.1:${RPC}/rhj/assets`,
+  SOLACE_ALCHEMY_URL_MAINNET: `http://127.0.0.1:${RPC}/alchemy-mainnet`,
+  SOLACE_RATE_CAPACITY: "100000",
+  SOLACE_RATE_REFILL: "1000",
+  SOLACE_UPSTREAM_RPS: "100000",
+  SOLACE_UPSTREAM_BURST: "100000",
+  // Anonymous workspaces: in-memory database, a throwaway encryption key, and the mock
+  // OpenHands API on the mock server (http://127.0.0.1 allowed for tests only).
+  SOLACE_DB: "memory",
+  SOLACE_SECRET_KEY: "e2e-only-secret-key-not-used-anywhere-else-0000",
+  SOLACE_ALLOW_LOCAL_AGENT_URL: "1",
+};
 
 export default defineConfig({
   testDir: "e2e",
@@ -17,8 +40,9 @@ export default defineConfig({
   reporter: [["list"]],
   use: { baseURL: `http://127.0.0.1:${PORT}`, trace: "off" },
   projects: [
-    { name: "desktop", use: { viewport: { width: 1440, height: 900 } }, testIgnore: /mobile\.spec/ },
+    { name: "desktop", use: { viewport: { width: 1440, height: 900 } }, testIgnore: /mobile\.spec|flag-off\.spec/ },
     { name: "mobile", use: { ...devices["iPhone 13"], browserName: "chromium" }, testMatch: /mobile\.spec/ },
+    { name: "flag-off", use: { viewport: { width: 1440, height: 900 }, baseURL: `http://127.0.0.1:${FLAG_OFF_PORT}` }, testMatch: /flag-off\.spec/ },
   ],
   webServer: [
     {
@@ -32,26 +56,16 @@ export default defineConfig({
       url: `http://127.0.0.1:${PORT}/pricing`,
       reuseExistingServer: false,
       timeout: 120_000,
-      env: {
-        SOLACE_RPC_URL_MAINNET: `http://127.0.0.1:${RPC}/mainnet`,
-        SOLACE_RPC_URL_TESTNET: `http://127.0.0.1:${RPC}/testnet`,
-        SOLACE_EXPLORER_API_URL_MAINNET: `http://127.0.0.1:${RPC}/explorer/mainnet`,
-        SOLACE_EXPLORER_API_URL_TESTNET: `http://127.0.0.1:${RPC}/explorer/testnet`,
-        SOLACE_TOKEN_REGISTRY_URL: `http://127.0.0.1:${RPC}/rhj/assets`,
-        SOLACE_ALCHEMY_URL_MAINNET: `http://127.0.0.1:${RPC}/alchemy-mainnet`,
-        SOLACE_RATE_CAPACITY: "100000",
-        SOLACE_RATE_REFILL: "1000",
-        SOLACE_UPSTREAM_RPS: "100000",
-        SOLACE_UPSTREAM_BURST: "100000",
-        // Anonymous workspaces: in-memory database, a throwaway encryption key, and the mock
-        // OpenHands API on the mock server (http://127.0.0.1 allowed for tests only).
-        SOLACE_DB: "memory",
-        SOLACE_SECRET_KEY: "e2e-only-secret-key-not-used-anywhere-else-0000",
-        SOLACE_ALLOW_LOCAL_AGENT_URL: "1",
-        // SDK beta (e2e/sdk.spec.ts): ingestion on, every workspace invited. Never set in production.
-        SOLACE_INGEST_ENABLED: "1",
-        SOLACE_INGEST_WORKSPACES: "*",
-      },
+      // SDK beta (e2e/sdk.spec.ts): ingestion on, every workspace invited. Never set in production.
+      env: { ...SERVER_ENV, SOLACE_INGEST_ENABLED: "1", SOLACE_INGEST_WORKSPACES: "*" },
+    },
+    {
+      command: `npx next start -p ${FLAG_OFF_PORT} -H 127.0.0.1`,
+      url: `http://127.0.0.1:${FLAG_OFF_PORT}/pricing`,
+      reuseExistingServer: false,
+      timeout: 120_000,
+      // As in production: no SOLACE_INGEST_* variables at all.
+      env: { ...SERVER_ENV, SOLACE_INGEST_ENABLED: "", SOLACE_INGEST_WORKSPACES: "" },
     },
   ],
 });

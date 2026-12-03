@@ -5,6 +5,7 @@ import { getInvestigation, listActivity } from "@/lib/workspace/service";
 import type { AgentReport } from "@/lib/agents/types";
 import { createKey, listKeys, revokeKey, rotateKey, authenticateKey, KeyLimitReached } from "./keys";
 import { handleIngest, resetIngestStateForTests } from "./service";
+import { resetHousekeepingForTests, runHousekeeping } from "./retention";
 import { buildRunInvestigation, listRuns, refreshIfStale } from "./runs";
 import { INGEST_SCHEMA, type IngestResult } from "./contract";
 
@@ -58,6 +59,7 @@ beforeEach(async () => {
   await resetDbForTests();
   resetThrottleForTests();
   resetIngestStateForTests();
+  resetHousekeepingForTests();
   ws = await newWorkspace();
   key = (await createKey(ws, "test")).secret;
 });
@@ -249,7 +251,7 @@ describe("runs: completion, late events, investigations", () => {
 
   it("late events are accepted within the grace window and refused after it", async () => {
     await post(key, envelope(failingRun()));
-    const late = { event_id: eid(), run_id: "run-1", seq: 8, ts: at(10), type: "message", role: "assistant", text: "done" };
+    const late = { event_id: eid(), run_id: "run-1", seq: 8, ts: at(10), type: "error", error: { type: "LateWarning" } };
     expect((await post(key, envelope([late]))).body.accepted).toBe(1);
     await (await db()).query("UPDATE ingest_runs SET end_received_at = now() - interval '25 hours'");
     const r = await post(key, envelope([{ ...late, event_id: eid(), seq: 9 }]));
@@ -344,7 +346,8 @@ describe("quotas and retention (provisional limits, configurable)", () => {
     await (await db()).query("UPDATE ingest_events SET received_at = now() - interval '15 days'");
     await (await db()).query("UPDATE ingest_runs SET last_received_at = now() - interval '15 days'");
     resetIngestStateForTests();
-    await post(key, envelope(failingRun("fresh")));
+    resetHousekeepingForTests(); // the first request already used this instance's 10-minute slot
+    await post(key, envelope(failingRun("fresh"))); // housekeeping also runs after ingest requests
     const left = await (await db()).query<{ run_id: string }>("SELECT DISTINCT run_id FROM ingest_events");
     expect(left.map((r) => r.run_id)).toEqual(["fresh"]);
     expect((await getInvestigation(ws, inv))!.report).not.toBeNull();
@@ -357,5 +360,169 @@ describe("quotas and retention (provisional limits, configurable)", () => {
       const [{ n }] = await (await db()).query<{ n: string | number }>(`SELECT count(*) AS n FROM ${t}`);
       expect(Number(n), t).toBe(0);
     }
+  });
+});
+
+describe("abuse limits before any key lookup", () => {
+  beforeEach(() => {
+    process.env.SOLACE_CLIENT_IP_HEADER = "x-real-ip";
+  });
+  const from = (ip: string) => ({ "x-real-ip": ip });
+  const fakeKey = `solace_ik_${"A".repeat(43)}`;
+
+  it("failed authentications are limited per client; past the limit keys are not looked up at all", async () => {
+    process.env.SOLACE_INGEST_AUTH_FAILURES = "3";
+    for (let i = 0; i < 3; i++) expect((await post(fakeKey, envelope(failingRun()), from("192.0.2.1"))).status).toBe(401);
+    const spy = vi.spyOn(await import("./keys"), "authenticateKey");
+    const blocked = await post(key, envelope(failingRun()), from("192.0.2.1")); // even a valid key
+    expect(blocked.status).toBe(429);
+    expect(blocked.body.error?.code).toBe("RATE_LIMITED");
+    expect(Number(blocked.headers.get("retry-after"))).toBeGreaterThan(0);
+    expect(spy).not.toHaveBeenCalled();
+    spy.mockRestore();
+    expect((await post(key, envelope(failingRun()), from("192.0.2.2"))).status).toBe(200); // other clients are unaffected
+  });
+
+  it("all requests are limited per client, valid key or not", async () => {
+    process.env.SOLACE_INGEST_CLIENT_RPM = "2";
+    expect((await post(null, envelope(failingRun()), from("192.0.2.3"))).status).toBe(401);
+    expect((await post(key, envelope(failingRun()), from("192.0.2.3"))).status).toBe(200);
+    expect((await post(key, envelope(failingRun("b")), from("192.0.2.3"))).body.error?.code).toBe("RATE_LIMITED");
+  });
+
+  it("when clients cannot be told apart they share one bucket with ten times the limit", async () => {
+    delete process.env.SOLACE_CLIENT_IP_HEADER;
+    process.env.SOLACE_INGEST_AUTH_FAILURES = "1";
+    for (let i = 0; i < 10; i++) expect((await post(fakeKey, envelope(failingRun()))).status).toBe(401);
+    expect((await post(fakeKey, envelope(failingRun()))).status).toBe(429);
+  });
+});
+
+describe("payload safety", () => {
+  it("a deeply nested body is refused with 400, never a server error", async () => {
+    // Sent as raw text: a nested array 200,000 levels deep, inside the 512 KB body limit.
+    const head = JSON.stringify({ ...envelope([]), events: ["X"] });
+    const r = await post(key, head.replace('"X"', "[".repeat(200_000) + "]".repeat(200_000)));
+    expect(r.status).toBe(400);
+    expect(r.body.error?.code).toBe("INVALID_ENVELOPE");
+    const nestedInEvent = await post(key, envelope([{ ...failingRun()[0], tags: { a: { b: { c: { d: { e: { f: { g: {} } } } } } } } }]));
+    expect(nestedInEvent.status).toBe(400);
+  });
+
+  it("the contract's own shapes are well within the depth limit", async () => {
+    const run = failingRun();
+    (run[0] as Ev).tags = { env: "ci" };
+    expect((await post(key, { ...envelope(run), delivery: { process_id: "p".repeat(8), sent_events: 3, dropped: { queue_full: 1 } } })).body.accepted).toBe(8);
+  });
+});
+
+describe("server-side capture enforcement and redaction", () => {
+  const stored = async (eventId: string) => (await (await db()).query<{ payload: Ev | string }>("SELECT payload FROM ingest_events WHERE event_id = $1", [eventId]))[0]?.payload;
+  const parsed = (p: Ev | string | undefined) => (typeof p === "string" ? JSON.parse(p) : p) as Ev;
+
+  it("content the envelope did not declare is removed before storage, and counted", async () => {
+    const run = failingRun();
+    Object.assign(run[1], { target: "/etc/secret.conf", input: "write it" });
+    Object.assign(run[2], { output: "stack trace with data", error: { type: "PermissionError", message: "Permission denied: '/etc/secret.conf'" } });
+    Object.assign(run[7], { error: { type: "MaxIterations", message: "customer 42 data" } });
+    const r = await post(key, envelope(run));
+    expect(r.body).toMatchObject({ accepted: 8, content_removed: 5 });
+    const all = JSON.stringify(await (await db()).query("SELECT payload FROM ingest_events"));
+    for (const leaked of ["secret.conf", "write it", "stack trace", "customer 42"]) expect(all).not.toContain(leaked);
+    expect(parsed(await stored(run[2].event_id as string)).error).toEqual({ type: "PermissionError" });
+    const rep = (await getInvestigation(ws, (await listRuns(ws))[0].investigationId!))!.report!;
+    expect(JSON.stringify(rep)).not.toMatch(/secret\.conf|customer 42/);
+    expect(rep.limitations.join(" ")).toContain("Content capture was off");
+  });
+
+  it("a message event without capture.messages declared is refused", async () => {
+    const m = { event_id: eid(), run_id: "run-m", seq: 0, ts: at(1), type: "message", role: "assistant", text: "hello" };
+    const r = await post(key, envelope([m]));
+    expect(r.body.rejected).toEqual([expect.objectContaining({ code: "CONTENT_NOT_DECLARED", index: 0 })]);
+    expect(await stored(m.event_id)).toBeUndefined();
+  });
+
+  it("declared content is redacted again on the server, and names always are", async () => {
+    const run = failingRun();
+    Object.assign(run[0], { name: "deploy with token=abc123", tags: { note: "Bearer abcdefghijklmnop" } });
+    Object.assign(run[1], { target: "curl -H 'Authorization: Bearer sk-ant-api03-abcdefghijklmnopqrstuvwxyz'", input: '{"password": "hunter2"}' });
+    Object.assign(run[2], { error: { type: "PermissionError", message: "postgres://app:s3cret@db/x refused" } });
+    const all = { inputs: true, outputs: true, errors: true, messages: true };
+    expect((await post(key, envelope(run, { capture: all }))).body.accepted).toBe(8);
+    const dump = JSON.stringify(await (await db()).query("SELECT payload FROM ingest_events"));
+    for (const secret of ["abc123", "abcdefghijklmnop", "sk-ant-api03", "hunter2", "s3cret"]) expect(dump).not.toContain(secret);
+    expect(parsed(await stored(run[1].event_id as string)).input).toBe('{"password": "[REDACTED]"}');
+    const [r] = await listRuns(ws);
+    expect(r.name).toBe("deploy with token=[REDACTED]");
+  });
+
+  it("a run's recorded capture is what any of its batches declared, so the report never claims content was off when it was not", async () => {
+    const run = failingRun();
+    await post(key, envelope(run.slice(0, 4)));
+    await post(key, envelope(run.slice(4), { capture: { inputs: false, outputs: false, errors: true, messages: false } }));
+    const rep = (await getInvestigation(ws, (await listRuns(ws))[0].investigationId!))!.report!;
+    expect(rep.limitations.join(" ")).toContain("Not captured: inputs, outputs, messages");
+    expect(rep.limitations.join(" ")).not.toContain("Content capture was off");
+  });
+});
+
+describe("investigation upserts stay inside their workspace", () => {
+  it("a run pointing at another workspace's investigation id never overwrites it", async () => {
+    const other = await newWorkspace();
+    // Another workspace's SDK report for a run with the same run id: only the workspace differs.
+    await (await db()).query("INSERT INTO investigations (id, workspace_id, source, source_ref, name, status) VALUES ('inv_foreign', $1, 'sdk', 'run-1', 'Not yours', 'completed')", [other]);
+    await post(key, envelope(failingRun().slice(0, 7)));
+    await (await db()).query("UPDATE ingest_runs SET investigation_id = 'inv_foreign' WHERE workspace_id = $1", [ws]);
+    await post(key, envelope([failingRun()[7]].map((e) => ({ ...e, seq: 7 }))));
+    const [foreign] = await (await db()).query<{ name: string; workspace_id: string; report: unknown }>("SELECT name, workspace_id, report FROM investigations WHERE id = 'inv_foreign'");
+    expect(foreign).toEqual({ name: "Not yours", workspace_id: other, report: null });
+  });
+});
+
+describe("retention, independent of ingest traffic", () => {
+  it("SDK reports are deleted after the report retention period with their remaining raw data; OpenHands investigations are not", async () => {
+    await post(key, envelope(failingRun()));
+    const inv = (await listRuns(ws))[0].investigationId!;
+    const d = await db();
+    await d.query("INSERT INTO investigations (id, workspace_id, source_ref, name, status, created_at) VALUES ('inv_oh', $1, 'conv', 'OpenHands', 'completed', now() - interval '90 days')", [ws]);
+    await d.query("UPDATE investigations SET created_at = now() - interval '31 days' WHERE id = $1", [inv]);
+    // Hidden at once, before any deletion has run.
+    expect(await getInvestigation(ws, inv)).toBeNull();
+    expect(await getInvestigation(ws, "inv_oh")).not.toBeNull();
+    const out = await runHousekeeping();
+    expect(out.reports).toBe(1);
+    expect(await d.query("SELECT id FROM investigations ORDER BY id")).toEqual([{ id: "inv_oh" }]);
+    expect(await d.query("SELECT 1 FROM ingest_events")).toEqual([]);
+    expect(await d.query("SELECT 1 FROM ingest_runs")).toEqual([]);
+  });
+
+  it("the report retention period is configurable", async () => {
+    process.env.SOLACE_SDK_REPORT_RETENTION_DAYS = "3";
+    await post(key, envelope(failingRun()));
+    const inv = (await listRuns(ws))[0].investigationId!;
+    await (await db()).query("UPDATE investigations SET created_at = now() - interval '4 days' WHERE id = $1", [inv]);
+    expect(await getInvestigation(ws, inv)).toBeNull();
+    expect((await runHousekeeping()).reports).toBe(1);
+  });
+
+  it("raw events past retention and expired workspaces are deleted by housekeeping alone", async () => {
+    await post(key, envelope(failingRun()));
+    const d = await db();
+    await d.query("UPDATE ingest_events SET received_at = now() - interval '8 days'");
+    await d.query("UPDATE ingest_runs SET last_received_at = now() - interval '8 days'");
+    const gone = await newWorkspace();
+    await d.query("UPDATE workspaces SET expires_at = now() - interval '1 hour' WHERE id = $1", [gone]);
+    const out = await runHousekeeping();
+    expect(out).toMatchObject({ events: 8, runs: 1, workspaces: 1 });
+    expect(await d.query("SELECT id FROM workspaces WHERE id = $1", [gone])).toEqual([]);
+  });
+
+  it("deletes in bounded batches until done", async () => {
+    const d = await db();
+    await d.query(
+      "INSERT INTO ingest_events (workspace_id, event_id, run_id, seq, ts, type, payload, payload_hash, bytes, received_at) SELECT $1, 'e' || g, 'r', g, now(), 'error', '{}'::jsonb, 'h', 2, now() - interval '30 days' FROM generate_series(1, 4500) g",
+      [ws],
+    );
+    expect((await runHousekeeping()).events).toBe(4500);
   });
 });
