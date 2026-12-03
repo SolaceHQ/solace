@@ -17,6 +17,19 @@
  */
 import type { Confidence, FailureCategory, Finding, NoteStep, OutcomeStatus, Recovery, RootCause, Severity, ToolStep } from "./types";
 
+/**
+ * The few conventions that differ between ingestion sources, supplied by each source's adapter
+ * (for OpenHands: adapters/openhands.ts). Everything else in this module is source-independent.
+ */
+export interface AnalysisProfile {
+  /** A call that runs a shell command: exit codes and test commands are read from it, and it reads as a command in prose. */
+  isShellStep(step: ToolStep): boolean;
+  /** A note that reports the run itself ending in an error (not the result of one call). */
+  isRunError(note: NoteStep): boolean;
+  /** Whether the run's recorded final status means it did not finish normally. */
+  isFailedStatus(status: string | null): boolean;
+}
+
 // ---------------------------------------------------------------- categories
 
 const TEST_COMMAND = /\b((npm|pnpm|yarn|bun)\s+(run\s+)?test|npx\s+(jest|vitest|mocha|playwright)|jest|vitest|pytest|python\s+-m\s+(pytest|unittest)|go\s+test|cargo\s+test|mvn\s+(\S+\s+)*test|gradle\w*\s+test|rspec|phpunit|dotnet\s+test|make\s+test)\b/i;
@@ -27,7 +40,7 @@ export interface Classified {
 }
 
 /** Why a call failed. Recorded fields give high confidence; matching output text gives medium. */
-export function classifyFailure(s: ToolStep): Classified {
+export function classifyFailure(s: ToolStep, profile: AnalysisProfile): Classified {
   if (s.status === "rejected") return { category: "rejected", confidence: "high" };
   const failure = s.failure ?? "";
   const text = `${failure}\n${s.output ?? ""}`;
@@ -36,7 +49,7 @@ export function classifyFailure(s: ToolStep): Classified {
   if (/permission denied|\bEACCES\b|\bEPERM\b|operation not permitted|read-only file system|access is denied/i.test(text)) return { category: "permission", confidence: "medium" };
   if (/no such file|\bENOENT\b|command not found|does not exist|cannot find|not found/i.test(text)) return { category: "not-found", confidence: "medium" };
   if (/\bECONNREFUSED\b|\bENOTFOUND\b|\bETIMEDOUT\b|getaddrinfo|connection (refused|reset)|network is unreachable/i.test(text)) return { category: "network", confidence: "medium" };
-  if (s.tool === "terminal" && s.target && TEST_COMMAND.test(s.target) && /exited with code/.test(failure))
+  if (profile.isShellStep(s) && s.target && TEST_COMMAND.test(s.target) && /exited with code/.test(failure))
     return { category: "test-failure", confidence: /\bfail(ed|ing|ures?)?\b/i.test(s.output ?? "") ? "high" : "medium" };
   if (/exited with code/.test(failure)) return { category: "command-failed", confidence: "high" };
   return { category: "tool-error", confidence: "high" };
@@ -61,10 +74,10 @@ function firstLine(s: ToolStep): string | null {
 }
 
 /** How a call reads in prose: a command, an editor operation on a path, or the tool. */
-function describe(s: ToolStep): string {
+function describeStep(s: ToolStep, profile: AnalysisProfile): string {
   if (!s.target) return `the ${s.tool} call`;
   const op = /^(\w+) (\/\S.*)$/.exec(s.target);
-  return op && s.tool !== "terminal" ? `\`${op[1]}\` on \`${op[2]}\`` : `\`${s.target}\``;
+  return op && !profile.isShellStep(s) ? `\`${op[1]}\` on \`${op[2]}\`` : `\`${s.target}\``;
 }
 const times = (n: number) => (n === 1 ? "once" : n === 2 ? "twice" : `${n} times`);
 const ref = (s: ToolStep) => `step #${s.seq}`;
@@ -88,7 +101,7 @@ export interface Incident {
 const opKey = (s: ToolStep) => `${s.tool}\u0000${s.target ?? s.input ?? s.id}`;
 
 /** Group failed calls into incidents on their operation (see the module comment). Also sets retryOf. */
-export function incidentsOf(steps: ToolStep[]): Incident[] {
+export function incidentsOf(steps: ToolStep[], profile: AnalysisProfile): Incident[] {
   const open = new Map<string, Incident>();
   const all: Incident[] = [];
   for (const s of steps) {
@@ -105,7 +118,7 @@ export function incidentsOf(steps: ToolStep[]): Incident[] {
       continue;
     }
     if (s.status === "failed") {
-      const fresh: Incident = { key, attempts: [s], failures: [s], recoveredBy: null, recovery: null, identicalAttempts: true, classified: classifyFailure(s) };
+      const fresh: Incident = { key, attempts: [s], failures: [s], recoveredBy: null, recovery: null, identicalAttempts: true, classified: classifyFailure(s, profile) };
       open.set(key, fresh);
       all.push(fresh);
     }
@@ -114,7 +127,7 @@ export function incidentsOf(steps: ToolStep[]): Incident[] {
     const inputs = inc.attempts.map((a) => a.input ?? "");
     inc.identicalAttempts = inputs.every((x) => x === inputs[0]);
     // The category of the last failure is what the agent was left with.
-    inc.classified = classifyFailure(inc.failures[inc.failures.length - 1]);
+    inc.classified = classifyFailure(inc.failures[inc.failures.length - 1], profile);
     if (inc.recoveredBy) {
       const first = inc.attempts[0].seq;
       const last = inc.recoveredBy.seq;
@@ -127,8 +140,8 @@ export function incidentsOf(steps: ToolStep[]): Incident[] {
 
 // ---------------------------------------------------------------- recommendations
 
-function recommendFor(c: FailureCategory, s: ToolStep, unresolved: boolean): string {
-  const t = describe(s);
+function recommendFor(c: FailureCategory, s: ToolStep, unresolved: boolean, profile: AnalysisProfile): string {
+  const t = describeStep(s, profile);
   switch (c) {
     case "permission":
       return `Check the ownership and permissions of ${s.target ? `\`${s.target.split(" ").pop()}\`` : "the target"} in the agent's sandbox before the run. Instruct the agent to inspect the cause of a permission error (for example \`ls -l\`) instead of repeating the same call.`;
@@ -168,13 +181,13 @@ export interface Analysis {
   retries: number;
 }
 
-const FAILED_STATUSES = new Set(["error", "failed", "stopped", "cancelled", "canceled"]);
-
-export function analyse(steps: ToolStep[], notes: NoteStep[], executionStatus: string | null): Analysis {
+export function analyse(steps: ToolStep[], notes: NoteStep[], executionStatus: string | null, profile: AnalysisProfile): Analysis {
   const ev = (s: ToolStep) => [s.actionEventId, s.resultEventId].filter((x): x is string => !!x);
-  const incidents = incidentsOf(steps);
-  const errorNotes = notes.filter((n) => n.type === "error" && (n.role === "conversation" || n.role === "server"));
-  const runFailed = errorNotes.length > 0 || FAILED_STATUSES.has((executionStatus ?? "").toLowerCase());
+  const describe = (s: ToolStep) => describeStep(s, profile);
+  const recommend = (c: FailureCategory, s: ToolStep, unresolved: boolean) => recommendFor(c, s, unresolved, profile);
+  const incidents = incidentsOf(steps, profile);
+  const errorNotes = notes.filter((n) => profile.isRunError(n));
+  const runFailed = errorNotes.length > 0 || profile.isFailedStatus(executionStatus);
   const unresolved = incidents.filter((i) => !i.recoveredBy);
   const rejected = steps.filter((s) => s.status === "rejected");
 
@@ -216,7 +229,7 @@ export function analyse(steps: ToolStep[], notes: NoteStep[], executionStatus: s
       basis: confidence === "high" ? "recorded" : "inferred",
       title: `${describe(last)} failed${attempts > 1 ? ` ${times(attempts)}` : ""} (${CATEGORY_TEXT[category]}) and was never resolved`,
       detail: parts.filter(Boolean).join(" "),
-      recommendation: recommendFor(category, last, true),
+      recommendation: recommend(category, last, true),
       category,
       steps: inc.attempts.map((a) => a.id),
       events: inc.attempts.flatMap(ev),
@@ -251,9 +264,9 @@ export function analyse(steps: ToolStep[], notes: NoteStep[], executionStatus: s
       detail: `${quote ? `"${quote}". ` : ""}${how[inc.recovery!]}${n >= 2 ? ` ${plural(n, "attempt")} ${n === 1 ? "was" : "were"} spent on the failure.` : ""}`,
       recommendation:
         inc.recovery === "blind-retry"
-          ? `${deterministic ? `Find what changed between ${ref(inc.failures[n - 1])} and ${ref(ok)}. ` : ""}${recommendFor(category, first, false)}${wasted ? " Limit identical retries (for example one retry, then a different approach) so failures do not consume the iteration budget." : ""}`
+          ? `${deterministic ? `Find what changed between ${ref(inc.failures[n - 1])} and ${ref(ok)}. ` : ""}${recommend(category, first, false)}${wasted ? " Limit identical retries (for example one retry, then a different approach) so failures do not consume the iteration budget." : ""}`
           : inc.recovery === "fixed-then-rerun"
-            ? `No action needed beyond confirming the fix. ${category === "test-failure" ? recommendFor(category, first, false) : ""}`.trim()
+            ? `No action needed beyond confirming the fix. ${category === "test-failure" ? recommend(category, first, false) : ""}`.trim()
             : null,
       category,
       recovery: inc.recovery!,
@@ -276,7 +289,7 @@ export function analyse(steps: ToolStep[], notes: NoteStep[], executionStatus: s
       basis: "recorded",
       title: `${describe(s)} was blocked before it ran`,
       detail: `${s.failure ?? "Rejected."}${s.riskFlag === "HIGH" ? ` The agent had rated it HIGH risk.` : ""}`,
-      recommendation: recommendFor("rejected", s, true),
+      recommendation: recommend("rejected", s, true),
       category: "rejected",
       steps: [s.id],
       events: ev(s),
@@ -330,7 +343,7 @@ export function analyse(steps: ToolStep[], notes: NoteStep[], executionStatus: s
       basis: "inferred",
       title: `${CATEGORY_TEXT[category][0].toUpperCase()}${CATEGORY_TEXT[category].slice(1)} on ${list.length} different operations`,
       detail: `The same kind of failure hit ${list.map((i) => describe(i.attempts[0])).join(", ")}. A shared cause in the environment is more likely than separate mistakes.`,
-      recommendation: `Fix it once at the environment level. ${recommendFor(category, list[0].attempts[0], true)}`,
+      recommendation: `Fix it once at the environment level. ${recommend(category, list[0].attempts[0], true)}`,
       category,
       steps: list.flatMap((i) => i.attempts.map((a) => a.id)),
       events: list.flatMap((i) => i.attempts.flatMap(ev)),

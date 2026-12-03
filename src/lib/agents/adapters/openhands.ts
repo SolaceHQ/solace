@@ -1,0 +1,159 @@
+/**
+ * OpenHands adapter: OpenHands Cloud conversation events -> NormalizedRun. Pure and deterministic.
+ * Field names follow the OpenHands Cloud API reference (events/search): ActionEvent carries tool_name,
+ * tool_call_id, tool_call.arguments (JSON string) and an optional typed `action`; ObservationEvent
+ * answers it by tool_call_id with observation.content / is_error (and exit_code for terminal tools);
+ * AgentErrorEvent, ConversationErrorEvent, ServerErrorEvent and UserRejectObservation report failures.
+ * Unknown event kinds are counted and listed, never interpreted.
+ */
+import type { AgentReport, NoteStep, ToolStep } from "../types";
+import type { AnalysisProfile } from "../analysis";
+import { clipText as clip, MAX_TEXT, msOf as ms, type NormalizedRun } from "../normalized";
+
+type Obj = Record<string, unknown>;
+const obj = (v: unknown): Obj => (v && typeof v === "object" && !Array.isArray(v) ? (v as Obj) : {});
+const str = (v: unknown): string | null => (typeof v === "string" ? v : null);
+
+/** Text from a content array ([{type:"text", text}]) or a string. */
+function textOf(v: unknown): string | null {
+  if (typeof v === "string") return v;
+  if (!Array.isArray(v)) return null;
+  const parts = v.map((x) => str(obj(x).text)).filter((x): x is string => !!x);
+  return parts.length ? parts.join("\n") : null;
+}
+
+const HANDLED = new Set(["ActionEvent", "ObservationEvent", "AgentErrorEvent", "ConversationErrorEvent", "ServerErrorEvent", "UserRejectObservation", "MessageEvent"]);
+/** Kinds that carry no execution facts for an investigation (prompts, token streams, bookkeeping). */
+const IGNORED = new Set(["SystemPromptEvent", "TokenEvent", "StreamingDeltaEvent", "LLMCompletionLogEvent", "ConversationStateUpdateEvent", "Condensation", "CondensationRequest", "CondensationSummaryEvent", "PauseEvent", "InterruptEvent", "HookExecutionEvent", "ACPToolCallEvent"]);
+
+/** Conversation execution statuses that mean the run did not finish normally. */
+const FAILED_STATUSES = new Set(["error", "failed", "stopped", "cancelled", "canceled"]);
+
+/**
+ * OpenHands conventions the analysis relies on: its shell tool is named "terminal" (exit codes, test
+ * commands), and ConversationErrorEvent / ServerErrorEvent (noted with the roles "conversation" and
+ * "server") report the run itself failing rather than one call.
+ */
+export const OPENHANDS_PROFILE: AnalysisProfile = {
+  isShellStep: (s) => s.tool === "terminal",
+  isRunError: (n) => n.type === "error" && (n.role === "conversation" || n.role === "server"),
+  isFailedStatus: (status) => FAILED_STATUSES.has((status ?? "").toLowerCase()),
+};
+
+/** What a call targets: a terminal command, a file path, or nothing identifiable. */
+function targetOf(action: Obj): string | null {
+  return str(action.command) && str(action.path) ? `${action.command} ${action.path}` : (str(action.path) ?? str(action.command));
+}
+
+export function normalizeOpenHands(conv: AgentReport["conversation"], rawEvents: unknown[], opts: { truncated: boolean; fetchedAt: string }): NormalizedRun {
+  const events = rawEvents.map(obj).filter((e) => typeof e.kind === "string");
+  const tools = new Map<string, ToolStep>();
+  const notes: NoteStep[] = [];
+  const unknown = new Set<string>();
+  let seq = 0;
+
+  for (const e of events) {
+    const kind = e.kind as string;
+    const id = str(e.id) ?? `event-${seq}`;
+    const at = str(e.timestamp);
+    if (!HANDLED.has(kind)) {
+      if (!IGNORED.has(kind)) unknown.add(kind);
+      continue;
+    }
+    if (kind === "ActionEvent") {
+      const callId = str(e.tool_call_id) ?? id;
+      const action = obj(e.action);
+      const call = obj(e.tool_call);
+      const tool = str(e.tool_name) ?? str(call.name) ?? "unknown tool";
+      const target = targetOf(action);
+      tools.set(callId, {
+        type: "tool",
+        id: callId,
+        seq: seq++,
+        tool,
+        label: target ? `${tool}: ${target}` : tool,
+        target,
+        input: clip(str(call.arguments) ?? (Object.keys(action).length ? JSON.stringify(action) : null)),
+        output: null,
+        startedAt: at,
+        finishedAt: null,
+        durationMs: null,
+        status: "no-result",
+        failure: null,
+        retryOf: null,
+        riskFlag: e.security_risk === "HIGH" ? "HIGH" : null,
+        actionEventId: id,
+        resultEventId: null,
+      });
+      continue;
+    }
+    if (kind === "ObservationEvent" || kind === "AgentErrorEvent" || kind === "UserRejectObservation") {
+      const callId = str(e.tool_call_id);
+      const step = callId ? tools.get(callId) : undefined;
+      if (!step) {
+        // A result without a recorded call: keep it visible rather than drop it.
+        notes.push({ type: "error", id, seq: seq++, at, role: kind, text: `${kind} for a tool call that is not in the fetched events (${callId ?? "no id"}).`, eventId: id });
+        continue;
+      }
+      step.resultEventId = id;
+      step.finishedAt = at;
+      const a = ms(step.startedAt), b = ms(at);
+      step.durationMs = a !== null && b !== null && b >= a ? b - a : null;
+      if (kind === "AgentErrorEvent") {
+        step.status = "failed";
+        step.failure = `Agent error: ${str(e.error) ?? "no message"}`;
+        step.output = clip(str(e.error));
+      } else if (kind === "UserRejectObservation") {
+        step.status = "rejected";
+        step.failure = `${e.rejection_source === "hook" ? "Blocked by a hook" : "Rejected by the user"}: ${str(e.rejection_reason) ?? "no reason given"}`;
+      } else {
+        const o = obj(e.observation);
+        const out = textOf(o.content);
+        step.output = clip(out);
+        const exit = typeof o.exit_code === "number" ? o.exit_code : null;
+        if (o.is_error === true) {
+          step.status = "failed";
+          step.failure = `Tool reported an error${out ? `: ${out.split("\n")[0].slice(0, 200)}` : ""}`;
+        } else if (exit !== null && exit !== 0) {
+          step.status = "failed";
+          step.failure = `Command exited with code ${exit}${o.timeout === true ? " (timed out)" : ""}`;
+        } else if (o.timeout === true) {
+          step.status = "failed";
+          step.failure = "Command timed out";
+        } else step.status = "succeeded";
+      }
+      continue;
+    }
+    if (kind === "ConversationErrorEvent" || kind === "ServerErrorEvent") {
+      notes.push({ type: "error", id, seq: seq++, at, role: kind === "ServerErrorEvent" ? "server" : "conversation", text: `${str(e.code) ?? "error"}: ${str(e.detail) ?? "no detail"}`, eventId: id });
+      continue;
+    }
+    if (kind === "MessageEvent") {
+      const m = obj(e.llm_message);
+      const text = textOf(m.content);
+      if (text) notes.push({ type: "message", id, seq: seq++, at, role: str(m.role) ?? str(e.source) ?? "message", text: clip(text)!, eventId: id });
+    }
+  }
+
+  const limitations = [
+    "Built only from the events OpenHands Cloud returns for this conversation. Anything the agent did that produced no event is not visible.",
+    "Durations are measured between a tool call's event and its result's event, so they include any scheduling delay between the two.",
+    `Inputs and outputs longer than ${MAX_TEXT.toLocaleString("en-US")} characters are shortened.`,
+    "A retry is inferred when the same tool runs again on the same target after a failure, until it succeeds; intent is not recorded.",
+    "Failure categories come from recorded fields (exit codes, rejections, agent errors) or, at lower confidence, from the output text. Root causes are inferred from the order of events.",
+  ];
+  if (opts.truncated) limitations.push(`Only the first ${events.length.toLocaleString("en-US")} events were fetched; later activity is not included.`);
+  if (unknown.size) limitations.push(`${unknown.size} event kind${unknown.size === 1 ? " is" : "s are"} not interpreted: ${[...unknown].join(", ")}.`);
+
+  return {
+    framework: "openhands",
+    conversation: conv,
+    steps: [...tools.values()],
+    notes,
+    eventCount: events.length,
+    unknownEventKinds: [...unknown],
+    limitations,
+    profile: OPENHANDS_PROFILE,
+    fetchedAt: opts.fetchedAt,
+  };
+}
