@@ -1,0 +1,237 @@
+{
+  "schema": "solace.agent-investigation.v2",
+  "framework": "openhands",
+  "conversation": {
+    "id": "conv-sample-1",
+    "title": "Fix failing config writer",
+    "executionStatus": "finished",
+    "model": null,
+    "repository": null,
+    "createdAt": null,
+    "updatedAt": null
+  },
+  "summary": "The run ended with an error (MaxIterationsReached). Probable cause: `npm test` failed (tests failed) and was not resolved. Recovered: `create` on `/workspace/config.yaml` after 2 failed attempts. 5 tool calls, 3 failed.",
+  "outcome": {
+    "status": "failed",
+    "text": "The run ended with an error (MaxIterationsReached)."
+  },
+  "rootCause": {
+    "statement": "`npm test` failed at step #5 (tests failed: \"1 test failed\"), and the agent took no further action. The run then ended with MaxIterationsReached. The link between the two is inferred from their order: the agent does not record why it stopped.",
+    "confidence": "medium",
+    "steps": [
+      "call-5",
+      "e12"
+    ],
+    "events": [
+      "e10",
+      "e11",
+      "e12"
+    ],
+    "findingId": "f2"
+  },
+  "timeline": [
+    {
+      "type": "message",
+      "id": "e1",
+      "seq": 0,
+      "at": "2026-11-29T12:00:01.000Z",
+      "role": "user",
+      "text": "Update config.yaml and run the tests.",
+      "eventId": "e1"
+    },
+    {
+      "type": "tool",
+      "id": "call-1",
+      "seq": 1,
+      "tool": "file_editor",
+      "label": "file_editor: view /workspace/config.yaml",
+      "target": "view /workspace/config.yaml",
+      "input": "{\"command\":\"view\",\"path\":\"/workspace/config.yaml\"}",
+      "output": "key: value",
+      "startedAt": "2026-11-29T12:00:02.000Z",
+      "finishedAt": "2026-11-29T12:00:03.000Z",
+      "durationMs": 1000,
+      "status": "succeeded",
+      "failure": null,
+      "retryOf": null,
+      "riskFlag": null,
+      "actionEventId": "e2",
+      "resultEventId": "e3"
+    },
+    {
+      "type": "tool",
+      "id": "call-2",
+      "seq": 2,
+      "tool": "file_editor",
+      "label": "file_editor: create /workspace/config.yaml",
+      "target": "create /workspace/config.yaml",
+      "input": "{\"command\":\"create\",\"path\":\"/workspace/config.yaml\",\"file_text\":\"key: new\"}",
+      "output": "Permission denied: /workspace/config.yaml",
+      "startedAt": "2026-11-29T12:00:04.000Z",
+      "finishedAt": "2026-11-29T12:00:07.000Z",
+      "durationMs": 3000,
+      "status": "failed",
+      "failure": "Tool reported an error: Permission denied: /workspace/config.yaml",
+      "retryOf": null,
+      "riskFlag": null,
+      "actionEventId": "e4",
+      "resultEventId": "e5"
+    },
+    {
+      "type": "tool",
+      "id": "call-3",
+      "seq": 3,
+      "tool": "file_editor",
+      "label": "file_editor: create /workspace/config.yaml",
+      "target": "create /workspace/config.yaml",
+      "input": "{\"command\":\"create\",\"path\":\"/workspace/config.yaml\",\"file_text\":\"key: new\"}",
+      "output": "Permission denied: /workspace/config.yaml",
+      "startedAt": "2026-11-29T12:00:08.000Z",
+      "finishedAt": "2026-11-29T12:00:10.000Z",
+      "durationMs": 2000,
+      "status": "failed",
+      "failure": "Tool reported an error: Permission denied: /workspace/config.yaml",
+      "retryOf": "call-2",
+      "riskFlag": null,
+      "actionEventId": "e6",
+      "resultEventId": "e7"
+    },
+    {
+      "type": "tool",
+      "id": "call-4",
+      "seq": 4,
+      "tool": "file_editor",
+      "label": "file_editor: create /workspace/config.yaml",
+      "target": "create /workspace/config.yaml",
+      "input": "{\"command\":\"create\",\"path\":\"/workspace/config.yaml\",\"file_text\":\"key: new\"}",
+      "output": "File created.",
+      "startedAt": "2026-11-29T12:00:11.000Z",
+      "finishedAt": "2026-11-29T12:00:12.000Z",
+      "durationMs": 1000,
+      "status": "succeeded",
+      "failure": null,
+      "retryOf": "call-3",
+      "riskFlag": null,
+      "actionEventId": "e8",
+      "resultEventId": "e9"
+    },
+    {
+      "type": "tool",
+      "id": "call-5",
+      "seq": 5,
+      "tool": "terminal",
+      "label": "terminal: npm test",
+      "target": "npm test",
+      "input": "{\"command\":\"npm test\"}",
+      "output": "1 test failed",
+      "startedAt": "2026-11-29T12:00:13.000Z",
+      "finishedAt": "2026-11-29T12:00:30.000Z",
+      "durationMs": 17000,
+      "status": "failed",
+      "failure": "Command exited with code 1",
+      "retryOf": null,
+      "riskFlag": "HIGH",
+      "actionEventId": "e10",
+      "resultEventId": "e11"
+    },
+    {
+      "type": "error",
+      "id": "e12",
+      "seq": 6,
+      "at": "2026-11-29T12:00:40.000Z",
+      "role": "conversation",
+      "text": "MaxIterationsReached: The agent stopped after reaching its iteration limit.",
+      "eventId": "e12"
+    }
+  ],
+  "findings": [
+    {
+      "rule": "run-ended-with-error",
+      "severity": "high",
+      "confidence": "high",
+      "basis": "recorded",
+      "title": "The run ended with an error: MaxIterationsReached",
+      "detail": "MaxIterationsReached: The agent stopped after reaching its iteration limit. The last unresolved problem before it was `npm test` (step #5, tests failed). 3 of the run's 5 tool calls failed; failed attempts count toward the same limit.",
+      "recommendation": "Fix the cause first (see the linked finding). Raise the iteration limit only if the remaining work was legitimate, and cap identical retries so failures do not use up the budget.",
+      "steps": [
+        "e12",
+        "call-5"
+      ],
+      "events": [
+        "e12",
+        "e10",
+        "e11"
+      ],
+      "id": "f1",
+      "related": [
+        "f2"
+      ]
+    },
+    {
+      "rule": "unresolved-failure",
+      "severity": "high",
+      "confidence": "high",
+      "basis": "recorded",
+      "title": "`npm test` failed (tests failed) and was never resolved",
+      "detail": "`npm test` failed: \"1 test failed\". Command exited with code 1. It was the last recorded tool call: nothing was attempted afterwards. The agent itself rated this call HIGH risk (step #5).",
+      "recommendation": "Read the failing test output in step #5 and fix the cause. Make \"tests pass\" an explicit completion criterion so the agent fixes failures before it stops.",
+      "category": "test-failure",
+      "steps": [
+        "call-5"
+      ],
+      "events": [
+        "e10",
+        "e11"
+      ],
+      "id": "f2",
+      "related": [
+        "f1"
+      ]
+    },
+    {
+      "rule": "recovered-failure",
+      "severity": "medium",
+      "confidence": "medium",
+      "basis": "inferred",
+      "title": "`create` on `/workspace/config.yaml` failed twice (permission denied) before succeeding on an identical retry",
+      "detail": "\"Permission denied: /workspace/config.yaml\". An identical call succeeded on attempt 3 with nothing else done in between, so the call itself was not the problem. A permission denied error does not normally clear on its own: something outside the agent's recorded actions changed (permissions, a lock, another process), or the error is intermittent. 2 attempts were spent on the failure.",
+      "recommendation": "Find what changed between step #3 and step #4. Check the ownership and permissions of `/workspace/config.yaml` in the agent's sandbox before the run. Instruct the agent to inspect the cause of a permission error (for example `ls -l`) instead of repeating the same call. Limit identical retries (for example one retry, then a different approach) so failures do not consume the iteration budget.",
+      "category": "permission",
+      "recovery": "blind-retry",
+      "steps": [
+        "call-2",
+        "call-3",
+        "call-4"
+      ],
+      "events": [
+        "e4",
+        "e5",
+        "e6",
+        "e7",
+        "e8",
+        "e9"
+      ],
+      "id": "f3",
+      "related": []
+    }
+  ],
+  "stats": {
+    "events": 14,
+    "toolCalls": 5,
+    "failures": 3,
+    "retries": 2,
+    "durationMs": 39000,
+    "unknownEventKinds": [
+      "SomeFutureEvent"
+    ]
+  },
+  "limitations": [
+    "Built only from the events OpenHands Cloud returns for this conversation. Anything the agent did that produced no event is not visible.",
+    "Durations are measured between a tool call's event and its result's event, so they include any scheduling delay between the two.",
+    "Inputs and outputs longer than 2,000 characters are shortened.",
+    "A retry is inferred when the same tool runs again on the same target after a failure, until it succeeds; intent is not recorded.",
+    "Failure categories come from recorded fields (exit codes, rejections, agent errors) or, at lower confidence, from the output text. Root causes are inferred from the order of events.",
+    "1 event kind is not interpreted: SomeFutureEvent."
+  ],
+  "fetchedAt": "2026-11-30T00:00:00.000Z"
+}

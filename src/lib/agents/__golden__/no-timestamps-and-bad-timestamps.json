@@ -1,0 +1,76 @@
+{
+  "schema": "solace.agent-investigation.v2",
+  "framework": "openhands",
+  "conversation": {
+    "id": "conv-sample-1",
+    "title": "Fix failing config writer",
+    "executionStatus": "finished",
+    "model": null,
+    "repository": null,
+    "createdAt": null,
+    "updatedAt": null
+  },
+  "summary": "The run finished and every failed call was eventually resolved. 2 tool calls, 0 failed.",
+  "outcome": {
+    "status": "completed",
+    "text": "The run finished and every failed call was eventually resolved."
+  },
+  "rootCause": null,
+  "timeline": [
+    {
+      "type": "tool",
+      "id": "c1",
+      "seq": 0,
+      "tool": "terminal",
+      "label": "terminal: ls",
+      "target": "ls",
+      "input": "{\"command\":\"ls\"}",
+      "output": null,
+      "startedAt": "not a date",
+      "finishedAt": "2026-01-01T00:00:05.000Z",
+      "durationMs": null,
+      "status": "succeeded",
+      "failure": null,
+      "retryOf": null,
+      "riskFlag": null,
+      "actionEventId": "a1",
+      "resultEventId": "o1"
+    },
+    {
+      "type": "tool",
+      "id": "c2",
+      "seq": 1,
+      "tool": "terminal",
+      "label": "terminal: pwd",
+      "target": "pwd",
+      "input": "{\"command\":\"pwd\"}",
+      "output": null,
+      "startedAt": "2026-01-01T00:00:09.000Z",
+      "finishedAt": "2026-01-01T00:00:03.000Z",
+      "durationMs": null,
+      "status": "succeeded",
+      "failure": null,
+      "retryOf": null,
+      "riskFlag": null,
+      "actionEventId": "a2",
+      "resultEventId": "o2"
+    }
+  ],
+  "findings": [],
+  "stats": {
+    "events": 4,
+    "toolCalls": 2,
+    "failures": 0,
+    "retries": 0,
+    "durationMs": 6000,
+    "unknownEventKinds": []
+  },
+  "limitations": [
+    "Built only from the events OpenHands Cloud returns for this conversation. Anything the agent did that produced no event is not visible.",
+    "Durations are measured between a tool call's event and its result's event, so they include any scheduling delay between the two.",
+    "Inputs and outputs longer than 2,000 characters are shortened.",
+    "A retry is inferred when the same tool runs again on the same target after a failure, until it succeeds; intent is not recorded.",
+    "Failure categories come from recorded fields (exit codes, rejections, agent errors) or, at lower confidence, from the output text. Root causes are inferred from the order of events."
+  ],
+  "fetchedAt": "2026-11-30T00:00:00.000Z"
+}

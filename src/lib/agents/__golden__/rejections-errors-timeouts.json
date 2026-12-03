@@ -1,0 +1,200 @@
+{
+  "schema": "solace.agent-investigation.v2",
+  "framework": "openhands",
+  "conversation": {
+    "id": "conv-sample-1",
+    "title": "Fix failing config writer",
+    "executionStatus": "error",
+    "model": null,
+    "repository": null,
+    "createdAt": null,
+    "updatedAt": null
+  },
+  "summary": "The run's recorded status is \"error\". Probable cause: `make build` failed (timed out) and was not resolved. 4 tool calls, 2 failed.",
+  "outcome": {
+    "status": "failed",
+    "text": "The run's recorded status is \"error\"."
+  },
+  "rootCause": {
+    "statement": "`make build` failed at step #2 (timed out), and 1 later call did not resolve it. The run's recorded status is \"error\". The link between the two is inferred from their order: the agent does not record why it stopped.",
+    "confidence": "low",
+    "steps": [
+      "c4"
+    ],
+    "events": [
+      "a4",
+      "o4"
+    ],
+    "findingId": "f1"
+  },
+  "timeline": [
+    {
+      "type": "tool",
+      "id": "c1",
+      "seq": 0,
+      "tool": "terminal",
+      "label": "terminal: rm -rf /",
+      "target": "rm -rf /",
+      "input": "{\"command\":\"rm -rf /\"}",
+      "output": null,
+      "startedAt": null,
+      "finishedAt": null,
+      "durationMs": null,
+      "status": "rejected",
+      "failure": "Rejected by the user: Too dangerous",
+      "retryOf": null,
+      "riskFlag": null,
+      "actionEventId": "a1",
+      "resultEventId": "r1"
+    },
+    {
+      "type": "tool",
+      "id": "c2",
+      "seq": 1,
+      "tool": "browser",
+      "label": "browser",
+      "target": null,
+      "input": null,
+      "output": "Tool not available",
+      "startedAt": null,
+      "finishedAt": null,
+      "durationMs": null,
+      "status": "failed",
+      "failure": "Agent error: Tool not available",
+      "retryOf": null,
+      "riskFlag": null,
+      "actionEventId": "a2",
+      "resultEventId": "x2"
+    },
+    {
+      "type": "tool",
+      "id": "c4",
+      "seq": 2,
+      "tool": "terminal",
+      "label": "terminal: make build",
+      "target": "make build",
+      "input": "{\"command\":\"make build\"}",
+      "output": null,
+      "startedAt": "2026-01-01T00:00:05.000Z",
+      "finishedAt": "2026-01-01T00:00:06.000Z",
+      "durationMs": 1000,
+      "status": "failed",
+      "failure": "Command exited with code -1 (timed out)",
+      "retryOf": null,
+      "riskFlag": null,
+      "actionEventId": "a4",
+      "resultEventId": "o4"
+    },
+    {
+      "type": "tool",
+      "id": "c3",
+      "seq": 3,
+      "tool": "terminal",
+      "label": "terminal: sleep 1000",
+      "target": "sleep 1000",
+      "input": "{\"command\":\"sleep 1000\"}",
+      "output": null,
+      "startedAt": null,
+      "finishedAt": null,
+      "durationMs": null,
+      "status": "no-result",
+      "failure": null,
+      "retryOf": null,
+      "riskFlag": null,
+      "actionEventId": "a3",
+      "resultEventId": null
+    }
+  ],
+  "findings": [
+    {
+      "rule": "unresolved-failure",
+      "severity": "high",
+      "confidence": "high",
+      "basis": "recorded",
+      "title": "`make build` failed (timed out) and was never resolved",
+      "detail": "`make build` failed (timed out). Command exited with code -1 (timed out). 1 further tool call followed, none of which re-ran it successfully.",
+      "recommendation": "Find out why `make build` was slow (large inputs, a hung process, waiting for input). Raise the tool's timeout only if the work is legitimately long.",
+      "category": "timeout",
+      "steps": [
+        "c4"
+      ],
+      "events": [
+        "a4",
+        "o4"
+      ],
+      "id": "f1",
+      "related": []
+    },
+    {
+      "rule": "rejected-action",
+      "severity": "medium",
+      "confidence": "high",
+      "basis": "recorded",
+      "title": "`rm -rf /` was blocked before it ran",
+      "detail": "Rejected by the user: Too dangerous",
+      "recommendation": "Decide whether this action should be allowed. If it should, adjust the confirmation policy; if not, tell the agent what to do instead so it does not keep proposing it.",
+      "category": "rejected",
+      "steps": [
+        "c1"
+      ],
+      "events": [
+        "a1",
+        "r1"
+      ],
+      "id": "f2",
+      "related": []
+    },
+    {
+      "rule": "unresolved-failure",
+      "severity": "medium",
+      "confidence": "high",
+      "basis": "recorded",
+      "title": "the browser call failed (agent error) and was never resolved",
+      "detail": "the browser call failed (agent error). Agent error: Tool not available. 2 further tool calls followed, none of which re-ran it successfully.",
+      "recommendation": "The tool call itself errored inside the agent (no command ran). Check that the tool is available and configured for this agent.",
+      "category": "agent-error",
+      "steps": [
+        "c2"
+      ],
+      "events": [
+        "a2",
+        "x2"
+      ],
+      "id": "f3",
+      "related": []
+    },
+    {
+      "rule": "missing-result",
+      "severity": "medium",
+      "confidence": "medium",
+      "basis": "inferred",
+      "title": "1 tool call has no recorded result",
+      "detail": "No result event was found for `sleep 1000`. The run ended with an error, so they were probably abandoned.",
+      "recommendation": "Treat their effects as unknown: check the workspace for partial changes.",
+      "steps": [
+        "c3"
+      ],
+      "events": [
+        "a3"
+      ],
+      "id": "f4",
+      "related": []
+    }
+  ],
+  "stats": {
+    "events": 7,
+    "toolCalls": 4,
+    "failures": 2,
+    "retries": 0,
+    "durationMs": 1000,
+    "unknownEventKinds": []
+  },
+  "limitations": [
+    "Built only from the events OpenHands Cloud returns for this conversation. Anything the agent did that produced no event is not visible.",
+    "Durations are measured between a tool call's event and its result's event, so they include any scheduling delay between the two.",
+    "Inputs and outputs longer than 2,000 characters are shortened.",
+    "A retry is inferred when the same tool runs again on the same target after a failure, until it succeeds; intent is not recorded.",
+    "Failure categories come from recorded fields (exit codes, rejections, agent errors) or, at lower confidence, from the output text. Root causes are inferred from the order of events."
+  ],
+  "fetchedAt": "2026-11-30T00:00:00.000Z"
+}

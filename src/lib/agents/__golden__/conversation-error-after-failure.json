@@ -1,0 +1,123 @@
+{
+  "schema": "solace.agent-investigation.v2",
+  "framework": "openhands",
+  "conversation": {
+    "id": "conv-sample-1",
+    "title": "Fix failing config writer",
+    "executionStatus": "finished",
+    "model": null,
+    "repository": null,
+    "createdAt": null,
+    "updatedAt": null
+  },
+  "summary": "The run ended with an error (MaxIterations). Probable cause: `npm run build` failed (not found) and was not resolved. 1 tool call, 1 failed.",
+  "outcome": {
+    "status": "failed",
+    "text": "The run ended with an error (MaxIterations)."
+  },
+  "rootCause": {
+    "statement": "`npm run build` failed at step #0 (not found: \"Error: Cannot find module 'next'\"), and the agent took no further action. The run then ended with MaxIterations. The link between the two is inferred from their order: the agent does not record why it stopped.",
+    "confidence": "medium",
+    "steps": [
+      "c1",
+      "e1"
+    ],
+    "events": [
+      "a1",
+      "o1",
+      "e1"
+    ],
+    "findingId": "f2"
+  },
+  "timeline": [
+    {
+      "type": "tool",
+      "id": "c1",
+      "seq": 0,
+      "tool": "terminal",
+      "label": "terminal: npm run build",
+      "target": "npm run build",
+      "input": "{\"command\":\"npm run build\"}",
+      "output": "Error: Cannot find module 'next'",
+      "startedAt": "2026-01-01T00:00:01.000Z",
+      "finishedAt": "2026-01-01T00:00:02.000Z",
+      "durationMs": 1000,
+      "status": "failed",
+      "failure": "Command exited with code 2",
+      "retryOf": null,
+      "riskFlag": null,
+      "actionEventId": "a1",
+      "resultEventId": "o1"
+    },
+    {
+      "type": "error",
+      "id": "e1",
+      "seq": 1,
+      "at": "2026-01-01T00:00:03.000Z",
+      "role": "conversation",
+      "text": "MaxIterations: Reached the iteration limit.",
+      "eventId": "e1"
+    }
+  ],
+  "findings": [
+    {
+      "rule": "run-ended-with-error",
+      "severity": "high",
+      "confidence": "high",
+      "basis": "recorded",
+      "title": "The run ended with an error: MaxIterations",
+      "detail": "MaxIterations: Reached the iteration limit. The last unresolved problem before it was `npm run build` (step #0, not found). 1 of the run's 1 tool call failed; failed attempts count toward the same limit.",
+      "recommendation": "Fix the cause first (see the linked finding). Raise the iteration limit only if the remaining work was legitimate, and cap identical retries so failures do not use up the budget.",
+      "steps": [
+        "e1",
+        "c1"
+      ],
+      "events": [
+        "e1",
+        "a1",
+        "o1"
+      ],
+      "id": "f1",
+      "related": [
+        "f2"
+      ]
+    },
+    {
+      "rule": "unresolved-failure",
+      "severity": "high",
+      "confidence": "medium",
+      "basis": "inferred",
+      "title": "`npm run build` failed (not found) and was never resolved",
+      "detail": "`npm run build` failed: \"Error: Cannot find module 'next'\". Command exited with code 2. It was the last recorded tool call: nothing was attempted afterwards.",
+      "recommendation": "Confirm the path or command exists in the agent's environment (working directory, installed tools). Have the agent list the directory or check the command before retrying.",
+      "category": "not-found",
+      "steps": [
+        "c1"
+      ],
+      "events": [
+        "a1",
+        "o1"
+      ],
+      "id": "f2",
+      "related": [
+        "f1"
+      ]
+    }
+  ],
+  "stats": {
+    "events": 3,
+    "toolCalls": 1,
+    "failures": 1,
+    "retries": 0,
+    "durationMs": 2000,
+    "unknownEventKinds": []
+  },
+  "limitations": [
+    "Built only from the events OpenHands Cloud returns for this conversation. Anything the agent did that produced no event is not visible.",
+    "Durations are measured between a tool call's event and its result's event, so they include any scheduling delay between the two.",
+    "Inputs and outputs longer than 2,000 characters are shortened.",
+    "A retry is inferred when the same tool runs again on the same target after a failure, until it succeeds; intent is not recorded.",
+    "Failure categories come from recorded fields (exit codes, rejections, agent errors) or, at lower confidence, from the output text. Root causes are inferred from the order of events."
+  ],
+  "fetchedAt": "2026-11-30T00:00:00.000Z"
+}

@@ -1,0 +1,122 @@
+{
+  "schema": "solace.agent-investigation.v2",
+  "framework": "openhands",
+  "conversation": {
+    "id": "conv-sample-1",
+    "title": "Fix failing config writer",
+    "executionStatus": "finished",
+    "model": null,
+    "repository": null,
+    "createdAt": null,
+    "updatedAt": null
+  },
+  "summary": "The run finished and every failed call was eventually resolved. Recovered: `npm ci` after 2 failed attempts. 3 tool calls, 2 failed.",
+  "outcome": {
+    "status": "completed",
+    "text": "The run finished and every failed call was eventually resolved."
+  },
+  "rootCause": null,
+  "timeline": [
+    {
+      "type": "tool",
+      "id": "c1",
+      "seq": 0,
+      "tool": "terminal",
+      "label": "terminal: npm ci",
+      "target": "npm ci",
+      "input": "{\"command\":\"npm ci\"}",
+      "output": "npm ERR! network ECONNREFUSED",
+      "startedAt": "2026-01-01T00:00:01.000Z",
+      "finishedAt": "2026-01-01T00:00:02.000Z",
+      "durationMs": 1000,
+      "status": "failed",
+      "failure": "Command exited with code 1",
+      "retryOf": null,
+      "riskFlag": null,
+      "actionEventId": "a1",
+      "resultEventId": "o1"
+    },
+    {
+      "type": "tool",
+      "id": "c2",
+      "seq": 1,
+      "tool": "terminal",
+      "label": "terminal: npm ci",
+      "target": "npm ci",
+      "input": "{\"command\":\"npm ci\"}",
+      "output": "npm ERR! network ECONNREFUSED",
+      "startedAt": "2026-01-01T00:00:03.000Z",
+      "finishedAt": "2026-01-01T00:00:04.000Z",
+      "durationMs": 1000,
+      "status": "failed",
+      "failure": "Command exited with code 1",
+      "retryOf": "c1",
+      "riskFlag": null,
+      "actionEventId": "a2",
+      "resultEventId": "o2"
+    },
+    {
+      "type": "tool",
+      "id": "c3",
+      "seq": 2,
+      "tool": "terminal",
+      "label": "terminal: npm ci",
+      "target": "npm ci",
+      "input": "{\"command\":\"npm ci\"}",
+      "output": null,
+      "startedAt": "2026-01-01T00:00:05.000Z",
+      "finishedAt": "2026-01-01T00:00:06.000Z",
+      "durationMs": 1000,
+      "status": "succeeded",
+      "failure": null,
+      "retryOf": "c2",
+      "riskFlag": null,
+      "actionEventId": "a3",
+      "resultEventId": "o3"
+    }
+  ],
+  "findings": [
+    {
+      "rule": "recovered-failure",
+      "severity": "medium",
+      "confidence": "medium",
+      "basis": "inferred",
+      "title": "`npm ci` failed twice (network error) before succeeding on an identical retry",
+      "detail": "\"npm ERR! network ECONNREFUSED\". An identical call succeeded on attempt 3 with nothing else done in between, so the call itself was not the problem. The failure was transient. 2 attempts were spent on the failure.",
+      "recommendation": "Check that the sandbox can reach the host the call needed (network policy, DNS, the service being up). Retrying will not help until it can. Limit identical retries (for example one retry, then a different approach) so failures do not consume the iteration budget.",
+      "category": "network",
+      "recovery": "blind-retry",
+      "steps": [
+        "c1",
+        "c2",
+        "c3"
+      ],
+      "events": [
+        "a1",
+        "o1",
+        "a2",
+        "o2",
+        "a3",
+        "o3"
+      ],
+      "id": "f1",
+      "related": []
+    }
+  ],
+  "stats": {
+    "events": 6,
+    "toolCalls": 3,
+    "failures": 2,
+    "retries": 2,
+    "durationMs": 5000,
+    "unknownEventKinds": []
+  },
+  "limitations": [
+    "Built only from the events OpenHands Cloud returns for this conversation. Anything the agent did that produced no event is not visible.",
+    "Durations are measured between a tool call's event and its result's event, so they include any scheduling delay between the two.",
+    "Inputs and outputs longer than 2,000 characters are shortened.",
+    "A retry is inferred when the same tool runs again on the same target after a failure, until it succeeds; intent is not recorded.",
+    "Failure categories come from recorded fields (exit codes, rejections, agent errors) or, at lower confidence, from the output text. Root causes are inferred from the order of events."
+  ],
+  "fetchedAt": "2026-11-30T00:00:00.000Z"
+}

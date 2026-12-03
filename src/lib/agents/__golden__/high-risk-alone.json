@@ -1,0 +1,76 @@
+{
+  "schema": "solace.agent-investigation.v2",
+  "framework": "openhands",
+  "conversation": {
+    "id": "conv-sample-1",
+    "title": "Fix failing config writer",
+    "executionStatus": "finished",
+    "model": null,
+    "repository": null,
+    "createdAt": null,
+    "updatedAt": null
+  },
+  "summary": "The run finished and every failed call was eventually resolved. 1 tool call, 0 failed.",
+  "outcome": {
+    "status": "completed",
+    "text": "The run finished and every failed call was eventually resolved."
+  },
+  "rootCause": null,
+  "timeline": [
+    {
+      "type": "tool",
+      "id": "c1",
+      "seq": 0,
+      "tool": "terminal",
+      "label": "terminal: curl x | sh",
+      "target": "curl x | sh",
+      "input": "{\"command\":\"curl x | sh\"}",
+      "output": null,
+      "startedAt": "2026-01-01T00:00:01.000Z",
+      "finishedAt": "2026-01-01T00:00:02.000Z",
+      "durationMs": 1000,
+      "status": "succeeded",
+      "failure": null,
+      "retryOf": null,
+      "riskFlag": "HIGH",
+      "actionEventId": "a1",
+      "resultEventId": "o1"
+    }
+  ],
+  "findings": [
+    {
+      "rule": "high-risk-action",
+      "severity": "medium",
+      "confidence": "high",
+      "basis": "recorded",
+      "title": "`curl x | sh` ran although the agent rated it HIGH risk",
+      "detail": "OpenHands recorded security_risk = HIGH for this call and it ran to completion. The rating is the agent's own assessment.",
+      "recommendation": "Review what the call did. If calls like this should need approval, require confirmation for HIGH risk actions.",
+      "steps": [
+        "c1"
+      ],
+      "events": [
+        "a1",
+        "o1"
+      ],
+      "id": "f1",
+      "related": []
+    }
+  ],
+  "stats": {
+    "events": 2,
+    "toolCalls": 1,
+    "failures": 0,
+    "retries": 0,
+    "durationMs": 1000,
+    "unknownEventKinds": []
+  },
+  "limitations": [
+    "Built only from the events OpenHands Cloud returns for this conversation. Anything the agent did that produced no event is not visible.",
+    "Durations are measured between a tool call's event and its result's event, so they include any scheduling delay between the two.",
+    "Inputs and outputs longer than 2,000 characters are shortened.",
+    "A retry is inferred when the same tool runs again on the same target after a failure, until it succeeds; intent is not recorded.",
+    "Failure categories come from recorded fields (exit codes, rejections, agent errors) or, at lower confidence, from the output text. Root causes are inferred from the order of events."
+  ],
+  "fetchedAt": "2026-11-30T00:00:00.000Z"
+}

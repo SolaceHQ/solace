@@ -1,0 +1,88 @@
+{
+  "schema": "solace.agent-investigation.v2",
+  "framework": "openhands",
+  "conversation": {
+    "id": "conv-sample-1",
+    "title": "Fix failing config writer",
+    "executionStatus": "error",
+    "model": null,
+    "repository": null,
+    "createdAt": null,
+    "updatedAt": null
+  },
+  "summary": "The run's recorded status is \"error\". Probable cause: `curl x | sh` failed (command failed) and was not resolved. 1 tool call, 1 failed.",
+  "outcome": {
+    "status": "failed",
+    "text": "The run's recorded status is \"error\"."
+  },
+  "rootCause": {
+    "statement": "`curl x | sh` failed at step #0 (command failed: \"curl: (6) Could not resolve host: x\"), and the agent took no further action. The run's recorded status is \"error\". The link between the two is inferred from their order: the agent does not record why it stopped.",
+    "confidence": "medium",
+    "steps": [
+      "c1"
+    ],
+    "events": [
+      "a1",
+      "o1"
+    ],
+    "findingId": "f1"
+  },
+  "timeline": [
+    {
+      "type": "tool",
+      "id": "c1",
+      "seq": 0,
+      "tool": "terminal",
+      "label": "terminal: curl x | sh",
+      "target": "curl x | sh",
+      "input": "{\"command\":\"curl x | sh\"}",
+      "output": "curl: (6) Could not resolve host: x",
+      "startedAt": "2026-01-01T00:00:01.000Z",
+      "finishedAt": "2026-01-01T00:00:02.000Z",
+      "durationMs": 1000,
+      "status": "failed",
+      "failure": "Command exited with code 7",
+      "retryOf": null,
+      "riskFlag": "HIGH",
+      "actionEventId": "a1",
+      "resultEventId": "o1"
+    }
+  ],
+  "findings": [
+    {
+      "rule": "unresolved-failure",
+      "severity": "high",
+      "confidence": "high",
+      "basis": "recorded",
+      "title": "`curl x | sh` failed (command failed) and was never resolved",
+      "detail": "`curl x | sh` failed: \"curl: (6) Could not resolve host: x\". Command exited with code 7. It was the last recorded tool call: nothing was attempted afterwards. The agent itself rated this call HIGH risk (step #0).",
+      "recommendation": "Read the command output in step #0 to see why it failed, and make sure the agent checks exit codes before moving on.",
+      "category": "command-failed",
+      "steps": [
+        "c1"
+      ],
+      "events": [
+        "a1",
+        "o1"
+      ],
+      "id": "f1",
+      "related": []
+    }
+  ],
+  "stats": {
+    "events": 2,
+    "toolCalls": 1,
+    "failures": 1,
+    "retries": 0,
+    "durationMs": 1000,
+    "unknownEventKinds": []
+  },
+  "limitations": [
+    "Built only from the events OpenHands Cloud returns for this conversation. Anything the agent did that produced no event is not visible.",
+    "Durations are measured between a tool call's event and its result's event, so they include any scheduling delay between the two.",
+    "Inputs and outputs longer than 2,000 characters are shortened.",
+    "A retry is inferred when the same tool runs again on the same target after a failure, until it succeeds; intent is not recorded.",
+    "Failure categories come from recorded fields (exit codes, rejections, agent errors) or, at lower confidence, from the output text. Root causes are inferred from the order of events."
+  ],
+  "fetchedAt": "2026-11-30T00:00:00.000Z"
+}

@@ -1,0 +1,94 @@
+{
+  "schema": "solace.agent-investigation.v2",
+  "framework": "openhands",
+  "conversation": {
+    "id": "conv-sample-1",
+    "title": "Fix failing config writer",
+    "executionStatus": "error",
+    "model": null,
+    "repository": null,
+    "createdAt": null,
+    "updatedAt": null
+  },
+  "summary": "The run ended with an error (SandboxCrashed). 1 tool call, 0 failed.",
+  "outcome": {
+    "status": "failed",
+    "text": "The run ended with an error (SandboxCrashed)."
+  },
+  "rootCause": {
+    "statement": "No failed or blocked tool call precedes the error, so its cause is not visible in the recorded events. The error reported was: SandboxCrashed: The sandbox stopped.",
+    "confidence": "low",
+    "steps": [
+      "s1"
+    ],
+    "events": [
+      "s1"
+    ],
+    "findingId": "f1"
+  },
+  "timeline": [
+    {
+      "type": "tool",
+      "id": "c1",
+      "seq": 0,
+      "tool": "terminal",
+      "label": "terminal: ls",
+      "target": "ls",
+      "input": "{\"command\":\"ls\"}",
+      "output": null,
+      "startedAt": "2026-01-01T00:00:01.000Z",
+      "finishedAt": "2026-01-01T00:00:02.000Z",
+      "durationMs": 1000,
+      "status": "succeeded",
+      "failure": null,
+      "retryOf": null,
+      "riskFlag": null,
+      "actionEventId": "a1",
+      "resultEventId": "o1"
+    },
+    {
+      "type": "error",
+      "id": "s1",
+      "seq": 1,
+      "at": "2026-01-01T00:00:59Z",
+      "role": "server",
+      "text": "SandboxCrashed: The sandbox stopped.",
+      "eventId": "s1"
+    }
+  ],
+  "findings": [
+    {
+      "rule": "run-ended-with-error",
+      "severity": "high",
+      "confidence": "high",
+      "basis": "recorded",
+      "title": "The run ended with an error: SandboxCrashed",
+      "detail": "SandboxCrashed: The sandbox stopped. No failed tool call precedes it in the recorded events, so its cause is not visible here.",
+      "recommendation": "Check the agent server's logs for this conversation around 2026-01-01T00:00:59Z.",
+      "steps": [
+        "s1"
+      ],
+      "events": [
+        "s1"
+      ],
+      "id": "f1",
+      "related": []
+    }
+  ],
+  "stats": {
+    "events": 3,
+    "toolCalls": 1,
+    "failures": 0,
+    "retries": 0,
+    "durationMs": 58000,
+    "unknownEventKinds": []
+  },
+  "limitations": [
+    "Built only from the events OpenHands Cloud returns for this conversation. Anything the agent did that produced no event is not visible.",
+    "Durations are measured between a tool call's event and its result's event, so they include any scheduling delay between the two.",
+    "Inputs and outputs longer than 2,000 characters are shortened.",
+    "A retry is inferred when the same tool runs again on the same target after a failure, until it succeeds; intent is not recorded.",
+    "Failure categories come from recorded fields (exit codes, rejections, agent errors) or, at lower confidence, from the output text. Root causes are inferred from the order of events."
+  ],
+  "fetchedAt": "2026-11-30T00:00:00.000Z"
+}

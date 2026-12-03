@@ -1,0 +1,231 @@
+{
+  "schema": "solace.agent-investigation.v2",
+  "framework": "openhands",
+  "conversation": {
+    "id": "conv-sample-1",
+    "title": "Fix failing config writer",
+    "executionStatus": "stopped",
+    "model": null,
+    "repository": null,
+    "createdAt": null,
+    "updatedAt": null
+  },
+  "summary": "The run's recorded status is \"stopped\". Probable cause: the browser call failed (network error) and was not resolved. 4 tool calls, 4 failed.",
+  "outcome": {
+    "status": "failed",
+    "text": "The run's recorded status is \"stopped\"."
+  },
+  "rootCause": {
+    "statement": "the browser call failed at step #3 (network error: \"getaddrinfo ENOTFOUND example.com\"), and the agent took no further action. The run's recorded status is \"stopped\". The link between the two is inferred from their order: the agent does not record why it stopped.",
+    "confidence": "medium",
+    "steps": [
+      "c4"
+    ],
+    "events": [
+      "a4",
+      "o4"
+    ],
+    "findingId": "f1"
+  },
+  "timeline": [
+    {
+      "type": "tool",
+      "id": "c1",
+      "seq": 0,
+      "tool": "file_editor",
+      "label": "file_editor: view /w/missing.ts",
+      "target": "view /w/missing.ts",
+      "input": "{\"command\":\"view\",\"path\":\"/w/missing.ts\"}",
+      "output": "ERROR: The path /w/missing.ts does not exist.",
+      "startedAt": "2026-01-01T00:00:01.000Z",
+      "finishedAt": "2026-01-01T00:00:02.000Z",
+      "durationMs": 1000,
+      "status": "failed",
+      "failure": "Tool reported an error: ERROR: The path /w/missing.ts does not exist.",
+      "retryOf": null,
+      "riskFlag": null,
+      "actionEventId": "a1",
+      "resultEventId": "o1"
+    },
+    {
+      "type": "tool",
+      "id": "c2",
+      "seq": 1,
+      "tool": "terminal",
+      "label": "terminal: go test ./...",
+      "target": "go test ./...",
+      "input": "{\"command\":\"go test ./...\"}",
+      "output": "--- FAIL: TestX\nFAIL",
+      "startedAt": "2026-01-01T00:00:03.000Z",
+      "finishedAt": "2026-01-01T00:00:04.000Z",
+      "durationMs": 1000,
+      "status": "failed",
+      "failure": "Command exited with code 1",
+      "retryOf": null,
+      "riskFlag": null,
+      "actionEventId": "a2",
+      "resultEventId": "o2"
+    },
+    {
+      "type": "tool",
+      "id": "c3",
+      "seq": 2,
+      "tool": "terminal",
+      "label": "terminal: cargo test",
+      "target": "cargo test",
+      "input": "{\"command\":\"cargo test\"}",
+      "output": "error: could not compile",
+      "startedAt": "2026-01-01T00:00:05.000Z",
+      "finishedAt": "2026-01-01T00:00:06.000Z",
+      "durationMs": 1000,
+      "status": "failed",
+      "failure": "Command exited with code 101",
+      "retryOf": null,
+      "riskFlag": null,
+      "actionEventId": "a3",
+      "resultEventId": "o3"
+    },
+    {
+      "type": "tool",
+      "id": "c4",
+      "seq": 3,
+      "tool": "browser",
+      "label": "browser",
+      "target": null,
+      "input": "{\"url\":\"https://example.com\"}",
+      "output": "getaddrinfo ENOTFOUND example.com",
+      "startedAt": "2026-01-01T00:00:07.000Z",
+      "finishedAt": "2026-01-01T00:00:08.000Z",
+      "durationMs": 1000,
+      "status": "failed",
+      "failure": "Tool reported an error: getaddrinfo ENOTFOUND example.com",
+      "retryOf": null,
+      "riskFlag": null,
+      "actionEventId": "a4",
+      "resultEventId": "o4"
+    }
+  ],
+  "findings": [
+    {
+      "rule": "unresolved-failure",
+      "severity": "high",
+      "confidence": "medium",
+      "basis": "inferred",
+      "title": "the browser call failed (network error) and was never resolved",
+      "detail": "the browser call failed (network error). Tool reported an error: getaddrinfo ENOTFOUND example.com. It was the last recorded tool call: nothing was attempted afterwards.",
+      "recommendation": "Check that the sandbox can reach the host the call needed (network policy, DNS, the service being up). Retrying will not help until it can.",
+      "category": "network",
+      "steps": [
+        "c4"
+      ],
+      "events": [
+        "a4",
+        "o4"
+      ],
+      "id": "f1",
+      "related": []
+    },
+    {
+      "rule": "unresolved-failure",
+      "severity": "medium",
+      "confidence": "medium",
+      "basis": "inferred",
+      "title": "`view` on `/w/missing.ts` failed (not found) and was never resolved",
+      "detail": "`view` on `/w/missing.ts` failed (not found). Tool reported an error: ERROR: The path /w/missing.ts does not exist.. 3 further tool calls followed, none of which re-ran it successfully.",
+      "recommendation": "Confirm the path or command exists in the agent's environment (working directory, installed tools). Have the agent list the directory or check the command before retrying.",
+      "category": "not-found",
+      "steps": [
+        "c1"
+      ],
+      "events": [
+        "a1",
+        "o1"
+      ],
+      "id": "f2",
+      "related": []
+    },
+    {
+      "rule": "unresolved-failure",
+      "severity": "medium",
+      "confidence": "high",
+      "basis": "recorded",
+      "title": "`go test ./...` failed (tests failed) and was never resolved",
+      "detail": "`go test ./...` failed: \"--- FAIL: TestX\". Command exited with code 1. 2 further tool calls followed, none of which re-ran it successfully.",
+      "recommendation": "Read the failing test output in step #1 and fix the cause. Make \"tests pass\" an explicit completion criterion so the agent fixes failures before it stops.",
+      "category": "test-failure",
+      "steps": [
+        "c2"
+      ],
+      "events": [
+        "a2",
+        "o2"
+      ],
+      "id": "f3",
+      "related": [
+        "f4"
+      ]
+    },
+    {
+      "rule": "recurring-failure-pattern",
+      "severity": "medium",
+      "confidence": "medium",
+      "basis": "inferred",
+      "title": "Tests failed on 2 different operations",
+      "detail": "The same kind of failure hit `go test ./...`, `cargo test`. A shared cause in the environment is more likely than separate mistakes.",
+      "recommendation": "Fix it once at the environment level. Read the failing test output in step #1 and fix the cause. Make \"tests pass\" an explicit completion criterion so the agent fixes failures before it stops.",
+      "category": "test-failure",
+      "steps": [
+        "c2",
+        "c3"
+      ],
+      "events": [
+        "a2",
+        "o2",
+        "a3",
+        "o3"
+      ],
+      "id": "f4",
+      "related": [
+        "f3",
+        "f5"
+      ]
+    },
+    {
+      "rule": "unresolved-failure",
+      "severity": "medium",
+      "confidence": "medium",
+      "basis": "inferred",
+      "title": "`cargo test` failed (tests failed) and was never resolved",
+      "detail": "`cargo test` failed: \"error: could not compile\". Command exited with code 101. 1 further tool call followed, none of which re-ran it successfully.",
+      "recommendation": "Read the failing test output in step #2 and fix the cause. Make \"tests pass\" an explicit completion criterion so the agent fixes failures before it stops.",
+      "category": "test-failure",
+      "steps": [
+        "c3"
+      ],
+      "events": [
+        "a3",
+        "o3"
+      ],
+      "id": "f5",
+      "related": [
+        "f4"
+      ]
+    }
+  ],
+  "stats": {
+    "events": 8,
+    "toolCalls": 4,
+    "failures": 4,
+    "retries": 0,
+    "durationMs": 7000,
+    "unknownEventKinds": []
+  },
+  "limitations": [
+    "Built only from the events OpenHands Cloud returns for this conversation. Anything the agent did that produced no event is not visible.",
+    "Durations are measured between a tool call's event and its result's event, so they include any scheduling delay between the two.",
+    "Inputs and outputs longer than 2,000 characters are shortened.",
+    "A retry is inferred when the same tool runs again on the same target after a failure, until it succeeds; intent is not recorded.",
+    "Failure categories come from recorded fields (exit codes, rejections, agent errors) or, at lower confidence, from the output text. Root causes are inferred from the order of events."
+  ],
+  "fetchedAt": "2026-11-30T00:00:00.000Z"
+}

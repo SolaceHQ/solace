@@ -1,0 +1,144 @@
+{
+  "schema": "solace.agent-investigation.v2",
+  "framework": "openhands",
+  "conversation": {
+    "id": "conv-sample-1",
+    "title": "Fix failing config writer",
+    "executionStatus": "finished",
+    "model": null,
+    "repository": null,
+    "createdAt": null,
+    "updatedAt": null
+  },
+  "summary": "The run finished, but 2 failed or blocked operations were never resolved. Unresolved: `create` on `/w/a`, `create` on `/w/b`. 2 tool calls, 2 failed.",
+  "outcome": {
+    "status": "completed-with-unresolved-failures",
+    "text": "The run finished, but 2 failed or blocked operations were never resolved."
+  },
+  "rootCause": null,
+  "timeline": [
+    {
+      "type": "tool",
+      "id": "c1",
+      "seq": 0,
+      "tool": "file_editor",
+      "label": "file_editor: create /w/a",
+      "target": "create /w/a",
+      "input": "{\"command\":\"create\",\"path\":\"/w/a\"}",
+      "output": "Permission denied",
+      "startedAt": "2026-01-01T00:00:01.000Z",
+      "finishedAt": "2026-01-01T00:00:02.000Z",
+      "durationMs": 1000,
+      "status": "failed",
+      "failure": "Tool reported an error: Permission denied",
+      "retryOf": null,
+      "riskFlag": null,
+      "actionEventId": "a1",
+      "resultEventId": "o1"
+    },
+    {
+      "type": "tool",
+      "id": "c2",
+      "seq": 1,
+      "tool": "file_editor",
+      "label": "file_editor: create /w/b",
+      "target": "create /w/b",
+      "input": "{\"command\":\"create\",\"path\":\"/w/b\"}",
+      "output": "EACCES",
+      "startedAt": "2026-01-01T00:00:03.000Z",
+      "finishedAt": "2026-01-01T00:00:04.000Z",
+      "durationMs": 1000,
+      "status": "failed",
+      "failure": "Tool reported an error: EACCES",
+      "retryOf": null,
+      "riskFlag": null,
+      "actionEventId": "a2",
+      "resultEventId": "o2"
+    }
+  ],
+  "findings": [
+    {
+      "rule": "unresolved-failure",
+      "severity": "medium",
+      "confidence": "medium",
+      "basis": "inferred",
+      "title": "`create` on `/w/a` failed (permission denied) and was never resolved",
+      "detail": "`create` on `/w/a` failed (permission denied). Tool reported an error: Permission denied. 1 further tool call followed, none of which re-ran it successfully.",
+      "recommendation": "Check the ownership and permissions of `/w/a` in the agent's sandbox before the run. Instruct the agent to inspect the cause of a permission error (for example `ls -l`) instead of repeating the same call.",
+      "category": "permission",
+      "steps": [
+        "c1"
+      ],
+      "events": [
+        "a1",
+        "o1"
+      ],
+      "id": "f1",
+      "related": [
+        "f2"
+      ]
+    },
+    {
+      "rule": "recurring-failure-pattern",
+      "severity": "medium",
+      "confidence": "medium",
+      "basis": "inferred",
+      "title": "Permission denied on 2 different operations",
+      "detail": "The same kind of failure hit `create` on `/w/a`, `create` on `/w/b`. A shared cause in the environment is more likely than separate mistakes.",
+      "recommendation": "Fix it once at the environment level. Check the ownership and permissions of `/w/a` in the agent's sandbox before the run. Instruct the agent to inspect the cause of a permission error (for example `ls -l`) instead of repeating the same call.",
+      "category": "permission",
+      "steps": [
+        "c1",
+        "c2"
+      ],
+      "events": [
+        "a1",
+        "o1",
+        "a2",
+        "o2"
+      ],
+      "id": "f2",
+      "related": [
+        "f1",
+        "f3"
+      ]
+    },
+    {
+      "rule": "unresolved-failure",
+      "severity": "medium",
+      "confidence": "medium",
+      "basis": "inferred",
+      "title": "`create` on `/w/b` failed (permission denied) and was never resolved",
+      "detail": "`create` on `/w/b` failed (permission denied). Tool reported an error: EACCES. It was the last recorded tool call: nothing was attempted afterwards.",
+      "recommendation": "Check the ownership and permissions of `/w/b` in the agent's sandbox before the run. Instruct the agent to inspect the cause of a permission error (for example `ls -l`) instead of repeating the same call.",
+      "category": "permission",
+      "steps": [
+        "c2"
+      ],
+      "events": [
+        "a2",
+        "o2"
+      ],
+      "id": "f3",
+      "related": [
+        "f2"
+      ]
+    }
+  ],
+  "stats": {
+    "events": 4,
+    "toolCalls": 2,
+    "failures": 2,
+    "retries": 0,
+    "durationMs": 3000,
+    "unknownEventKinds": []
+  },
+  "limitations": [
+    "Built only from the events OpenHands Cloud returns for this conversation. Anything the agent did that produced no event is not visible.",
+    "Durations are measured between a tool call's event and its result's event, so they include any scheduling delay between the two.",
+    "Inputs and outputs longer than 2,000 characters are shortened.",
+    "A retry is inferred when the same tool runs again on the same target after a failure, until it succeeds; intent is not recorded.",
+    "Failure categories come from recorded fields (exit codes, rejections, agent errors) or, at lower confidence, from the output text. Root causes are inferred from the order of events."
+  ],
+  "fetchedAt": "2026-11-30T00:00:00.000Z"
+}

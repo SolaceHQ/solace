@@ -1,0 +1,94 @@
+{
+  "schema": "solace.agent-investigation.v2",
+  "framework": "openhands",
+  "conversation": {
+    "id": "conv-sample-1",
+    "title": "Fix failing config writer",
+    "executionStatus": "finished",
+    "model": null,
+    "repository": null,
+    "createdAt": null,
+    "updatedAt": null
+  },
+  "summary": "The run finished and every failed call was eventually resolved. 2 tool calls, 0 failed.",
+  "outcome": {
+    "status": "completed",
+    "text": "The run finished and every failed call was eventually resolved."
+  },
+  "rootCause": null,
+  "timeline": [
+    {
+      "type": "tool",
+      "id": "event-0",
+      "seq": 0,
+      "tool": "unknown tool",
+      "label": "unknown tool",
+      "target": null,
+      "input": null,
+      "output": null,
+      "startedAt": null,
+      "finishedAt": null,
+      "durationMs": null,
+      "status": "no-result",
+      "failure": null,
+      "retryOf": null,
+      "riskFlag": null,
+      "actionEventId": "event-0",
+      "resultEventId": null
+    },
+    {
+      "type": "tool",
+      "id": "a2",
+      "seq": 1,
+      "tool": "named_by_call",
+      "label": "named_by_call",
+      "target": null,
+      "input": null,
+      "output": null,
+      "startedAt": null,
+      "finishedAt": null,
+      "durationMs": null,
+      "status": "succeeded",
+      "failure": null,
+      "retryOf": null,
+      "riskFlag": null,
+      "actionEventId": "a2",
+      "resultEventId": "event-2"
+    }
+  ],
+  "findings": [
+    {
+      "rule": "missing-result",
+      "severity": "low",
+      "confidence": "medium",
+      "basis": "inferred",
+      "title": "1 tool call has no recorded result",
+      "detail": "No result event was found for the unknown tool call. They may still have been running when the events were read.",
+      "recommendation": "Investigate again once the conversation has finished.",
+      "steps": [
+        "event-0"
+      ],
+      "events": [
+        "event-0"
+      ],
+      "id": "f1",
+      "related": []
+    }
+  ],
+  "stats": {
+    "events": 3,
+    "toolCalls": 2,
+    "failures": 0,
+    "retries": 0,
+    "durationMs": null,
+    "unknownEventKinds": []
+  },
+  "limitations": [
+    "Built only from the events OpenHands Cloud returns for this conversation. Anything the agent did that produced no event is not visible.",
+    "Durations are measured between a tool call's event and its result's event, so they include any scheduling delay between the two.",
+    "Inputs and outputs longer than 2,000 characters are shortened.",
+    "A retry is inferred when the same tool runs again on the same target after a failure, until it succeeds; intent is not recorded.",
+    "Failure categories come from recorded fields (exit codes, rejections, agent errors) or, at lower confidence, from the output text. Root causes are inferred from the order of events."
+  ],
+  "fetchedAt": "2026-11-30T00:00:00.000Z"
+}
