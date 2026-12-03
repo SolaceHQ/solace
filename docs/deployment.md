@@ -3,17 +3,29 @@
 Deploying needs the project owner's explicit approval (see `CLAUDE.md`). This page records the
 configuration; the release procedure is in [release.md](release.md).
 
-## Current state (verified through the Vercel API on 2026-12-02)
+## Current state (2026-12-03)
 
 - Vercel project **solace-new** (team `oxgideon`, Hobby plan). The old `solace` project is separate
   and is not to be touched.
 - No Git repository is connected: every deployment so far was uploaded with the Vercel CLI.
-- Production (`solace-new-jet.vercel.app`) serves a deployment of commit `0c421a7` that was built
-  before the project's framework was set to Next.js. It was built without Vercel's Next.js
-  integration, so it has no routes and answers every path with Vercel's `404 NOT_FOUND`. The project
-  framework is now `nextjs`, so a new production build is correct.
-- All environment variables are scoped to **Preview** only. Production has none.
-- The working preview (`solace-nriu73ici-oxgideon.vercel.app`) is commit `dac553f`.
+- Production (`https://solace.fast`) serves commit `381a8c9`, deployed with the owner's approval on
+  2026-12-02. It is the rollback target for the next release.
+- Production environment variables are set by the owner in the Vercel dashboard.
+
+### What the SDK beta changes for the next deployment
+
+Not deployed. Needs the owner's approval. See [ingestion.md](ingestion.md#capacity-and-limits).
+
+- **Schema:** additive only. There are new `ingest_*` tables, plus a nullable `source` column on
+  `investigations`. They are created at startup like the rest of the schema; existing rows are
+  untouched.
+- **Ingestion stays off** unless `SOLACE_INGEST_ENABLED=1` is set. Without it, `/api/v1/ingest`
+  answers `404 INGEST_DISABLED`, and the SDK page and its nav link are hidden.
+  `SOLACE_INGEST_WORKSPACES` lists the invited workspace ids.
+- **Behaviour change:** workspaces now expire 30 days after their browser **last** opened them, not
+  30 days after they were created. Ingestion never extends a workspace.
+- **Hobby plan:** Vercel's Hobby plan is for non-commercial use only. Neon's limits have not been
+  verified. Both must be checked before ingestion is enabled for real users.
 
 ## Production environment variables
 

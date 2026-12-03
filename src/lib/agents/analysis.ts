@@ -28,6 +28,13 @@ export interface AnalysisProfile {
   isRunError(note: NoteStep): boolean;
   /** Whether the run's recorded final status means it did not finish normally. */
   isFailedStatus(status: string | null): boolean;
+  /**
+   * Whether the run is known to have ended. When it is not (and nothing failed), the outcome is
+   * "unknown" rather than "completed". OpenHands: always (its status is read after the fact).
+   */
+  hasEnded(status: string | null): boolean;
+  /** What the source calls a run in prose ("conversation" for OpenHands). */
+  runNoun: string;
 }
 
 // ---------------------------------------------------------------- categories
@@ -98,7 +105,7 @@ export interface Incident {
   classified: Classified;
 }
 
-const opKey = (s: ToolStep) => `${s.tool}\u0000${s.target ?? s.input ?? s.id}`;
+const opKey = (s: ToolStep) => `${s.tool}\u0000${s.target ?? s.input ?? s.fingerprint ?? s.id}`;
 
 /** Group failed calls into incidents on their operation (see the module comment). Also sets retryOf. */
 export function incidentsOf(steps: ToolStep[], profile: AnalysisProfile): Incident[] {
@@ -124,7 +131,7 @@ export function incidentsOf(steps: ToolStep[], profile: AnalysisProfile): Incide
     }
   }
   for (const inc of all) {
-    const inputs = inc.attempts.map((a) => a.input ?? "");
+    const inputs = inc.attempts.map((a) => a.input ?? a.fingerprint ?? "");
     inc.identicalAttempts = inputs.every((x) => x === inputs[0]);
     // The category of the last failure is what the agent was left with.
     inc.classified = classifyFailure(inc.failures[inc.failures.length - 1], profile);
@@ -322,7 +329,7 @@ export function analyse(steps: ToolStep[], notes: NoteStep[], executionStatus: s
           : `Raise the iteration limit, or split the task into smaller steps.`
         : cause
           ? `Start from the linked finding: the error followed it.`
-          : `Check the agent server's logs for this conversation around ${n.at ?? "the end of the run"}.`,
+          : `Check the agent server's logs for this ${profile.runNoun} around ${n.at ?? "the end of the run"}.`,
       steps: [...errorNotes.map((x) => x.id), ...(cause ? [cause.step.id] : [])],
       events: [...errorNotes.map((x) => x.eventId), ...(cause ? ev(cause.step) : [])],
       relatedKeys: cause ? [cause.incident ? `inc:${cause.incident.key}` : `rej:${cause.step.id}`] : [],
@@ -381,7 +388,7 @@ export function analyse(steps: ToolStep[], notes: NoteStep[], executionStatus: s
       basis: "inferred",
       title: `${plural(pending.length, "tool call")} ${pending.length === 1 ? "has" : "have"} no recorded result`,
       detail: `No result event was found for ${pending.map(describe).join(", ")}. ${runFailed ? "The run ended with an error, so they were probably abandoned." : "They may still have been running when the events were read."}`,
-      recommendation: runFailed ? "Treat their effects as unknown: check the workspace for partial changes." : "Investigate again once the conversation has finished.",
+      recommendation: runFailed ? "Treat their effects as unknown: check the workspace for partial changes." : `Investigate again once the ${profile.runNoun} has finished.`,
       steps: pending.map((s) => s.id),
       events: pending.flatMap(ev),
       relatedKeys: [],
@@ -403,7 +410,7 @@ export function analyse(steps: ToolStep[], notes: NoteStep[], executionStatus: s
 
   // Outcome and root cause.
   const finalUnresolved = unresolved.length + rejected.length;
-  const status: OutcomeStatus = runFailed ? "failed" : steps.length === 0 && !executionStatus ? "unknown" : finalUnresolved ? "completed-with-unresolved-failures" : "completed";
+  const status: OutcomeStatus = runFailed ? "failed" : (steps.length === 0 && !executionStatus) || !profile.hasEnded(executionStatus) ? "unknown" : finalUnresolved ? "completed-with-unresolved-failures" : "completed";
   const outcomeText = {
     failed: errorNotes.length ? `The run ended with an error (${errorNotes[0].text.split(":")[0]}).` : `The run's recorded status is "${executionStatus}".`,
     completed: steps.length ? "The run finished and every failed call was eventually resolved." : "The run finished without tool calls.",

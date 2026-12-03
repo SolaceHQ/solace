@@ -24,6 +24,11 @@ export interface ToolStep {
   riskFlag: "HIGH" | null;
   actionEventId: string | null;
   resultEventId: string | null;
+  /**
+   * SDK runs only: a keyed hash equal for identical calls within the run (target and input are not
+   * captured by default). Used to recognise repeats; never shown. Absent for OpenHands.
+   */
+  fingerprint?: string;
 }
 
 export interface NoteStep {
@@ -70,7 +75,7 @@ export interface Finding {
   recovery?: Recovery;
   /** Timeline step ids the finding rests on. */
   steps: string[];
-  /** Raw OpenHands event ids, for traceability. */
+  /** Raw source event ids (OpenHands or SDK), for traceability. */
   events: string[];
   /** Other findings this one is connected to (e.g. the failure a run error followed). */
   related: string[];
@@ -92,7 +97,8 @@ export type OutcomeStatus = "failed" | "completed" | "completed-with-unresolved-
 export interface AgentReport {
   /** v2 adds outcome, root cause, recommendations and incident-based findings. v1 reports (stored earlier) lack them. */
   schema: "solace.agent-investigation.v1" | "solace.agent-investigation.v2";
-  framework: "openhands";
+  /** "solace-sdk": a run sent by a Solace SDK (solace.ingest.v1). */
+  framework: "openhands" | "solace-sdk";
   conversation: { id: string; title: string | null; executionStatus: string | null; model: string | null; repository: string | null; createdAt: string | null; updatedAt: string | null };
   summary: string;
   outcome?: { status: OutcomeStatus; text: string };

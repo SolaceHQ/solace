@@ -14,6 +14,8 @@ const TONE: Record<ActivityKind, string> = {
   "agent-removed": "bg-ink-3",
   "investigation-created": "bg-accent-text",
   "investigation-failed": "bg-danger",
+  "ingest-key-created": "bg-info",
+  "ingest-key-revoked": "bg-ink-3",
 };
 
 export default async function ActivityPage() {

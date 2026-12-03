@@ -46,6 +46,17 @@ describe("anonymous workspaces", () => {
     expect((await ensureWorkspace()).id).toBe(ws.id);
   });
 
+  it("a visit by the workspace's browser extends its expiry at most once a day; nothing else does", async () => {
+    const ws = await ensureWorkspace();
+    const d = await db();
+    await d.query("UPDATE workspaces SET last_seen_at = now() - interval '2 hours', expires_at = now() + interval '3 days' WHERE id = $1", [ws.id]);
+    const recent = await currentWorkspace();
+    expect(new Date(recent!.expiresAt).getTime() - Date.now()).toBeLessThan(4 * 86_400_000);
+    await d.query("UPDATE workspaces SET last_seen_at = now() - interval '2 days' WHERE id = $1", [ws.id]);
+    const visited = await currentWorkspace();
+    expect(new Date(visited!.expiresAt).getTime() - Date.now()).toBeGreaterThan(29 * 86_400_000);
+  });
+
   it("isolates workspaces: another browser cannot see or reach this workspace's agents", async () => {
     const a = await ensureWorkspace();
     const agent = await addAgent(a.id, { name: "Mine", baseUrl: "https://oh.test", apiKey: "secret-key-a" });

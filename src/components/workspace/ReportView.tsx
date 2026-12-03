@@ -246,7 +246,7 @@ export function ReportView({ report }: { report: AgentReport }) {
           ))}
         </ul>
         <p className="mt-3 text-[12.5px] text-ink-3">
-          Events read from OpenHands at <When at={report.fetchedAt} />. Findings are derived from those recorded events only; retries are inferred from the same tool and target being called again after a failure.
+          {report.framework === "solace-sdk" ? "Built from the events the SDK sent, at" : "Events read from OpenHands at"} <When at={report.fetchedAt} />. Findings are derived from those recorded events only; retries are inferred from the same tool and target being called again after a failure.
         </p>
       </Card>
     </div>

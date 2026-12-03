@@ -1,0 +1,14 @@
+{
+  "schema": "solace.ingest.v1",
+  "sdk": { "name": "solace-python", "version": "0.1.0" },
+  "sent_at": "2026-12-03T12:00:10.000Z",
+  "capture": { "inputs": true, "outputs": true, "errors": true, "messages": true },
+  "events": [
+    { "event_id": "61d2c07e8293a4b5", "run_id": "run_9a2b", "seq": 0, "ts": "2026-12-03T12:00:00.000+01:00", "type": "run.start", "name": "triage issue", "tags": { "env": "staging" } },
+    { "event_id": "72e3d18f93a4b5c6", "run_id": "run_9a2b", "seq": 1, "ts": "2026-12-03T12:00:01.000+01:00", "type": "message", "role": "user", "text": "Why does the build fail?" },
+    { "event_id": "83f4e290a4b5c6d7", "run_id": "run_9a2b", "seq": 2, "ts": "2026-12-03T12:00:02.000+01:00", "type": "tool.start", "span_id": "s1", "tool": "http_get", "kind": "http", "target": "https://ci.example/api/builds/42", "input": "{\"url\": \"https://ci.example/api/builds/42\", \"token\": \"[REDACTED]\"}" },
+    { "event_id": "9405f3a1b5c6d7e8", "run_id": "run_9a2b", "seq": 3, "ts": "2026-12-03T12:00:03.000+01:00", "type": "tool.end", "span_id": "s1", "status": "succeeded", "output": "{\"status\": \"failed\", \"step\": \"lint\"}" },
+    { "event_id": "a51604b2c6d7e8f9", "run_id": "run_9a2b", "seq": 4, "ts": "2026-12-03T12:00:04.000+01:00", "type": "error", "error": { "type": "ValueError", "message": "unexpected step name" } },
+    { "event_id": "b62715c3d7e8f90a", "run_id": "run_9a2b", "seq": 5, "ts": "2026-12-03T12:00:05.000+01:00", "type": "run.end", "status": "succeeded" }
+  ]
+}

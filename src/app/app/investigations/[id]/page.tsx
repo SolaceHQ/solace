@@ -6,13 +6,16 @@ import { ReportView } from "@/components/workspace/ReportView";
 import { TruncatedHeading } from "@/components/workspace/TruncatedHeading";
 import { Card, InvestigationStatusBadge, LinkButton, When } from "@/components/workspace/ui";
 import { currentWorkspace } from "@/lib/workspace/identity";
-import { getInvestigation } from "@/lib/workspace/service";
+import { getInvestigation, sourceLabel } from "@/lib/workspace/service";
+import { refreshIfStale } from "@/lib/ingest/runs";
 
 export const metadata: Metadata = { title: "Investigation" };
 
 export default async function InvestigationPage({ params }: PageProps<"/app/investigations/[id]">) {
   const { id } = await params;
   const ws = await currentWorkspace();
+  // An SDK run that received events since its report was built is rebuilt first (at most once a minute).
+  if (ws) await refreshIfStale(ws.id, id);
   const inv = ws ? await getInvestigation(ws.id, id) : null;
   if (!inv) notFound();
   const c = inv.report?.conversation;
@@ -30,7 +33,11 @@ export default async function InvestigationPage({ params }: PageProps<"/app/inve
           <div className="min-w-0">
             <TruncatedHeading text={inv.name} className="text-[26px] leading-tight sm:text-[30px]" />
             <p className="mt-1 text-[13.5px] text-ink-2 wrap-anywhere">
-              {inv.agentName ?? "Removed agent"} · OpenHands · conversation <span className="font-mono">{inv.sourceRef}</span>
+              {inv.source === "sdk" ? (
+                <>Python SDK (experimental) · run <span className="font-mono">{inv.sourceRef}</span></>
+              ) : (
+                <>{sourceLabel(inv.agentName, inv.source)} · OpenHands · conversation <span className="font-mono">{inv.sourceRef}</span></>
+              )}
             </p>
           </div>
         </div>

@@ -1,0 +1,15 @@
+{
+  "schema": "solace.ingest.v1",
+  "sdk": { "name": "solace-python", "version": "0.1.0" },
+  "sent_at": "2026-12-03T12:00:10.000Z",
+  "capture": { "inputs": false, "outputs": false, "errors": false, "messages": false },
+  "delivery": { "process_id": "3f1c9a7e5b2d4c6a", "sent_events": 6, "dropped": {} },
+  "events": [
+    { "event_id": "0b7f6a1e2c3d4e5f", "run_id": "run_7c1e", "seq": 0, "ts": "2026-12-03T12:00:00.000Z", "type": "run.start", "name": "fix failing tests", "agent": "builder", "model": "example-model" },
+    { "event_id": "1c8e7b2f3d4e5f60", "run_id": "run_7c1e", "seq": 1, "ts": "2026-12-03T12:00:01.000Z", "type": "tool.start", "span_id": "span_1", "tool": "bash", "kind": "shell", "fingerprint": "5d41402abc4b2a76b9719d911017c592" },
+    { "event_id": "2d9f8c3a4e5f6071", "run_id": "run_7c1e", "seq": 2, "ts": "2026-12-03T12:00:04.500Z", "type": "tool.end", "span_id": "span_1", "status": "failed", "exit_code": 1 },
+    { "event_id": "3eaf9d4b5f607182", "run_id": "run_7c1e", "seq": 3, "ts": "2026-12-03T12:00:05.000Z", "type": "tool.start", "span_id": "span_2", "tool": "write_file", "kind": "file", "fingerprint": "7d793037a0760186574b0282f2f435e7" },
+    { "event_id": "4fb0ae5c60718293", "run_id": "run_7c1e", "seq": 4, "ts": "2026-12-03T12:00:05.200Z", "type": "tool.end", "span_id": "span_2", "status": "failed", "error": { "type": "PermissionError", "code": "EACCES" } },
+    { "event_id": "50c1bf6d718293a4", "run_id": "run_7c1e", "seq": 5, "ts": "2026-12-03T12:00:09.000Z", "type": "run.end", "status": "failed", "error": { "type": "MaxIterationsReached" }, "dropped": 0 }
+  ]
+}

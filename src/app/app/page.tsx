@@ -5,7 +5,7 @@ import { ExecutionPreview, EXAMPLE_STEPS, type PreviewStep } from "@/components/
 import { AgentStatusBadge, Card, Empty, FormNotice, InvestigationStatusBadge, LinkButton, Metric, Prose, SeverityBadge, When } from "@/components/workspace/ui";
 import { currentWorkspace } from "@/lib/workspace/identity";
 import type { ToolStep } from "@/lib/agents/types";
-import { getInvestigation, listAgents, listInvestigations, listSignals, overviewMetrics } from "@/lib/workspace/service";
+import { getInvestigation, listAgents, listInvestigations, listSignals, overviewMetrics, sourceLabel } from "@/lib/workspace/service";
 
 export const metadata: Metadata = { title: "Overview" };
 
@@ -76,7 +76,7 @@ export default async function OverviewPage({ searchParams }: PageProps<"/app">) 
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-[14.5px] font-medium text-ink">{i.name}</p>
                       <p className="truncate text-[12.5px] text-ink-3">
-                        {i.agentName ?? "Removed agent"} · <When at={i.updatedAt} />
+                        {sourceLabel(i.agentName, i.source)} · <When at={i.updatedAt} />
                       </p>
                     </div>
                     <div className="flex items-center gap-2">

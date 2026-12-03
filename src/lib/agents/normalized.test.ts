@@ -36,6 +36,8 @@ const OTHER: AnalysisProfile = {
   isShellStep: (s) => s.tool === "shell",
   isRunError: (n) => n.type === "error" && n.role === "run",
   isFailedStatus: (status) => status === "crashed",
+  hasEnded: (status) => status !== null,
+  runNoun: "run",
 };
 
 const run = (steps: ToolStep[], notes: NoteStep[] = [], status: string | null = "done", profile: AnalysisProfile = OTHER): NormalizedRun => ({

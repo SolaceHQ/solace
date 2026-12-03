@@ -11,7 +11,7 @@ import type { AgentReport, Finding, Severity } from "@/lib/agents/types";
  */
 
 // ---------------- activity ----------------
-export type ActivityKind = "agent-connected" | "agent-verified" | "agent-failed" | "agent-removed" | "investigation-created" | "investigation-failed";
+export type ActivityKind = "agent-connected" | "agent-verified" | "agent-failed" | "agent-removed" | "investigation-created" | "investigation-failed" | "ingest-key-created" | "ingest-key-revoked";
 export interface Activity {
   id: string;
   kind: ActivityKind;
@@ -195,9 +195,14 @@ export async function agentConversations(workspaceId: string, agentId: string, l
 
 // ---------------- investigations ----------------
 export type InvestigationStatus = "completed" | "failed";
+/** Where an investigation's events came from: an OpenHands connection, or runs sent by a Solace SDK. */
+export type InvestigationSource = "openhands" | "sdk";
+/** Who an investigation belongs to, for lists: the connection's name, or the SDK. */
+export const sourceLabel = (agentName: string | null, source: InvestigationSource) => agentName ?? (source === "sdk" ? "Python SDK" : "Removed agent");
 export interface InvestigationSummary {
   id: string;
   name: string;
+  source: InvestigationSource;
   agentId: string | null;
   agentName: string | null;
   sourceRef: string;
@@ -214,10 +219,11 @@ export interface Investigation extends InvestigationSummary {
   report: AgentReport | null;
 }
 
-type InvRow = { id: string; name: string; agent_id: string | null; agent_name?: string | null; source_ref: string; status: string; execution_status: string | null; report: AgentReport | string | null; error: string | null; events_count: number; findings_count: number; max_severity: string | null; created_at: string | Date; updated_at: string | Date };
+type InvRow = { id: string; name: string; source?: string | null; agent_id: string | null; agent_name?: string | null; source_ref: string; status: string; execution_status: string | null; report: AgentReport | string | null; error: string | null; events_count: number; findings_count: number; max_severity: string | null; created_at: string | Date; updated_at: string | Date };
 const toSummary = (r: InvRow): InvestigationSummary => ({
   id: r.id,
   name: r.name,
+  source: r.source === "sdk" ? "sdk" : "openhands",
   agentId: r.agent_id,
   agentName: r.agent_name ?? null,
   sourceRef: r.source_ref,
@@ -233,7 +239,7 @@ const toSummary = (r: InvRow): InvestigationSummary => ({
 
 export async function listInvestigations(workspaceId: string, limit = 200): Promise<InvestigationSummary[]> {
   const rows = await (await db()).query<InvRow>(
-    "SELECT i.id, i.name, i.agent_id, a.name AS agent_name, i.source_ref, i.status, i.execution_status, NULL AS report, i.error, i.events_count, i.findings_count, i.max_severity, i.created_at, i.updated_at FROM investigations i LEFT JOIN agents a ON a.id = i.agent_id WHERE i.workspace_id = $1 ORDER BY i.updated_at DESC LIMIT $2",
+    "SELECT i.id, i.name, i.source, i.agent_id, a.name AS agent_name, i.source_ref, i.status, i.execution_status, NULL AS report, i.error, i.events_count, i.findings_count, i.max_severity, i.created_at, i.updated_at FROM investigations i LEFT JOIN agents a ON a.id = i.agent_id WHERE i.workspace_id = $1 ORDER BY i.updated_at DESC LIMIT $2",
     [workspaceId, limit],
   );
   return rows.map(toSummary);
@@ -290,6 +296,7 @@ export interface Signal {
   investigationId: string;
   investigationName: string;
   agentName: string | null;
+  source: InvestigationSource;
   finding: Finding;
   at: string;
 }
@@ -305,7 +312,7 @@ export async function listSignals(workspaceId: string, limit = 100): Promise<Sig
   const out: Signal[] = [];
   for (const r of rows) {
     const report = typeof r.report === "string" ? (JSON.parse(r.report) as AgentReport) : r.report;
-    for (const f of report?.findings ?? []) out.push({ investigationId: r.id, investigationName: r.name, agentName: r.agent_name ?? null, finding: f, at: iso(r.updated_at)! });
+    for (const f of report?.findings ?? []) out.push({ investigationId: r.id, investigationName: r.name, agentName: r.agent_name ?? null, source: r.source === "sdk" ? "sdk" : "openhands", finding: f, at: iso(r.updated_at)! });
   }
   return out.sort((a, b) => SEV[a.finding.severity] - SEV[b.finding.severity] || b.at.localeCompare(a.at)).slice(0, limit);
 }

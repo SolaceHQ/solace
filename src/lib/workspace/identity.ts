@@ -13,7 +13,8 @@ import { clientKeyFrom } from "@/lib/server/rateLimit";
  *
  *  - Reading never creates anything: pages show an empty workspace until the visitor acts.
  *  - The first write (connecting an agent) creates the workspace and sets the cookie.
- *  - Inactive workspaces expire after WORKSPACE_DAYS; each write extends the expiry. Expired
+ *  - Inactive workspaces expire after WORKSPACE_DAYS; each write, and each visit by the workspace's
+ *    browser (at most once a day), extends the expiry. SDK ingestion never does. Expired
  *    workspaces and everything in them (encrypted agent keys, investigations) are deleted.
  *  - Anyone holding the cookie has the workspace: there is no recovery and no cross-device access.
  */
@@ -46,8 +47,17 @@ export const currentWorkspace = cache(async (): Promise<Workspace | null> => {
   const token = (await cookies()).get(WORKSPACE_COOKIE)?.value;
   if (!token || token.length > 200) return null;
   try {
-    const [r] = await (await db()).query<Row>("SELECT id, created_at, expires_at FROM workspaces WHERE token_hash = $1 AND expires_at > now()", [sha256(token)]);
-    return r ? toWorkspace(r) : null;
+    const d = await db();
+    const [r] = await d.query<Row & { last_seen_at: string | Date }>("SELECT id, created_at, expires_at, last_seen_at FROM workspaces WHERE token_hash = $1 AND expires_at > now()", [sha256(token)]);
+    if (!r) return null;
+    // A visit by the workspace's own browser keeps it alive (the proxy slides the cookie). At most one
+    // write a day. SDK ingestion never does this, so an orphaned workspace still expires.
+    if (Date.now() - new Date(r.last_seen_at).getTime() > 86_400_000) {
+      const exp = expiry();
+      await d.query("UPDATE workspaces SET last_seen_at = now(), expires_at = $2 WHERE id = $1", [r.id, exp.toISOString()]);
+      return { ...toWorkspace(r), expiresAt: exp.toISOString() };
+    }
+    return toWorkspace(r);
   } catch (e) {
     if (e instanceof DatabaseNotConfigured) return null;
     throw e;

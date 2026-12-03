@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Card, ConfidenceText, Empty, LinkButton, Prose, SeverityBadge, When, WsHeader } from "@/components/workspace/ui";
 import { currentWorkspace } from "@/lib/workspace/identity";
-import { listSignals } from "@/lib/workspace/service";
+import { listSignals, sourceLabel } from "@/lib/workspace/service";
 
 export const metadata: Metadata = { title: "Signals" };
 
@@ -33,7 +33,7 @@ export default async function SignalsPage() {
                   <Link href={`/app/investigations/${s.investigationId}#${s.finding.id}`} className="font-medium text-accent-text hover:underline">
                     View evidence in “{s.investigationName}”
                   </Link>
-                  <span className="text-ink-3"> · {s.agentName ?? "Removed agent"} · {s.finding.steps.length} step{s.finding.steps.length === 1 ? "" : "s"}</span>
+                  <span className="text-ink-3"> · {sourceLabel(s.agentName, s.source)} · {s.finding.steps.length} step{s.finding.steps.length === 1 ? "" : "s"}</span>
                 </p>
               </li>
             ))}

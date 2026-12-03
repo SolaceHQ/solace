@@ -49,3 +49,12 @@ next-env.d.ts
 
 # local embedded database (development)
 /.data/
+
+# python (sdk/python)
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+.pytest_cache/
+/sdk/python/build/
+/sdk/python/dist/

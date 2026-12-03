@@ -38,6 +38,8 @@ export const OPENHANDS_PROFILE: AnalysisProfile = {
   isShellStep: (s) => s.tool === "terminal",
   isRunError: (n) => n.type === "error" && (n.role === "conversation" || n.role === "server"),
   isFailedStatus: (status) => FAILED_STATUSES.has((status ?? "").toLowerCase()),
+  hasEnded: () => true,
+  runNoun: "conversation",
 };
 
 /** What a call targets: a terminal command, a file path, or nothing identifiable. */

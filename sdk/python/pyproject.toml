@@ -1,0 +1,28 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "solace-sdk"
+version = "0.1.0"
+description = "Solace SDK for Python (experimental): send your agent's runs to Solace for forensic investigation."
+readme = "README.md"
+requires-python = ">=3.9"
+dependencies = []
+classifiers = [
+  "Development Status :: 3 - Alpha",
+  "Programming Language :: Python :: 3",
+  "Private :: Do Not Upload",
+]
+
+[project.optional-dependencies]
+test = ["pytest>=8", "jsonschema>=4.21"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+solace_sdk = ["py.typed"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

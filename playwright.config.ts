@@ -48,6 +48,9 @@ export default defineConfig({
         SOLACE_DB: "memory",
         SOLACE_SECRET_KEY: "e2e-only-secret-key-not-used-anywhere-else-0000",
         SOLACE_ALLOW_LOCAL_AGENT_URL: "1",
+        // SDK beta (e2e/sdk.spec.ts): ingestion on, every workspace invited. Never set in production.
+        SOLACE_INGEST_ENABLED: "1",
+        SOLACE_INGEST_WORKSPACES: "*",
       },
     },
   ],

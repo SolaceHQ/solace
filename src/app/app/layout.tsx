@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { connection } from "next/server";
 import { Plus, Settings } from "lucide-react";
 import { TopNav, type NavLink } from "@/components/site/TopNav";
+import { ingestEnabled } from "@/lib/ingest/keys";
 
 export const metadata: Metadata = { title: { default: "Workspace", template: "%s · Solace" }, robots: { index: false } };
 
@@ -14,7 +16,11 @@ const LINKS: NavLink[] = [
 ];
 
 /** The workspace is open to every visitor: no account, no sign-in. Data is per-browser (see lib/workspace/identity). */
-export default function WorkspaceLayout({ children }: LayoutProps<"/app">) {
+export default async function WorkspaceLayout({ children }: LayoutProps<"/app">) {
+  // The SDK beta appears in the navigation only where ingestion is enabled (not in production). The
+  // flag is read per request, not at build time (every workspace page is dynamic already).
+  await connection();
+  const links = ingestEnabled() ? [...LINKS, { label: "SDK", href: "/app/sdk" }] : LINKS;
   const actions = (
     <>
       <Link href="/app/connect" className="inline-flex h-11 items-center gap-1.5 rounded-md bg-accent px-4 text-[14px] font-medium text-white hover:bg-accent-hover">
@@ -38,7 +44,7 @@ export default function WorkspaceLayout({ children }: LayoutProps<"/app">) {
 
   return (
     <div className="min-h-dvh">
-      <TopNav links={LINKS} actions={actions} mobileActions={mobileActions} homeHref="/" label="Workspace" />
+      <TopNav links={links} actions={actions} mobileActions={mobileActions} homeHref="/" label="Workspace" />
       <main id="main" className="mx-auto w-full max-w-[1240px] px-4 pb-16 pt-8 sm:px-6 sm:pt-10 lg:px-8">
         {children}
       </main>

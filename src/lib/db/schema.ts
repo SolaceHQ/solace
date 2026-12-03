@@ -57,4 +57,92 @@ export const SCHEMA: string[] = [
     at TIMESTAMPTZ NOT NULL DEFAULT now()
   )`,
   `CREATE INDEX IF NOT EXISTS activity_workspace ON activity(workspace_id, at DESC)`,
+
+  // ---- SDK ingestion (solace.ingest.v1, see docs/ingestion.md). Additive only: existing tables keep
+  // their columns and data; `investigations.source` is NULL for OpenHands investigations.
+  `ALTER TABLE investigations ADD COLUMN IF NOT EXISTS source TEXT`,
+  // Write-only ingestion keys: only the SHA-256 of the 256-bit token is stored; `prefix` is the first
+  // characters, shown so a key can be recognised. A key can only add events to its own workspace.
+  `CREATE TABLE IF NOT EXISTS ingest_keys (
+    id TEXT PRIMARY KEY,
+    workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+    label TEXT NOT NULL,
+    token_hash TEXT NOT NULL UNIQUE,
+    prefix TEXT NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    last_used_at TIMESTAMPTZ,
+    revoked_at TIMESTAMPTZ,
+    accepted_events BIGINT NOT NULL DEFAULT 0,
+    duplicate_events BIGINT NOT NULL DEFAULT 0,
+    rejected_events BIGINT NOT NULL DEFAULT 0,
+    last_rejection TEXT,
+    last_delivery JSONB
+  )`,
+  `CREATE INDEX IF NOT EXISTS ingest_keys_workspace ON ingest_keys(workspace_id)`,
+  // One row per SDK run. The first run.end wins (end_event_id is set once); events_version counts
+  // accepted batches and built_version records the version the stored report was built from.
+  `CREATE TABLE IF NOT EXISTS ingest_runs (
+    workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+    run_id TEXT NOT NULL,
+    key_id TEXT,
+    name TEXT,
+    agent TEXT,
+    model TEXT,
+    tags JSONB,
+    sdk TEXT,
+    capture JSONB,
+    start_event_id TEXT,
+    end_event_id TEXT,
+    end_status TEXT,
+    end_error JSONB,
+    end_dropped INTEGER,
+    ended_at TIMESTAMPTZ,
+    end_received_at TIMESTAMPTZ,
+    conflicting_ends INTEGER NOT NULL DEFAULT 0,
+    late_events INTEGER NOT NULL DEFAULT 0,
+    events_count INTEGER NOT NULL DEFAULT 0,
+    bytes BIGINT NOT NULL DEFAULT 0,
+    max_seq INTEGER,
+    first_event_at TIMESTAMPTZ,
+    last_event_at TIMESTAMPTZ,
+    last_received_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    events_version INTEGER NOT NULL DEFAULT 0,
+    built_version INTEGER NOT NULL DEFAULT 0,
+    built_at TIMESTAMPTZ,
+    investigation_id TEXT,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    PRIMARY KEY (workspace_id, run_id)
+  )`,
+  `CREATE INDEX IF NOT EXISTS ingest_runs_recent ON ingest_runs(workspace_id, last_received_at DESC)`,
+  // Raw events, idempotent on (workspace_id, event_id). payload_hash detects a reused id with different content.
+  `CREATE TABLE IF NOT EXISTS ingest_events (
+    workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+    event_id TEXT NOT NULL,
+    run_id TEXT NOT NULL,
+    seq INTEGER NOT NULL,
+    ts TIMESTAMPTZ NOT NULL,
+    type TEXT NOT NULL,
+    payload JSONB NOT NULL,
+    payload_hash TEXT NOT NULL,
+    bytes INTEGER NOT NULL,
+    late BOOLEAN NOT NULL DEFAULT false,
+    received_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    PRIMARY KEY (workspace_id, event_id)
+  )`,
+  `CREATE INDEX IF NOT EXISTS ingest_events_run ON ingest_events(workspace_id, run_id, seq)`,
+  `CREATE INDEX IF NOT EXISTS ingest_events_received ON ingest_events(received_at)`,
+  // Quota counters (durable, unlike the in-memory throttle). The global row survives workspace deletion.
+  `CREATE TABLE IF NOT EXISTS ingest_usage (
+    workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+    day DATE NOT NULL,
+    requests INTEGER NOT NULL DEFAULT 0,
+    events_accepted INTEGER NOT NULL DEFAULT 0,
+    events_rejected INTEGER NOT NULL DEFAULT 0,
+    bytes BIGINT NOT NULL DEFAULT 0,
+    PRIMARY KEY (workspace_id, day)
+  )`,
+  `CREATE TABLE IF NOT EXISTS ingest_global_usage (
+    month TEXT PRIMARY KEY,
+    requests BIGINT NOT NULL DEFAULT 0
+  )`,
 ];

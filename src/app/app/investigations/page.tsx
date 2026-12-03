@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Card, Empty, InvestigationStatusBadge, LinkButton, SeverityBadge, When, WsHeader, buttonClass } from "@/components/workspace/ui";
 import { currentWorkspace } from "@/lib/workspace/identity";
-import { listAgents, listInvestigations } from "@/lib/workspace/service";
+import { listAgents, listInvestigations, sourceLabel } from "@/lib/workspace/service";
 
 export const metadata: Metadata = { title: "Investigations" };
 
@@ -84,7 +84,7 @@ export default async function InvestigationsPage({ searchParams }: PageProps<"/a
                       <Link href={`/app/investigations/${i.id}`} className="block truncate font-medium text-ink hover:text-accent-text">{i.name}</Link>
                       <span className="font-mono text-[12px] text-ink-3">{i.sourceRef}</span>
                     </td>
-                    <td className="max-w-[200px] truncate px-3 py-3 text-ink-2" title={i.agentName ?? undefined}>{i.agentName ?? "Removed agent"}</td>
+                    <td className="max-w-[200px] truncate px-3 py-3 text-ink-2" title={i.agentName ?? undefined}>{sourceLabel(i.agentName, i.source)}</td>
                     <td className="px-3 py-3"><InvestigationStatusBadge status={i.status} executionStatus={i.executionStatus} /></td>
                     <td className="px-3 py-3">
                       {i.status === "failed" ? (
