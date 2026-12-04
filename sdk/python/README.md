@@ -60,7 +60,7 @@ What a key can do:
 - **Revoke** it on the same page. Requests with a revoked key are refused (`401`).
 - A key stops working when its workspace is deleted (30 days after one of the workspace's browsers last
   opened it; sending events does not keep a workspace alive).
-- At most 5 active keys per workspace.
+- At most 3 active keys per workspace.
 
 Treat a key like a password. The SDK redacts `solace_ik_…` strings from anything it captures.
 
