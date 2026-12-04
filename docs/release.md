@@ -35,7 +35,7 @@ default branch, which is currently the development branch. A push before step 3 
 build production.
 
 1. The owner approves the first release commit `R`. No pushes to the development branch until step 4.
-2. Vercel dashboard, solace-new, **Settings**, **Git**: connect `oxgideon/solace`. The Vercel GitHub
+2. Vercel dashboard, solace-new, **Settings**, **Git**: connect `SolaceHQ/solace`. The Vercel GitHub
    app needs access to this private repository.
 3. Immediately set the production branch to `main` (Settings, **Environments**, **Production**,
    Branch Tracking). Check it reads `main` before going on.

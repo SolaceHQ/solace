@@ -8,7 +8,7 @@
 #   --create-main is required (once) when `main` does not exist yet.
 set -euo pipefail
 
-EXPECTED_REPO="https://github.com/oxgideon/solace"
+EXPECTED_REPO="https://github.com/SolaceHQ/solace"
 EXPECTED_NAME="Gideon Oluwagbotemi"
 EXPECTED_EMAIL="116771038+oxgideon@users.noreply.github.com"
 DEV_BRANCH="claude/solace-product-engineering-ttnard"
@@ -26,7 +26,11 @@ for a in "$@"; do
 done
 [[ -n "$commit_arg" && "$commit_arg" != --* ]] || fail "usage: scripts/release-main.sh <commit> [--push] [--create-main]"
 
-git config url."$EXPECTED_REPO".insteadOf "https://github.com/oxgideon/runline"
+# Old repository names resolve to the current one (same rules as scripts/verify-push.sh).
+git config --unset-all url."https://github.com/oxgideon/solace".insteadOf >/dev/null 2>&1 || true
+git config --unset-all url."$EXPECTED_REPO".insteadOf >/dev/null 2>&1 || true
+git config --add url."$EXPECTED_REPO".insteadOf "https://github.com/oxgideon/runline"
+git config --add url."$EXPECTED_REPO".insteadOf "https://github.com/oxgideon/solace"
 push_url="$(git remote get-url --push origin)"
 [[ "$push_url" == "$EXPECTED_REPO" || "$push_url" == "$EXPECTED_REPO.git" ]] || fail "push URL is $push_url, expected $EXPECTED_REPO"
 [[ "$(git config user.name)" == "$EXPECTED_NAME" ]] || fail "user.name is '$(git config user.name)'"
