@@ -16,11 +16,11 @@ export default async function OverviewPage({ searchParams }: PageProps<"/app">) 
   const ws = await currentWorkspace();
   const [metrics, investigations, signals, agents] = ws
     ? await Promise.all([overviewMetrics(ws.id), listInvestigations(ws.id, 6), listSignals(ws.id, 5), listAgents(ws.id)])
-    : [{ agentsObserved: 0, investigations: 0, eventsReconstructed: 0, flaggedExecutions: 0 }, [], [], []];
+    : [{ agentsObserved: 0, openhandsAgents: 0, sdkAgents: 0, investigations: 0, eventsReconstructed: 0, flaggedExecutions: 0 }, [], [], []];
   const latest = investigations.find((i) => i.status === "completed");
   const latestReport = latest && ws ? (await getInvestigation(ws.id, latest.id))?.report : null;
   const tools = (latestReport?.timeline.filter((s): s is ToolStep => s.type === "tool") ?? []).slice(-4);
-  const nothingYet = agents.length === 0 && investigations.length === 0;
+  const nothingYet = agents.length === 0 && investigations.length === 0 && metrics.sdkAgents === 0;
 
   return (
     <>
@@ -73,7 +73,7 @@ export default async function OverviewPage({ searchParams }: PageProps<"/app">) 
       )}
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4" data-testid="overview-metrics">
-        <Metric label="Agents observed" value={metrics.agentsObserved} hint="Connected and verified" />
+        <Metric label="Agents observed" value={metrics.agentsObserved} hint={metrics.sdkAgents ? `${metrics.openhandsAgents} OpenHands · ${metrics.sdkAgents} SDK` : "Connected and verified"} />
         <Metric label="Investigations" value={metrics.investigations} hint="Completed" />
         <Metric label="Events reconstructed" value={metrics.eventsReconstructed} hint="Across all investigations" />
         <Metric label="Flagged executions" value={metrics.flaggedExecutions} hint="Medium or high findings" />

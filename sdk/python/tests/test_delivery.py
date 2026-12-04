@@ -226,3 +226,96 @@ def test_agent_code_never_sees_delivery_exceptions(server, make_client):
     one_run(c)  # callbacks raise inside the SDK; nothing reaches here
     c.flush(5)
     assert c.stats()["dropped"]["retries_exhausted"] == 4
+
+
+# ---------------------------------------------------------------- retries, shutdown and run-end delivery
+
+
+@pytest.mark.parametrize("status", [408, 425])
+def test_request_timeout_and_too_early_are_retried(server, make_client, status):
+    server.responders = [error("TRY_AGAIN", status, "0.01")]
+    c = make_client()
+    one_run(c)
+    assert c.flush(10) == {"delivered": 4, "pending": 0, "dropped": 0}
+    assert c.stats()["retries"] == 1
+
+
+def test_backoff_is_capped_full_jitter_and_honours_retry_after():
+    from solace_sdk import _transport as t
+
+    c = solace.Client(KEY, "http://127.0.0.1:9", _start_thread=False)
+    tr = c.transport
+    for attempt in range(1, 12):
+        cap = min(t.BACKOFF_CAP, t.BACKOFF_BASE * 2 ** (attempt - 1))
+        delays = [tr._retry_delay(attempt, None) for _ in range(200)]
+        assert all(0 <= d <= cap for d in delays)
+        assert min(delays) < cap / 4  # full jitter: spread over the whole range, not clustered near the cap
+    assert tr._retry_delay(3, 7.0) == 7.0
+    assert tr._retry_delay(3, 600.0) == t.RETRY_AFTER_CAP
+    assert solace.Client(KEY, "http://127.0.0.1:9", _start_thread=False).transport.max_retries == 5  # default
+
+
+def test_close_cuts_a_retry_wait_short_and_counts_the_batch(server, make_client):
+    server.responders = [error("INTERNAL", 503, "30")]  # a long Retry-After
+    c = make_client()
+    one_run(c)
+    deadline = time.monotonic() + 5
+    while c.stats()["retries"] == 0 and time.monotonic() < deadline:
+        time.sleep(0.01)
+    t0 = time.monotonic()
+    c.transport.close(0.1)
+    assert time.monotonic() - t0 < 2
+    s = c.stats()
+    assert s["dropped"]["shutdown"] == 4 and s["dropped"]["retries_exhausted"] == 0 and s["pending"] == 0
+    time.sleep(0.2)
+    assert len(server.requests) == 1  # the retry was abandoned, not sent after close
+
+
+def test_close_counts_a_batch_still_on_the_wire_once(server, make_client):
+    import threading
+
+    gate = threading.Event()
+
+    def stuck(body):
+        gate.wait(5)
+        return accept_all(body)
+
+    server.responders = [stuck]
+    c = make_client()
+    one_run(c)
+    deadline = time.monotonic() + 5
+    while c.transport._inflight == 0 and time.monotonic() < deadline:
+        time.sleep(0.01)
+    t0 = time.monotonic()
+    c.transport.close(0.1, grace=0.2)
+    assert time.monotonic() - t0 < 2
+    assert c.stats()["dropped"]["shutdown"] == 4
+    gate.set()  # the request now completes; the batch must not be counted a second time
+    deadline = time.monotonic() + 5
+    while c.transport._inflight and time.monotonic() < deadline:
+        time.sleep(0.01)
+    s = c.stats()
+    assert s["dropped_total"] == 4 and s["sent"] == 0
+
+
+def test_a_run_end_is_sent_promptly_without_waiting_for_the_flush_interval(server, make_client):
+    c = make_client(flush_interval=30)
+    with c.run("quick"):
+        pass
+    deadline = time.monotonic() + 3
+    while len(server.events) < 2 and time.monotonic() < deadline:
+        time.sleep(0.01)
+    assert [e["type"] for e in server.events] == ["run.start", "run.end"]
+
+
+def test_ending_a_run_can_wait_for_delivery(server, make_client):
+    c = make_client(flush_interval=30)
+    run = c.run("explicit").start()
+    with run.tool("t"):
+        pass
+    assert run.end(flush_timeout=5) == {"delivered": 4, "pending": 0, "dropped": 0}
+    assert run.end(flush_timeout=5) is None  # already ended
+    with c.run("ctx", flush_timeout=5):
+        pass
+    assert [e["type"] for e in server.events][-2:] == ["run.start", "run.end"]  # delivered before the block returned
+    assert c.run("plain").start().end() is None  # by default ending a run never blocks

@@ -8,6 +8,7 @@ import { handleIngest, resetIngestStateForTests } from "./service";
 import { resetHousekeepingForTests, runHousekeeping } from "./retention";
 import { buildRunInvestigation, listRuns, refreshIfStale } from "./runs";
 import { INGEST_SCHEMA, type IngestResult } from "./contract";
+import { drainDeferredForTests } from "@/lib/server/defer";
 
 const ENV = { ...process.env };
 let wsSeq = 0;
@@ -26,11 +27,14 @@ type Ev = Record<string, unknown>;
 const CAPTURE_OFF = { inputs: false, outputs: false, errors: false, messages: false };
 const envelope = (events: Ev[], extra: Record<string, unknown> = {}) => ({ schema: INGEST_SCHEMA, sdk: { name: "solace-python", version: "0.1.0" }, sent_at: new Date().toISOString(), capture: CAPTURE_OFF, events, ...extra });
 
-async function post(key: string | null, body: unknown, headers: Record<string, string> = {}) {
+async function post(key: string | null, body: unknown, headers: Record<string, string> = {}, opts: { noWait?: boolean } = {}) {
   const text = typeof body === "string" ? body : JSON.stringify(body);
   const res = await handleIngest(
     new Request("http://solace.test/api/v1/ingest", { method: "POST", body: text, headers: { "content-type": "application/json", ...(key ? { authorization: `Bearer ${key}` } : {}), ...headers } }),
   );
+  // Report builds and housekeeping run after the response (see lib/server/defer); wait for them, as a
+  // client looking a moment later would see their result. postNoWait() observes the response alone.
+  if (!opts.noWait) await drainDeferredForTests();
   return { status: res.status, body: (await res.json()) as IngestResult & { error?: { code: string; message: string; retryAfterSeconds?: number } }, headers: res.headers };
 }
 

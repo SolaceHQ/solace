@@ -16,7 +16,10 @@ const sha = (s: string) => createHash("sha256").update(s).digest("hex");
 
 async function legacyDatabase(): Promise<Db> {
   const pg = new PGlite();
-  const d: Db = { query: async (sql, params = []) => (await pg.query(sql, params as unknown[])).rows as never };
+  const d: Db = {
+    query: async (sql, params = []) => (await pg.query(sql, params as unknown[])).rows as never,
+    transaction: (fn) => pg.transaction((t) => fn({ query: async (sql, params = []) => (await t.query(sql, params as unknown[])).rows as never })),
+  };
   for (const s of SCHEMA_381A8C9) await d.query(s);
   await d.query("INSERT INTO workspaces (id, token_hash, created_at, last_seen_at, expires_at) VALUES ('ws_prod', $1, now() - interval '10 days', now() - interval '3 days', now() + interval '20 days')", [sha("prod-cookie")]);
   await d.query("INSERT INTO workspaces (id, token_hash, expires_at) VALUES ('ws_other', $1, now() + interval '5 days')", [sha("other-cookie")]);

@@ -1,5 +1,5 @@
 import "server-only";
-import { db } from "@/lib/db";
+import { db, lockFor } from "@/lib/db";
 import { newId, randomToken, sha256 } from "@/lib/security/crypto";
 import { ingestLimits } from "./limits";
 
@@ -69,20 +69,28 @@ export async function listKeys(workspaceId: string): Promise<IngestKey[]> {
   return (await (await db()).query<Row>("SELECT * FROM ingest_keys WHERE workspace_id = $1 ORDER BY revoked_at IS NOT NULL, created_at DESC", [workspaceId])).map(toKey);
 }
 
-/** Create a key. Returns the full key once; it cannot be retrieved again. */
+/**
+ * Create a key. Returns the full key once; it cannot be retrieved again.
+ *
+ * The active-key limit is checked and the key inserted in one transaction, serialised per workspace,
+ * so concurrent creations cannot all pass the check and exceed the limit.
+ */
 export async function createKey(workspaceId: string, label: string): Promise<{ key: IngestKey; secret: string }> {
-  const d = await db();
-  const [{ n }] = await d.query<{ n: string | number }>("SELECT count(*) AS n FROM ingest_keys WHERE workspace_id = $1 AND revoked_at IS NULL", [workspaceId]);
   const max = ingestLimits().maxActiveKeys;
-  if (Number(n) >= max) throw new KeyLimitReached(`A workspace can have at most ${max} active ingestion keys. Revoke one first.`);
   const secret = `${KEY_PREFIX}${randomToken(32)}`;
-  const [r] = await d.query<Row>("INSERT INTO ingest_keys (id, workspace_id, label, token_hash, prefix) VALUES ($1, $2, $3, $4, $5) RETURNING *", [
-    newId("ik"),
-    workspaceId,
-    label,
-    sha256(secret),
-    secret.slice(0, KEY_PREFIX.length + 6),
-  ]);
+  const r = await (await db()).transaction(async (tx) => {
+    await lockFor(tx, `ingest-keys:${workspaceId}`);
+    const [{ n }] = await tx.query<{ n: string | number }>("SELECT count(*) AS n FROM ingest_keys WHERE workspace_id = $1 AND revoked_at IS NULL", [workspaceId]);
+    if (Number(n) >= max) throw new KeyLimitReached(`A workspace can have at most ${max} active ingestion keys. Revoke one first.`);
+    const [row] = await tx.query<Row>("INSERT INTO ingest_keys (id, workspace_id, label, token_hash, prefix) VALUES ($1, $2, $3, $4, $5) RETURNING *", [
+      newId("ik"),
+      workspaceId,
+      label,
+      sha256(secret),
+      secret.slice(0, KEY_PREFIX.length + 6),
+    ]);
+    return row;
+  });
   return { key: toKey(r), secret };
 }
 

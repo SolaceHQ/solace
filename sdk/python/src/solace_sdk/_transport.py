@@ -4,8 +4,14 @@
   sees an exception from delivery.
 - A daemon thread sends batches every `flush_interval` seconds (and never more often than the server's
   advertised minimum), or sooner when a full batch is waiting or `flush()` is called.
-- Network errors, 5xx and 429 RATE_LIMITED are retried with exponential backoff and jitter, honouring
-  Retry-After, at most `max_retries` times. Then the batch is dropped as `retries_exhausted`.
+- Network errors, 5xx, 408, 425 and 429 RATE_LIMITED are retried with capped exponential backoff and
+  full jitter, honouring Retry-After, at most `max_retries` times. Then the batch is dropped as
+  `retries_exhausted`. A retry wait is cut short by close(): the batch is then counted as `shutdown`.
+- A run.end wakes the sender, so a finished run is sent as soon as the server's minimum interval allows.
+- Fork-safe: in a child created with os.fork(), each transport starts over with new locks, an empty queue
+  (the parent still delivers what it had queued), fresh statistics and a new process id, and starts its
+  own sender thread when the child first queues an event. Nothing is sent twice and no lock held by a
+  parent thread at the time of the fork is ever waited on.
 - Every event that is not delivered is counted by reason (see DROP_REASONS), attributed to its run, logged
   (first occurrence of each reason, then at most one summary a minute) and passed to `on_drop`.
 """
@@ -18,6 +24,9 @@ import threading
 import time
 import urllib.error
 import urllib.request
+import weakref
+import os
+import secrets
 from collections import deque
 from dataclasses import dataclass, field
 from typing import Any, Callable, Deque, Dict, List, Optional
@@ -36,6 +45,24 @@ _REFUSALS = {
     "UNAUTHENTICATED": ("auth", "The ingestion key was refused: it is missing, mistyped or revoked, or its workspace no longer exists. Check SOLACE_INGEST_KEY, or create a new key in Solace (SDK page)."),
 }
 MAX_BODY_BYTES = 450_000  # below the server's 512,000-byte limit, leaving room for the envelope
+RETRYABLE_STATUS = (408, 425, 429)  # plus every 5xx and network errors
+BACKOFF_BASE = 0.5  # seconds; the n-th retry waits a random time in [0, min(BACKOFF_CAP, BACKOFF_BASE * 2**(n-1))]
+BACKOFF_CAP = 30.0
+RETRY_AFTER_CAP = 60.0
+
+_live: "weakref.WeakSet[Transport]" = weakref.WeakSet()
+
+
+def _after_fork_in_child() -> None:
+    for t in list(_live):
+        try:
+            t._reinit_after_fork()
+        except Exception:  # never break the child process
+            pass
+
+
+if hasattr(os, "register_at_fork"):
+    os.register_at_fork(after_in_child=_after_fork_in_child)
 
 
 @dataclass
@@ -92,7 +119,15 @@ class Transport:
         self.on_error = on_error
         self.on_drop = on_drop
         self.on_run_drop = on_run_drop
+        self._auto_thread = start_thread
+        self._pid = os.getpid()
+        self._init_state()
+        self._thread: Optional[threading.Thread] = None
+        _live.add(self)
+        if start_thread:
+            self._start_thread()
 
+    def _init_state(self) -> None:
         self._q: Deque[dict] = deque()
         self._lock = threading.RLock()  # reentrant: on_drop callbacks may call stats()
         self._wake = threading.Condition(self._lock)
@@ -104,15 +139,37 @@ class Transport:
         self._disabled_reason: Optional[str] = None  # "auth" or "disabled": the drop reason for later events
         self._disabled_message: Optional[str] = None
         self._paused_until = 0.0  # quota / capacity pause
-        self._min_interval = flush_interval
+        self._min_interval = self.flush_interval
         self._last_send = 0.0
+        self._inflight_batch: List[dict] = []
+        self._abandoned = False  # close() gave up on an in-flight batch and counted it as `shutdown`
         self.stats = _Stats()
         self._warned: Dict[str, float] = {}
         self._pending_summary: Dict[str, int] = {}
-        self._thread: Optional[threading.Thread] = None
-        if start_thread:
-            self._thread = threading.Thread(target=self._loop, name="solace-sdk-sender", daemon=True)
-            self._thread.start()
+
+    def _start_thread(self) -> None:
+        self._thread = threading.Thread(target=self._loop, name="solace-sdk-sender", daemon=True)
+        self._thread.start()
+
+    def _ensure_thread_locked(self) -> None:
+        # After a fork the child has no sender thread; it starts one when it first has work.
+        if self._auto_thread and self._thread is None and not self._closed:
+            self._start_thread()
+
+    def _reinit_after_fork(self) -> None:
+        """Runs in a forked child, while it is still single-threaded. Never touches the inherited locks:
+        another parent thread may have held them at the time of the fork, and that thread does not exist
+        here. The queue is the parent's to deliver; keeping it would send every event twice."""
+        if os.getpid() == self._pid:
+            return
+        disabled = (self._disabled, self._disabled_reason, self._disabled_message)
+        paused, min_interval, closed = self._paused_until, self._min_interval, self._closed
+        self._init_state()
+        self._disabled, self._disabled_reason, self._disabled_message = disabled  # a refused key stays refused
+        self._paused_until, self._min_interval, self._closed = paused, min_interval, closed
+        self._thread = None
+        self._pid = os.getpid()
+        self.process_id = secrets.token_hex(8)
 
     # ------------------------------------------------------------------ queueing
 
@@ -137,7 +194,8 @@ class Transport:
                 self._drop_locked("queue_full", [victim])
             self._q.append(event)
             self.stats.queued += 1
-            if len(self._q) >= self.max_batch:
+            self._ensure_thread_locked()
+            if len(self._q) >= self.max_batch or event["type"] == "run.end":
                 self._wake.notify()
 
     def pending(self) -> int:
@@ -148,6 +206,8 @@ class Transport:
         """Send everything queued now. True when nothing is pending afterwards."""
         deadline = None if timeout is None else time.monotonic() + timeout
         with self._lock:
+            if self._q:
+                self._ensure_thread_locked()
             self._flush_requested = True
             self._wake.notify()
             while self._q or self._inflight:
@@ -159,7 +219,11 @@ class Transport:
                 self._idle.wait(timeout=remaining if remaining is not None else 0.5)
             return not self._q and not self._inflight
 
-    def close(self, timeout: float) -> None:
+    def close(self, timeout: float, *, grace: float = 0.5) -> None:
+        """Flush for up to `timeout` seconds, then stop. Whatever is still queued is counted as `shutdown`.
+        A batch waiting to be retried is abandoned at once (and counted); a batch whose request is on the
+        wire gets `grace` more seconds, then it is counted as `shutdown` too: this process can no longer
+        confirm it, and the sender thread dies with the process."""
         self.flush(timeout)
         with self._lock:
             self._closed = True
@@ -167,7 +231,16 @@ class Transport:
             self._q.clear()
             if left:
                 self._drop_locked("shutdown", left)
-            self._wake.notify()
+            self._wake.notify_all()
+            deadline = time.monotonic() + max(0.0, grace)
+            while self._inflight and self._thread is not None and self._thread.is_alive():
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    break
+                self._idle.wait(timeout=remaining)
+            if self._inflight and not self._abandoned:
+                self._abandoned = True
+                self._drop_locked("shutdown", list(self._inflight_batch))
 
     # ------------------------------------------------------------------ sending
 
@@ -189,6 +262,7 @@ class Transport:
                     return
                 batch = self._take_batch_locked()
                 self._inflight = len(batch)
+                self._inflight_batch = batch
             try:
                 self._send(batch)
             except Exception as e:  # never let the sender thread die
@@ -198,6 +272,7 @@ class Transport:
             finally:
                 with self._lock:
                     self._inflight = 0
+                    self._inflight_batch = []
                     self._last_send = time.monotonic()
                     if not self._q:
                         self._flush_requested = False
@@ -228,6 +303,22 @@ class Transport:
         }
         return json.dumps(body, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
 
+    def _retry_delay(self, attempt: int, retry_after: Optional[float]) -> float:
+        if retry_after:
+            return min(RETRY_AFTER_CAP, max(0.0, retry_after))
+        return random.uniform(0, min(BACKOFF_CAP, BACKOFF_BASE * (2 ** (attempt - 1))))
+
+    def _wait_or_closed(self, delay: float) -> bool:
+        """Wait `delay` seconds unless close() is called first. True when closed."""
+        deadline = time.monotonic() + delay
+        with self._lock:
+            while not self._closed:
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    return False
+                self._wake.wait(timeout=remaining)
+            return True
+
     def _send(self, batch: List[dict]) -> None:
         attempt = 0
         while True:
@@ -237,6 +328,8 @@ class Transport:
                 return
             status, payload, retry_after = self._post(self._envelope(batch))
             with self._lock:
+                if self._abandoned:  # close() already counted this batch as `shutdown`
+                    return
                 self.stats.requests += 1
             if status == 200 and isinstance(payload, dict):
                 self._handle_ok(batch, payload)
@@ -276,7 +369,7 @@ class Transport:
                     self._paused_until = time.monotonic() + (retry_after or 60)
                     self._drop_locked("quota", batch)
                 return
-            retryable = status is None or status >= 500 or status == 429
+            retryable = status is None or status >= 500 or status in RETRYABLE_STATUS
             if not retryable:
                 self._record_error(DeliveryError("rejected", status, code, message or f"HTTP {status}"))
                 with self._lock:
@@ -290,11 +383,11 @@ class Transport:
             attempt += 1
             with self._lock:
                 self.stats.retries += 1
-                closed = self._closed
-            delay = min(60.0, retry_after if retry_after else (2 ** (attempt - 1)) * (0.5 + random.random()))
-            if closed:
-                delay = min(delay, 1.0)
-            time.sleep(delay)
+            if self._wait_or_closed(self._retry_delay(attempt, retry_after)):
+                with self._lock:
+                    if not self._abandoned:
+                        self._drop_locked("shutdown", batch)
+                return
 
     def _post(self, body: bytes):
         req = urllib.request.Request(

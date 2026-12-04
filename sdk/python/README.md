@@ -157,8 +157,19 @@ inside the run. Several threads can record calls of the same run; sequence numbe
 gapless. In a thread you start yourself, pass the run object (or use `run.tool` directly), because
 new threads do not inherit context variables.
 
-**Processes.** Each process needs its own `solace.init()`. A child created with `fork()` has no sender
-thread: its events stay pending and are reported as dropped (`shutdown`) when it exits.
+**Processes.** The SDK is fork-safe (`os.fork()`, `multiprocessing` with the `fork` start method,
+pre-forking servers such as gunicorn). A forked child starts over with fresh locks, an empty queue and its
+own `process_id`, and starts its own sender thread when it first records something; the parent still
+delivers what it had queued, so nothing is sent twice, and a lock some parent thread held at the moment of
+the fork is never waited on. Runs started before the fork belong to the parent: the child does not record
+events for them and cannot end them (one warning is logged); start a new run in the child. A child that
+exits with `os._exit()` skips the exit-time flush: call `solace.flush()` first. Processes started with
+`spawn` or `forkserver` import the SDK afresh and need their own `solace.init()`.
+
+**Short-lived processes.** Ending a run wakes the sender, so a finished run is sent as soon as the
+server's minimum interval allows. To wait for delivery (serverless functions, jobs), pass
+`flush_timeout`: `solace.run("job", flush_timeout=5)` or `run.end(flush_timeout=5)`, which then returns
+the flush result.
 
 ## API reference
 
@@ -167,7 +178,7 @@ Module-level functions use one global client, created by `init()` (or lazily fro
 | Function | Returns | |
 |---|---|---|
 | `init(api_key=None, endpoint=None, **options)` | `Client` | Configure the SDK. Calling it again flushes and replaces the previous client. Options: [Options](#options). |
-| `run(name, *, agent=None, model=None, tags=None, run_id=None)` | `Run` | Describe a run. Use as a context manager or call `start()`. |
+| `run(name, *, agent=None, model=None, tags=None, run_id=None, flush_timeout=None)` | `Run` | Describe a run. Use as a context manager or call `start()`. With `flush_timeout`, ending the run waits up to that many seconds for delivery. |
 | `tool(name=None, *, kind="function", capture_content=None)` | decorator | Record each call of a sync or async function as a tool call of the current run. |
 | `current_run()` | `Run` or `None` | The run of the current context. |
 | `flush(timeout=10.0)` | `dict` | Send what is queued now. `{"delivered", "pending", "dropped"}` since the last flush. |
@@ -250,13 +261,16 @@ how much was removed.
   `max_batch` (200) events are waiting.
 - **Ordering:** each run's events carry a sequence number assigned when they happen; Solace orders by
   it, so batches can arrive in any order. A batch that is too large is split in order.
-- **Retries:** network errors, `5xx` and `429 RATE_LIMITED` are retried with exponential backoff and
-  jitter, honouring `Retry-After`, up to `max_retries` (default 3). Then the batch is dropped as
-  `retries_exhausted`.
+- **Retries:** network errors, `5xx`, `408`, `425` and `429 RATE_LIMITED` are retried with capped
+  exponential backoff and full jitter (the n-th retry waits a random time up to
+  `min(30 s, 0.5 s × 2^(n-1))`), or after `Retry-After` when the server sends one (at most 60 s), up to
+  `max_retries` (default 5). Then the batch is dropped as `retries_exhausted`.
 - **Idempotency:** every event has a unique id. Re-sending is safe: Solace acknowledges events it already
   has as duplicates and stores nothing twice.
 - `flush()` waits up to its timeout and reports what is still `pending`. `shutdown()` (also at exit)
-  flushes for up to 5 seconds; what is still queued then is dropped as `shutdown` and logged.
+  flushes for up to 5 seconds; what is still queued then is dropped as `shutdown` and logged. A batch
+  waiting for a retry is abandoned at once, and one whose request is still in flight gets half a second
+  more; both are then counted as `shutdown` (the process can no longer confirm their delivery).
 
 ### When Solace refuses
 
@@ -266,7 +280,7 @@ how much was removed.
 | `404 INGEST_DISABLED` | SDK ingestion is not enabled on that deployment. The key was not checked. | Logs an **error**, stops sending. Events are dropped as `disabled`. | Check `SOLACE_ENDPOINT`. If it is right, that deployment does not accept SDK events. |
 | `403 INGEST_NOT_ENABLED` | The key is valid, but its workspace is not in the invite-only beta. | Logs an **error**, stops sending. Events are dropped as `disabled`. | Ask the Solace team to enable your workspace. |
 | `429 QUOTA_EXCEEDED`, `503 INGEST_PAUSED` | The workspace's daily quota, or the service's capacity, is used up. | Pauses until `Retry-After`; events in that time are dropped as `quota`. | Wait, or send less. |
-| `429 RATE_LIMITED`, `5xx`, network error | Temporary. | Retries with backoff. | Nothing, unless it persists. |
+| `429 RATE_LIMITED`, `408`, `425`, `5xx`, network error | Temporary. | Retries with backoff. | Nothing, unless it persists. |
 | `413 PAYLOAD_TOO_LARGE` | The batch was too big. | Splits it; a single event that is still too large is dropped as `oversize`. | Capture less content per call. |
 | `200` with `rejected` entries | Some events were refused (invalid, run closed, quota, …). | Drops those events as `rejected`, logs the codes. | See the codes in [docs/ingestion.md](../../docs/ingestion.md). |
 
@@ -308,7 +322,7 @@ solace.stats()
 | `redact` / `redactors` | on / none | |
 | `max_content_chars` | 4000 | 200 to 8000. |
 | `flush_interval`, `max_batch`, `max_queue` | 10 s, 200, 10,000 | |
-| `timeout`, `max_retries` | 10 s, 3 | Per request. |
+| `timeout`, `max_retries` | 10 s, 5 | Per request. |
 | `strict` | False | `flush()` raises on loss. |
 | `on_error`, `on_drop` | None | Delivery callbacks. |
 | `agent` | None | Default agent name for runs. |

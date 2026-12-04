@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Card, Empty, InvestigationStatusBadge, LinkButton, SeverityBadge, When, WsHeader, buttonClass } from "@/components/workspace/ui";
 import { currentWorkspace } from "@/lib/workspace/identity";
+import { ingestEnabled } from "@/lib/ingest/keys";
+import { buildPendingRuns } from "@/lib/ingest/runs";
 import { listAgents, listInvestigations, sourceLabel } from "@/lib/workspace/service";
 
 export const metadata: Metadata = { title: "Investigations" };
@@ -16,6 +18,8 @@ export default async function InvestigationsPage({ searchParams }: PageProps<"/a
   const agent = one("agent");
   const status = one("status");
   const severity = one("severity");
+  // SDK reports whose post-ingest build was lost are built here (bounded), so they are listed.
+  if (ws && ingestEnabled()) await buildPendingRuns(ws.id, 3);
   const [all, agents] = ws ? await Promise.all([listInvestigations(ws.id), listAgents(ws.id)]) : [[], []];
   const list = all.filter(
     (i) =>

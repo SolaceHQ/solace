@@ -6,7 +6,7 @@ import { PendingButton } from "@/components/workspace/forms";
 import { CreateKeyForm, KeyRotation, RotateKeyForm } from "@/components/workspace/SdkKeyForms";
 import { currentWorkspace, WORKSPACE_DAYS } from "@/lib/workspace/identity";
 import { ingestEnabled, listKeys, workspaceInvited, type IngestKey } from "@/lib/ingest/keys";
-import { listRuns, type RunSummary } from "@/lib/ingest/runs";
+import { buildPendingRuns, listRuns, type RunSummary } from "@/lib/ingest/runs";
 import { investigateRunAction, revokeKeyAction, startWorkspaceAction } from "@/lib/ingest/actions";
 import { ingestLimits } from "@/lib/ingest/limits";
 
@@ -61,6 +61,8 @@ export default async function SdkPage({ searchParams }: PageProps<"/app/sdk">) {
   const ws = await currentWorkspace();
   const enabled = ingestEnabled();
   const invited = !!ws && workspaceInvited(ws.id);
+  // Reports whose post-ingest build was lost are built here (bounded), before the runs are listed.
+  if (invited) await buildPendingRuns(ws.id, 3);
   const [keys, runs] = invited ? await Promise.all([listKeys(ws.id), listRuns(ws.id)]) : [[], []];
   const h = await headers();
   const host = h.get("x-forwarded-host") ?? h.get("host") ?? "www.solace.fast";

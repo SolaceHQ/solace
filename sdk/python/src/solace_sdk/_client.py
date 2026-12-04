@@ -15,6 +15,7 @@ import secrets
 import threading
 import time
 import uuid
+import weakref
 from typing import Any, Callable, Dict, Iterable, List, Optional, Union
 
 from ._redact import Redactor, Sanitizer
@@ -27,6 +28,7 @@ TOOL_KINDS = ("function", "shell", "http", "file", "llm", "other")
 DEFAULT_ENDPOINT = "https://www.solace.fast"
 
 _current_run: contextvars.ContextVar[Optional["Run"]] = contextvars.ContextVar("solace_current_run", default=None)
+_clients: "weakref.WeakSet[Client]" = weakref.WeakSet()
 
 
 class SolaceDeliveryError(Exception):
@@ -79,7 +81,7 @@ class Client:
         max_batch: int = 200,
         max_queue: int = 10_000,
         timeout: float = 10.0,
-        max_retries: int = 3,
+        max_retries: int = 5,
         strict: bool = False,
         on_error: Optional[Callable[[DeliveryError], None]] = None,
         on_drop: Optional[Callable[[str, List[dict]], None]] = None,
@@ -101,9 +103,12 @@ class Client:
         self.strict = strict
         self.agent = agent
         self.process_id = secrets.token_hex(8)
+        self._pid = os.getpid()
         self._runs: Dict[str, "Run"] = {}
         self._runs_lock = threading.Lock()
         self._flush_mark = {"sent": 0, "dropped": 0}
+        self._foreign_warned = False
+        _clients.add(self)
         self.enabled = bool(enabled and key)
         if enabled and not key:
             log.warning("solace: no ingestion key (set SOLACE_INGEST_KEY or pass api_key). The SDK is disabled; nothing will be sent.")
@@ -131,8 +136,34 @@ class Client:
 
     # -------------------------------------------------------------- runs
 
-    def run(self, name: str, *, agent: Optional[str] = None, model: Optional[str] = None, tags: Optional[Dict[str, str]] = None, run_id: Optional[str] = None) -> "Run":
-        return Run(self, name, agent=agent or self.agent, model=model, tags=tags, run_id=run_id)
+    def run(self, name: str, *, agent: Optional[str] = None, model: Optional[str] = None, tags: Optional[Dict[str, str]] = None, run_id: Optional[str] = None, flush_timeout: Optional[float] = None) -> "Run":
+        """`flush_timeout`: when the run ends, wait up to this many seconds for its events to be delivered
+        (useful in short-lived jobs and serverless functions). By default ending a run never blocks."""
+        return Run(self, name, agent=agent or self.agent, model=model, tags=tags, run_id=run_id, flush_timeout=flush_timeout)
+
+    def _reinit_after_fork(self) -> None:
+        """In a forked child: new locks and a new process id. Runs started in the parent stay the parent's."""
+        if os.getpid() == self._pid:
+            return
+        self._pid = os.getpid()
+        self._runs_lock = threading.Lock()
+        self._runs = {}
+        self._flush_mark = {"sent": 0, "dropped": 0}
+        self._foreign_warned = False
+        if self.transport is not None:
+            self.transport._reinit_after_fork()  # idempotent; normally already done by its own fork hook
+            self.process_id = self.transport.process_id
+        else:
+            self.process_id = secrets.token_hex(8)
+
+    def _warn_foreign(self, run: "Run") -> None:
+        if not self._foreign_warned:
+            self._foreign_warned = True
+            log.warning(
+                "solace: run %r was started in another process (before os.fork()). Its events are not recorded "
+                "from this child, and only the parent can end it. Start a new run in the child.",
+                run.name,
+            )
 
     def _run_drop(self, run_id: str, n: int) -> None:
         with self._runs_lock:
@@ -186,8 +217,10 @@ class Client:
 class Run:
     """One agent run. Use as a context manager, or call start() and end()."""
 
-    def __init__(self, client: Client, name: str, *, agent: Optional[str], model: Optional[str], tags: Optional[Dict[str, str]], run_id: Optional[str]) -> None:
+    def __init__(self, client: Client, name: str, *, agent: Optional[str], model: Optional[str], tags: Optional[Dict[str, str]], run_id: Optional[str], flush_timeout: Optional[float] = None) -> None:
         self.client = client
+        self._pid = os.getpid()
+        self.flush_timeout = flush_timeout
         self.name = client.sanitize.name(name, 200)
         self.agent = client.sanitize.name(agent, 100) if agent else None
         self.model = model[:100] if model else None
@@ -204,7 +237,17 @@ class Run:
 
     # -------------------------------------------------------------- events
 
+    def _foreign(self) -> bool:
+        """True in a process forked after this run was created. Such a run is left alone entirely: its
+        sequence numbers belong to the parent, and its lock may have been held by a parent thread."""
+        if os.getpid() == self._pid:
+            return False
+        self.client._warn_foreign(self)
+        return True
+
     def _event(self, type_: str, **fields: Any) -> None:
+        if self._foreign():
+            return
         with self._lock:
             seq = self._seq
             self._seq += 1
@@ -213,6 +256,8 @@ class Run:
         self.client._emit(e)
 
     def start(self) -> "Run":
+        if self._foreign():
+            return self
         with self._lock:
             if self._started:
                 return self
@@ -222,13 +267,19 @@ class Run:
         self._event("run.start", name=self.name, agent=self.agent, model=self.model, tags=self.tags or None)
         return self
 
-    def end(self, status: str = "succeeded", *, error: Optional[BaseException] = None, error_type: Optional[str] = None, error_code: Optional[str] = None, message: Optional[str] = None) -> None:
-        """End the run once. Later calls are ignored (the first end wins, here as on the server)."""
+    def end(self, status: str = "succeeded", *, error: Optional[BaseException] = None, error_type: Optional[str] = None, error_code: Optional[str] = None, message: Optional[str] = None, flush_timeout: Optional[float] = None) -> Optional[Dict[str, int]]:
+        """End the run once. Later calls are ignored (the first end wins, here as on the server).
+
+        With `flush_timeout` (or the run's own), waits up to that many seconds for everything queued to be
+        delivered and returns the flush result; otherwise returns None at once. A run inherited from the
+        parent of a forked process is not ended from the child."""
         if status not in ("succeeded", "failed", "cancelled"):
             raise ValueError("status must be 'succeeded', 'failed' or 'cancelled'")
+        if self._foreign():
+            return None
         with self._lock:  # exactly one run.end, even if several threads end the run at once
             if self._ended:
-                return
+                return None
             self._ended = True
         if not self._started:
             self.start()
@@ -238,6 +289,10 @@ class Run:
         self._event("run.end", status=status, error=err, dropped=dropped)
         with self.client._runs_lock:
             self.client._runs.pop(self.id, None)
+        wait = flush_timeout if flush_timeout is not None else self.flush_timeout
+        if wait is not None:
+            return self.client.flush(wait)
+        return None
 
     def __enter__(self) -> "Run":
         self.start()
@@ -298,12 +353,16 @@ class ToolCall:
         self.kind = kind
         self.target = target
         self.input = input
+        self._foreign = os.getpid() != run._pid
         # Per call, capture can only be turned off (so a report's "not captured" statement stays true).
         self._inputs = run.client.capture["inputs"] and capture_content is not False
         self._outputs = run.client.capture["outputs"] and capture_content is not False
-        with run._lock:
-            run._span += 1
-            self.span_id = f"{run._span}-{uuid.uuid4().hex[:8]}"
+        if self._foreign:  # a run inherited across fork: never touch its lock (see Run._foreign)
+            self.span_id = f"0-{uuid.uuid4().hex[:8]}"
+        else:
+            with run._lock:
+                run._span += 1
+                self.span_id = f"{run._span}-{uuid.uuid4().hex[:8]}"
         self._status: Optional[str] = None
         self._output: Any = None
         self._exit: Optional[int] = None
@@ -382,6 +441,20 @@ class ToolCall:
 
 _client: Optional[Client] = None
 _client_lock = threading.Lock()
+
+
+def _after_fork_in_child() -> None:
+    global _client_lock
+    _client_lock = threading.Lock()  # another parent thread may have held it during the fork
+    for c in list(_clients):
+        try:
+            c._reinit_after_fork()
+        except Exception:  # never break the child process
+            pass
+
+
+if hasattr(os, "register_at_fork"):
+    os.register_at_fork(after_in_child=_after_fork_in_child)
 
 
 def init(api_key: Optional[str] = None, endpoint: Optional[str] = None, **options: Any) -> Client:

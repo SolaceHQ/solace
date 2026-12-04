@@ -4,8 +4,6 @@ from __future__ import annotations
 
 import asyncio
 import logging
-import subprocess
-import sys
 import threading
 import time
 
@@ -204,25 +202,4 @@ def test_every_drop_reason_is_counted_in_stats_and_reported_to_the_server(server
     assert server.requests[-1]["delivery"]["sent_events"] == 0
 
 
-def test_a_forked_child_does_not_send_but_reports_its_loss(server, tmp_path):
-    """After fork the child has no sender thread: its events are counted as dropped at shutdown, not lost silently."""
-    if not hasattr(__import__("os"), "fork"):
-        pytest.skip("no fork on this platform")
-    script = tmp_path / "fork.py"
-    script.write_text(
-        "import json, os, sys\n"
-        "sys.path.insert(0, sys.argv[2])\n"
-        "import solace_sdk as solace\n"
-        f"c = solace.init({KEY!r}, sys.argv[1], flush_interval=0.05)\n"
-        "pid = os.fork()\n"
-        "if pid == 0:\n"
-        "    with solace.run('child'):\n        pass\n"
-        "    print(json.dumps(c.flush(1)), flush=True)\n"
-        "    print(json.dumps(c.stats()['pending']), flush=True)\n"
-        "    os._exit(0)\n"
-        "os.waitpid(pid, 0)\n"
-    )
-    src = str(__import__("pathlib").Path(solace.__file__).parents[1])
-    out = subprocess.run([sys.executable, str(script), server.url, src], capture_output=True, text=True, timeout=30).stdout.split("\n")
-    assert out[0] == '{"delivered": 0, "pending": 2, "dropped": 0}'  # visible as pending, not reported as delivered
-    assert not any(e.get("name") == "child" for e in server.events)
+# Fork behaviour: tests/test_fork.py

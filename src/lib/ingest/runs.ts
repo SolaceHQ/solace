@@ -115,6 +115,38 @@ export async function buildRunInvestigation(workspaceId: string, runId: string):
   return id;
 }
 
+/**
+ * After an ingest request (off the response path): build the investigations of `runIds` that are due,
+ * i.e. ended runs whose stored report is older than their events. Runs that ended in that request are
+ * built at once; late events rebuild at most once per `rebuildMinSeconds`.
+ */
+export async function buildDueRuns(workspaceId: string, runIds: string[], endedNow: string[]): Promise<number> {
+  if (!runIds.length) return 0;
+  const due = await (await db()).query<{ run_id: string }>(
+    `SELECT run_id FROM ingest_runs WHERE workspace_id = $1 AND run_id = ANY($2::text[]) AND end_event_id IS NOT NULL AND events_version > built_version
+       AND (built_at IS NULL OR built_at < now() - make_interval(secs => $3) OR run_id = ANY($4::text[]))`,
+    [workspaceId, runIds, ingestLimits().rebuildMinSeconds, endedNow],
+  );
+  for (const r of due) await buildRunInvestigation(workspaceId, r.run_id);
+  return due.length;
+}
+
+/**
+ * Durable fallback for `buildDueRuns`: post-response work can be lost (instance stopped, time limit),
+ * so workspace page loads also build, a few at a time, every ended run whose report is missing or
+ * older than its events. Nothing is lost meanwhile: the events are stored, and the run is listed.
+ */
+export async function buildPendingRuns(workspaceId: string, limit = 5): Promise<number> {
+  const due = await (await db()).query<{ run_id: string }>(
+    `SELECT run_id FROM ingest_runs WHERE workspace_id = $1 AND end_event_id IS NOT NULL AND events_version > built_version
+       AND (built_at IS NULL OR built_at < now() - make_interval(secs => $2))
+     ORDER BY last_received_at LIMIT $3`,
+    [workspaceId, ingestLimits().rebuildMinSeconds, limit],
+  );
+  for (const r of due) await buildRunInvestigation(workspaceId, r.run_id);
+  return due.length;
+}
+
 /** Rebuild an SDK investigation whose run received events since it was built (at most once a minute). */
 export async function refreshIfStale(workspaceId: string, investigationId: string): Promise<void> {
   const [r] = await (await db()).query<{ run_id: string }>(

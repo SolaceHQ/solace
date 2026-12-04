@@ -11,7 +11,8 @@ import { ingestLimits } from "./limits";
  *  - daily usage rows older than 90 days, and used or expired transfer links.
  *
  * It does not depend on ingest traffic: it runs after workspace page loads (`maybeRunHousekeeping`,
- * scheduled with `after()` so it never delays a response), after ingest requests, and when a
+ * scheduled with `after()` so it never delays a response), after ingest requests (deferred the same
+ * way, see `defer()` in src/lib/server/defer.ts), and when a
  * workspace is created; at most once per 10 minutes per server instance, repeating batches until done
  * or a time budget is spent. Reads also filter expired SDK reports, so a report past retention is
  * never shown even if its deletion is still pending.

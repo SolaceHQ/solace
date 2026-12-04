@@ -155,7 +155,7 @@ Same shape as the rest of the API: `{ "error": { "code", "message", "retryAfterS
 | `RATE_LIMITED` | 429 | yes | Too many requests: over 120 a minute from this client, over 20 failed authentications in 10 minutes from this client (checked before any key lookup), or over 30 a minute with this key. All per server instance. |
 | `QUOTA_EXCEEDED` | 429 | yes | The workspace used its 1,000 requests for the day (UTC). `Retry-After`: until midnight UTC. |
 | `INGEST_PAUSED` | 503 | yes | The service's monthly request capacity or storage ceiling is used up. |
-| `INTERNAL` | 500 | yes | Unexpected server error. |
+| `INTERNAL` | 500 | yes | Unexpected server error, or the batch could not be stored. Nothing from the batch was kept; retry it (`Retry-After`: 5 s). |
 
 Request-level refusals after authentication are recorded on the key ("last rejection"), so they are
 visible in the dashboard even when the SDK's logs are not.
@@ -180,9 +180,13 @@ visible in the dashboard even when the SDK's logs are not.
   write is a single statement that succeeds only if that version is newer than the one already
   built, so repeated or concurrent builds never replace a newer report with an older one.
   Reconstruction is deterministic.
-- The investigation is built when the run's end arrives.
+- The investigation is built when the run's end arrives, after the ingest response has been sent
+  (Next.js `after()`), so a large build never delays or fails the request. If that background build does
+  not complete (the function is stopped, or it fails), the run stays due and is built the next time the
+  workspace's SDK or investigations page is opened (a few due runs per visit).
 - **Late events** (after the end arrived): accepted for 24 hours, marked late, and the report is rebuilt
-  (at most once a minute: on the next ingest request or when the investigation is opened) and says
+  (at most once a minute: after the next ingest request, or when the investigation or the SDK or
+  investigations page is opened) and says
   "updated with N events received after the run's end". After 24 hours: `RUN_CLOSED`, which the SDK
   counts as dropped.
 - **No `run.start`:** the run is created from its first event; the name falls back to the run id.
@@ -269,10 +273,16 @@ All values are **provisional**, deliberately conservative for an invite-only bet
 | Retention | Raw events and run records (`SOLACE_INGEST_RETENTION_DAYS`) | 7 days after receipt | housekeeping |
 | Retention | SDK investigation reports (`SOLACE_SDK_REPORT_RETENTION_DAYS`) | 30 days after the report was first built | hidden at once, deleted by housekeeping |
 
-**How approximate the in-memory limits are.** Per-instance limits multiply by the number of server
-instances, and the per-workspace and per-run quotas are checked, then inserted, so concurrent
-requests can overshoot by about one batch each. The durable caps bound the total regardless: storage
-can never exceed (invited workspaces × 5,000) events, and the global monthly counter is exact.
+**Which limits are exact.** A batch is stored in one database transaction, serialised per workspace by
+a transaction-scoped advisory lock: the idempotency check, the per-workspace and per-run quota checks,
+the event inserts, the run updates and the key and usage counters all happen together or not at all.
+Concurrent requests for one workspace therefore never overshoot its event, byte or per-run quota, and a
+failed write keeps nothing (`INTERNAL`, retryable; a retry is stored as new, not as duplicates). Creating
+a key is serialised the same way, so a workspace never has more than 5 active keys. Different workspaces
+do not wait for each other. The in-memory limits (requests per minute) are per server instance and
+multiply by the number of instances; the global storage ceiling is a count cached for 60 s per instance,
+so it can overshoot by what arrives in that time. Storage still can never exceed (invited workspaces ×
+5,000) events, and the global monthly request counter is exact.
 
 **Retention is enforced in two ways:**
 
@@ -287,7 +297,7 @@ can never exceed (invited workspaces × 5,000) events, and the global monthly co
   - used or expired transfer links.
 
   It does **not** depend on ingest traffic. It runs after workspace page loads (scheduled after the
-  response is sent), after ingest requests, and when a workspace is created. Each server instance runs
+  response is sent), after ingest requests (also after the response), and when a workspace is created. Each server instance runs
   it at most once per 10 minutes, repeating batches until done or 5 seconds have passed.
 
   If the site has no visitors at all, nothing runs. Nothing is shown in that case either, and

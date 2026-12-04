@@ -216,12 +216,25 @@ def test_sdk_has_no_runtime_dependencies():
     root = Path(__file__).resolve().parents[1]
     pyproject = (root / "pyproject.toml").read_text()
     assert re.search(r"^dependencies = \[\]$", pyproject, re.M)
-    if sys.version_info < (3, 10):
-        pytest.skip("sys.stdlib_module_names needs Python 3.10+")
+    # Every version, 3.9 included: a newly imported module must be built in or live in the interpreter's
+    # standard library directory (not site-packages). On 3.10+ also check sys.stdlib_module_names.
     code = (
-        "import sys; before = set(sys.modules); sys.path.insert(0, sys.argv[1]); import solace_sdk; "
-        "new = {m.split('.')[0] for m in set(sys.modules) - before}; "
-        "print(sorted(m for m in new if m not in sys.stdlib_module_names and m != 'solace_sdk'))"
+        "import os, sys, sysconfig\n"
+        "paths = sysconfig.get_paths(); std = [os.path.realpath(paths[k]) for k in ('stdlib', 'platstdlib')]\n"
+        "site = [os.path.realpath(paths[k]) for k in ('purelib', 'platlib')]\n"
+        "before = set(sys.modules); sys.path.insert(0, sys.argv[1]); import solace_sdk\n"
+        "def is_std(name):\n"
+        "    m = sys.modules.get(name)\n"
+        "    f = getattr(m, '__file__', None)\n"
+        "    if name in sys.builtin_module_names or f is None:\n"
+        "        return True\n"
+        "    f = os.path.realpath(f)\n"
+        "    return any(f.startswith(d + os.sep) for d in std) and not any(f.startswith(d + os.sep) for d in site)\n"
+        "new = {m.split('.')[0] for m in set(sys.modules) - before} - {'solace_sdk'}\n"
+        "bad = sorted(m for m in new if not is_std(m))\n"
+        "if hasattr(sys, 'stdlib_module_names'):\n"
+        "    bad += sorted(m for m in new if m not in sys.stdlib_module_names)\n"
+        "print(bad)"
     )
     out = subprocess.run([sys.executable, "-I", "-c", code, str(root / "src")], capture_output=True, text=True, check=True)
     assert out.stdout.strip() == "[]"

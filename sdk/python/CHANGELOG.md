@@ -2,6 +2,25 @@
 
 Unpublished. Versions follow [PEP 440](https://peps.python.org/pep-0440/).
 
+## Unreleased
+
+Hardening for the first controlled production beta.
+
+- **Fork safety.** A process forked with `os.fork()` (or `multiprocessing`'s `fork` start method, or a
+  pre-forking server) now gets fresh locks, an empty queue, fresh statistics and a new `process_id`, and
+  starts its own sender thread when it first records something. Previously a child inherited the
+  parent's queue and locks: it could deadlock on a lock a parent thread held at the time of the fork,
+  and it never sent its own events. Runs started before the fork stay the parent's: the child does not
+  record their events or end them (one warning).
+- **Retries:** `408` and `425` are retried; backoff is capped exponential with full jitter (at most 30 s
+  per wait; `Retry-After` honoured up to 60 s); `max_retries` defaults to 5 (was 3).
+- **Shutdown no longer waits out a retry.** `close()`/`shutdown()` cut a retry wait short, and count a
+  batch still waiting or on the wire as `shutdown` instead of leaving it silently pending.
+- **Run ends are sent promptly**, and `run(..., flush_timeout=)` / `run.end(flush_timeout=)` can wait for
+  delivery (for short-lived processes).
+- Tested on Python 3.9 to 3.14 (`scripts/test-sdk-matrix.sh`); the standard-library-only check now also
+  runs on 3.9.
+
 ## 0.1.0rc1
 
 Release candidate of the first developer beta.

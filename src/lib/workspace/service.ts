@@ -330,7 +330,15 @@ export async function listSignals(workspaceId: string, limit = 100): Promise<Sig
 }
 
 export interface Overview {
+  /** OpenHands connections plus SDK agents. */
   agentsObserved: number;
+  /** Connected and verified OpenHands agents. */
+  openhandsAgents: number;
+  /**
+   * Distinct agents that sent SDK runs still within raw-data retention: by the agent name a run
+   * reported, and runs without one count once per ingestion key.
+   */
+  sdkAgents: number;
   investigations: number;
   eventsReconstructed: number;
   flaggedExecutions: number;
@@ -339,11 +347,16 @@ export interface Overview {
 export async function overviewMetrics(workspaceId: string): Promise<Overview> {
   const d = await db();
   const [a] = await d.query<{ n: string | number }>("SELECT count(*) AS n FROM agents WHERE workspace_id = $1 AND status = 'connected'", [workspaceId]);
+  const [s] = await d.query<{ n: string | number }>(
+    "SELECT count(DISTINCT CASE WHEN agent IS NOT NULL THEN 'agent:' || agent ELSE 'key:' || COALESCE(key_id, '') END) AS n FROM ingest_runs WHERE workspace_id = $1",
+    [workspaceId],
+  );
   const [i] = await d.query<{ n: string | number; e: string | number | null; f: string | number }>(
     `SELECT count(*) AS n, coalesce(sum(events_count), 0) AS e, count(*) FILTER (WHERE max_severity IN ('high', 'medium')) AS f FROM investigations WHERE workspace_id = $1 AND status = 'completed' AND ${visible("investigations")}`,
     [workspaceId],
   );
-  return { agentsObserved: Number(a.n), investigations: Number(i.n), eventsReconstructed: Number(i.e ?? 0), flaggedExecutions: Number(i.f) };
+  const openhandsAgents = Number(a.n), sdkAgents = Number(s.n);
+  return { agentsObserved: openhandsAgents + sdkAgents, openhandsAgents, sdkAgents, investigations: Number(i.n), eventsReconstructed: Number(i.e ?? 0), flaggedExecutions: Number(i.f) };
 }
 
 export interface AgentStats {
