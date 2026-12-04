@@ -11,7 +11,8 @@
 - Fork-safe: in a child created with os.fork(), each transport starts over with new locks, an empty queue
   (the parent still delivers what it had queued), fresh statistics and a new process id, and starts its
   own sender thread when the child first queues an event. Nothing is sent twice and no lock held by a
-  parent thread at the time of the fork is ever waited on.
+  parent thread at the time of the fork is ever waited on. The one module the send path would import
+  lazily (encodings.idna) is imported with the SDK, so a fork cannot catch it half-imported.
 - Every event that is not delivered is counted by reason (see DROP_REASONS), attributed to its run, logged
   (first occurrence of each reason, then at most one summary a minute) and passed to `on_drop`.
 """
@@ -32,6 +33,18 @@ from dataclasses import dataclass, field
 from typing import Any, Callable, Deque, Dict, List, Optional
 
 from ._version import SDK_NAME, __version__
+
+# Load the IDNA codec now, on the thread importing the SDK (normally the main thread, before any fork).
+# socket.getaddrinfo imports encodings.idna lazily on a process's first hostname lookup, which would be the
+# sender thread's first request. A fork() while that import is in progress (multiprocessing.Pool, gunicorn
+# or celery forking workers just after the first event) leaves the child a half-initialised module and an
+# import lock owned by a thread that does not exist there: every send from the child then fails with
+# "LookupError: unknown encoding: idna", and the child's own hostname lookups block forever. This is the
+# only module the send path imports lazily (urllib.request, http.client and ssl are loaded above).
+try:
+    import encodings.idna  # noqa: F401
+except ImportError:  # a stripped-down Python without it: there is nothing to load early
+    pass
 
 log = logging.getLogger("solace")
 

@@ -39,8 +39,9 @@ def wait_child(pid):
 """
 
 
-def run_script(server, body: str, timeout: float = 40) -> list:
-    code = PRELUDE + textwrap.dedent(body)
+def run_script(server, body: str, timeout: float = 40, prefix: str = "") -> list:
+    """`prefix` runs before the SDK is imported."""
+    code = textwrap.dedent(prefix) + PRELUDE + textwrap.dedent(body)
     p = subprocess.run([sys.executable, "-c", code, server.url], capture_output=True, text=True, timeout=timeout)
     assert p.returncode == 0, p.stderr[-2000:]
     lines = p.stdout.splitlines()
@@ -271,3 +272,90 @@ def test_fork_after_close_stays_closed_and_quiet(server):
     """)
     assert out[0] == "2"  # counted, not sent, and no sender thread was started
     assert "after-close" not in runs_by_name(server)
+
+
+# Holds the import of encodings.idna open on any thread but the main thread, until `gate` is set: the
+# module is then in sys.modules, half-initialised, with its import lock held. This stages, deterministically,
+# what timing used to make intermittent: the sender thread's first request (socket.getaddrinfo imports the
+# codec lazily) in progress at the moment of a fork.
+GATED_IDNA_IMPORT = """
+import importlib.abc, importlib.machinery, sys, threading
+STAGEABLE = "encodings.idna" not in sys.modules
+started, gate = threading.Event(), threading.Event()
+class _GatedIdna(importlib.abc.MetaPathFinder):
+    def find_spec(self, name, path, target=None):
+        if name != "encodings.idna" or threading.current_thread() is threading.main_thread():
+            return None
+        spec = importlib.machinery.PathFinder.find_spec(name, path)
+        real = spec.loader.exec_module
+        def exec_module(module):
+            started.set()
+            gate.wait(10)
+            real(module)
+        spec.loader.exec_module = exec_module
+        return spec
+sys.meta_path.insert(0, _GatedIdna())
+"""
+
+
+def test_fork_during_the_senders_first_request_leaves_a_working_child(server):
+    """Regression: a fork while the sender thread was importing encodings.idna for its first request gave the
+    child a half-imported module. Every send from the child failed ("LookupError: unknown encoding: idna")
+    and the child's own hostname lookups blocked forever. multiprocessing.Pool, gunicorn and celery fork
+    right after a parent's first event in exactly this way. The SDK now imports the codec with itself, on
+    the importing thread, so there is no import left to interrupt: the parent's first request goes ahead
+    and the child works. Without that import, this test fails every time."""
+    out = run_script(server, """
+        if not STAGEABLE:
+            print("UNSTAGEABLE", flush=True)
+            sys.exit(0)
+        imported_with_sdk = "encodings.idna" in sys.modules
+        c = solace.init(KEY, URL, flush_interval=0.05)
+        with solace.run("parent"):
+            pass  # run.end wakes the sender: its first request, and the process's first hostname lookup
+        deadline = time.monotonic() + 10
+        while not started.is_set() and c.stats()["sent"] == 0 and time.monotonic() < deadline:
+            time.sleep(0.001)
+        staged = started.is_set()  # True only if the sender is inside the import right now
+        r, w = os.pipe()
+        pid = os.fork()
+        if pid == 0:
+            os.close(r)
+            def blocked(*_):
+                raise TimeoutError
+            signal.signal(signal.SIGALRM, blocked)
+            signal.alarm(3)
+            try:
+                "solace.example".encode("idna")  # the application's own hostname encoding
+                app = "ok"
+            except BaseException as e:
+                app = type(e).__name__
+            child_guard()
+            with solace.run("child"):
+                pass
+            res = solace.flush(3)
+            os.write(w, json.dumps(dict(app=app, delivered=res["delivered"], last_error=solace.stats()["last_error"])).encode())
+            os._exit(0)
+        os.close(w)
+        gate.set()
+        chunks = []
+        while True:
+            b = os.read(r, 65536)
+            if not b:
+                break
+            chunks.append(b)
+        wait_child(pid)
+        print(json.dumps(dict(imported_with_sdk=imported_with_sdk, staged=staged)), flush=True)
+        print(b"".join(chunks).decode(), flush=True)
+        print(json.dumps(c.flush(5)), flush=True)
+    """, prefix=GATED_IDNA_IMPORT)
+    if out[0] == "UNSTAGEABLE":
+        pytest.skip("this interpreter imports encodings.idna at startup, so there is no race to stage")
+    parent, child, parent_flush = (json.loads(l) for l in out)
+    assert child == {"app": "ok", "delivered": 2, "last_error": None}, (parent, child)
+    assert parent == {"imported_with_sdk": True, "staged": False}
+    assert parent_flush["dropped"] == 0
+    assert_no_duplicates(server)
+    runs = runs_by_name(server)
+    assert len(runs["parent"]) == 2 and len(runs["child"]) == 2
+    assert process_of(server, "child") != process_of(server, "parent")
