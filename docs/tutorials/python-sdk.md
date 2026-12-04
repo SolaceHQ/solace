@@ -54,7 +54,8 @@ If you have a checkout of the repository, `pip install ./sdk/python` installs th
 ## 3. Get an ingestion key and configure
 
 1. Open your Solace workspace on a deployment where the beta is enabled for you, then open the **SDK**
-   tab. The page is marked *Experimental · Invite-only*.
+   tab. The page is marked *Experimental · Invite-only*. If your workspace is not in the beta yet, the
+   page offers **Start a workspace** and shows its ID: send that ID to the Solace team to be added.
 2. Under **Ingestion keys**, enter a name (for example `trip-planner`) and click **Create key**.
 3. Copy the key now. It starts with `solace_ik_` and is **shown only once**. A workspace can have at
    most 3 active keys.
