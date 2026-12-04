@@ -281,8 +281,39 @@ failed write keeps nothing (`INTERNAL`, retryable; a retry is stored as new, not
 a key is serialised the same way, so a workspace never has more than 3 active keys. Different workspaces
 do not wait for each other. The in-memory limits (requests per minute) are per server instance and
 multiply by the number of instances; the global storage ceiling is a count cached for 60 s per instance,
-so it can overshoot by what arrives in that time. Storage still can never exceed (invited workspaces ×
-5,000) events, and the global monthly request counter is exact.
+so it can overshoot by what arrives in that time. The global monthly request counter is exact.
+
+**How the request limits and the storage limits relate.** They limit different things and do not bound
+each other. All figures below follow from the code (`src/lib/ingest/limits.ts`, `service.ts`):
+
+- **Requests.** A workspace may make 500 requests per UTC day; the service accepts 30,000 per UTC month
+  in total. The workspace's daily quota is checked first, and only requests within it are counted towards
+  the monthly total. The request that would be number 30,001 of the month is refused (`INGEST_PAUSED`).
+  **Two workspaces at their daily maximum for 30 days use the whole monthly allowance**
+  (2 × 500 × 30 = 30,000); three would use it in 20 days, five in 12. Once it is used up, every
+  workspace is paused until the next month (UTC).
+- **Requests do not limit storage.** One request carries up to 200 events, so 500 requests can offer up
+  to 100,000 events a day. What limits storage is the per-workspace quota: 5,000 events **and**
+  5,000,000 bytes of serialised events, whichever is reached first (5,000 events of up to 1,000 bytes
+  each fit both; with larger events the byte quota is reached first, after 152 events at the 32,768-byte
+  maximum). A workspace can reach its storage quota in 25 full batches.
+- **Storage does not stop requests.** After a workspace's storage quota is reached, its requests are
+  still accepted (`200`, with each new event rejected as `WORKSPACE_EVENT_QUOTA` or
+  `WORKSPACE_STORAGE_QUOTA`), and they still count towards the daily and monthly request limits. The
+  Python SDK counts those events as dropped (`rejected`) and keeps sending while its agents produce
+  events, so a workspace whose storage is full can keep using up to 500 requests a day until retention
+  frees space.
+- **The global storage ceiling (25,000 events)** counts every stored SDK event in every workspace,
+  invited or not, until housekeeping deletes it. 25,000 is exactly five workspaces at their 5,000-event
+  quota, so with five or fewer workspaces holding events the per-workspace quotas are reached first and
+  the ceiling never applies. It can apply when more than five workspaces hold events within retention
+  (for example after the invite list changes: a removed workspace's events stay until they expire), and,
+  because the count is cached for 60 s per instance, it can be exceeded by what arrives in that time.
+  Requests it refuses (`INGEST_PAUSED`, retry after an hour) do count towards the monthly total.
+- **Storage frees over time; request limits reset on the calendar.** Raw events are deleted 7 days after
+  receipt (`SOLACE_INGEST_RETENTION_DAYS`) by housekeeping, which runs at most every 10 minutes per
+  server instance when there is traffic, so expired events still count until that run deletes them.
+  Daily request quotas reset at midnight UTC and the monthly total on the 1st (UTC).
 
 **Retention is enforced in two ways:**
 
@@ -378,10 +409,11 @@ client, not across many clients, so a distributed flood is a platform-level conc
 firewall), not something the application can prevent.
 
 **Neon limits are not verified.** neon.com is blocked by this environment's network policy, so the
-free-plan storage and compute limits must be confirmed from the Neon console. The storage
-ceiling assumes about 1 KB per stored event with content off and 2–4 KB with content on, so the
-provisional 25,000 events is about 25–100 MB of raw events, plus reports (30 days). Confirm against
-Neon's actual limit before raising it.
+free-plan storage and compute limits must be confirmed from the Neon console. What the code bounds is
+the serialised size of stored events: at most 5,000,000 bytes per workspace, so at most 25,000,000
+bytes for five workspaces. The space this takes in the database (the `jsonb` encoding, row and index
+overhead) and the space taken by investigation reports (kept 30 days) have **not been measured**; check
+the database size in the Neon console after the first beta week before raising any limit.
 
 **Before any real production ingestion:**
 
