@@ -8,6 +8,7 @@ import { Card, InvestigationStatusBadge, LinkButton, When } from "@/components/w
 import { currentWorkspace } from "@/lib/workspace/identity";
 import { getInvestigation, sourceLabel } from "@/lib/workspace/service";
 import { refreshIfStale } from "@/lib/ingest/runs";
+import type { SharedSource } from "@/lib/agents/types";
 
 export const metadata: Metadata = { title: "Investigation" };
 
@@ -35,6 +36,8 @@ export default async function InvestigationPage({ params }: PageProps<"/app/inve
             <p className="mt-1 text-[13.5px] text-ink-2 wrap-anywhere">
               {inv.source === "sdk" ? (
                 <>{inv.agentName ? <><span data-testid="sdk-agent">{inv.agentName}</span> · </> : null}Python SDK (experimental) · run <span className="font-mono">{inv.sourceRef}</span></>
+              ) : inv.source === "openhands-shared" ? (
+                <>Publicly shared OpenHands conversation · <span className="font-mono">{inv.sourceRef}</span></>
               ) : (
                 <>{sourceLabel(inv.agentName, inv.source)} · OpenHands · conversation <span className="font-mono">{inv.sourceRef}</span></>
               )}
@@ -64,9 +67,32 @@ export default async function InvestigationPage({ params }: PageProps<"/app/inve
             <div><dt className="text-ink-3">Started</dt><dd className="text-ink"><When at={c?.createdAt ?? null} /></dd></div>
             <div><dt className="text-ink-3">Investigated</dt><dd className="text-ink"><When at={inv.createdAt} /></dd></div>
           </dl>
+          {inv.report.source?.kind === "openhands-shared" && <SharedSourceNote source={inv.report.source} />}
           <ReportView report={inv.report} />
         </>
       )}
     </>
+  );
+}
+
+/** Where a shared-conversation report came from, when it was read, and whether it is complete. */
+function SharedSourceNote({ source }: { source: SharedSource }) {
+  const total = source.eventsTotal !== null && source.eventsTotal > source.eventsRead ? ` of ${source.eventsTotal.toLocaleString("en-US")}` : "";
+  return (
+    <div role="note" className="mb-6 rounded-xl border border-info/30 bg-info-soft px-4 py-3 text-[14px] text-info" data-testid="shared-source">
+      <p>
+        <b>Source:</b> a publicly shared OpenHands Cloud conversation, read without the owner&apos;s API key on <When at={source.retrievedAt} />.{" "}
+        <a href={source.url} target="_blank" rel="noopener noreferrer nofollow" className="font-medium underline">Open the shared conversation</a>
+      </p>
+      <p className="mt-1">
+        {source.eventsRead.toLocaleString("en-US")}
+        {total} events read. {source.redactedValues > 0 ? `Secrets were redacted in ${source.redactedValues.toLocaleString("en-US")} text value${source.redactedValues === 1 ? "" : "s"} before analysis.` : "No recognisable secrets were found to redact."}
+      </p>
+      {source.incomplete && (
+        <p className="mt-1 font-medium text-warn" data-testid="shared-incomplete">
+          Incomplete: not every event of this conversation was read, so later activity is missing from this report. See the limitations below.
+        </p>
+      )}
+    </div>
   );
 }

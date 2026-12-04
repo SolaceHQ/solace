@@ -2,7 +2,7 @@
 import { useActionState, useEffect, useId, useState, type ReactNode } from "react";
 import { useFormStatus } from "react-dom";
 import { CheckCircle2, Loader2, XCircle } from "lucide-react";
-import { connectAgentAction, verifyAgentAction, type ConnectState, type VerifyState } from "@/lib/workspace/actions";
+import { connectAgentAction, investigateSharedAction, verifyAgentAction, type ConnectState, type SharedState, type VerifyState } from "@/lib/workspace/actions";
 import type { Troubleshooting } from "@/lib/workspace/service";
 
 const input = "h-11 w-full rounded-md border border-line-strong bg-surface px-3 text-[15px] text-ink placeholder:text-ink-3 focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent-ring aria-[invalid=true]:border-danger";
@@ -124,6 +124,29 @@ export function ConnectForm({ defaultBaseUrl, allowCustomUrl, turnstileSiteKey }
       {s.problem && <ConnectProblem problem={s.problem} />}
       <VerifyingStatus mode="connect" testId="connect-progress" />
       <PendingButton pendingLabel="Connecting…">Connect and verify</PendingButton>
+    </form>
+  );
+}
+
+/** Submit a publicly shared OpenHands conversation link. Errors come back to the form; nothing is stored on failure. */
+export function SharedConversationForm({ turnstileSiteKey }: { turnstileSiteKey: string | null }) {
+  const [s, act] = useActionState<SharedState, FormData>(investigateSharedAction, {});
+  const [url, setUrl] = useState(s.url ?? "");
+  return (
+    <form action={act} className="min-w-0 space-y-4" noValidate data-testid="shared-form">
+      {s.error && <p role="alert" className="rounded-md bg-danger-soft px-3 py-2 text-[14px] text-danger" data-testid="shared-error">{s.error}</p>}
+      <Field
+        label="Shared conversation link"
+        name="url"
+        type="url"
+        autoComplete="off"
+        value={url}
+        onChange={setUrl}
+        error={s.field}
+        hint="The Public Share link from OpenHands Cloud: https://app.all-hands.dev/canvas/shared/conversations/…"
+      />
+      {turnstileSiteKey && <div className="cf-turnstile" data-sitekey={turnstileSiteKey} />}
+      <PendingButton pendingLabel="Reading the conversation…">Investigate</PendingButton>
     </form>
   );
 }

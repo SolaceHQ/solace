@@ -11,6 +11,7 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { emptyCassette, serveRpc, type Cassette, type NetworkKey } from "../test-support/cassette";
 import { SAMPLE_CONVERSATION, SAMPLE_EVENTS } from "../src/lib/agents/fixtures";
+import { serveShared } from "../src/lib/agents/sharedFixtures";
 
 const PORT = Number(process.env.MOCK_RPC_PORT) || 8545;
 const FILE = join(__dirname, "cassettes", "e2e.json");
@@ -43,6 +44,12 @@ createServer(async (req, res) => {
   if (url.pathname === "/rhj/assets") {
     // Official Robinhood asset registry, recorded 2026-11-28 (src/lib/tokens/__fixtures__/rhj-assets.json).
     res.writeHead(200, { "content-type": "application/json" }).end(readFileSync(join(__dirname, "..", "src", "lib", "tokens", "__fixtures__", "rhj-assets.json")));
+    return;
+  }
+  if (url.pathname.startsWith("/api/shared-")) {
+    // OpenHands Cloud public sharing endpoints (no key; documented schema, see src/lib/agents/sharedFixtures.ts).
+    const out = serveShared(url) ?? { status: 404, body: { detail: "Not found" } };
+    res.writeHead(out.status, { "content-type": "application/json" }).end(JSON.stringify(out.body));
     return;
   }
   if (url.pathname.startsWith("/api/v1/")) {

@@ -6,8 +6,10 @@ import { DatabaseNotConfigured } from "@/lib/db";
 import { throttle } from "@/lib/security/throttle";
 import { TURNSTILE_FIELD, verifyTurnstile } from "@/lib/security/turnstile";
 import { OPENHANDS_CLOUD_URL, OpenHandsError, validBaseUrl, verifyConnection } from "@/lib/agents/openhands";
+import { parseSharedConversationUrl, SharedConversationError } from "@/lib/agents/openhandsShared";
+import { buildSharedReport } from "@/lib/agents/sharedReport";
 import { clientKey, currentWorkspace, deleteCurrentWorkspace, ensureWorkspace, WorkspaceLimit } from "./identity";
-import { addVerifiedAgent, AgentLimitReached, getAgent, hasRoomForAgent, investigateConversation, removeAgent, troubleshootingFor, verifyAgent, MAX_AGENTS_PER_WORKSPACE, type Troubleshooting } from "./service";
+import { addVerifiedAgent, AgentLimitReached, getAgent, hasRoomForAgent, investigateConversation, removeAgent, sharedImportLimits, sharedImportsToday, storeSharedInvestigation, troubleshootingFor, verifyAgent, MAX_AGENTS_PER_WORKSPACE, type Troubleshooting } from "./service";
 
 /**
  * Workspace actions. No accounts: each action acts on the visitor's anonymous workspace (cookie),
@@ -121,6 +123,55 @@ export async function investigateAction(form: FormData): Promise<void> {
   } catch {
     // Unknown, foreign or disconnected agent, or an invalid conversation id: nothing is revealed.
     redirect("/app/agents");
+  }
+  revalidatePath("/app", "layout");
+  redirect(`/app/investigations/${id}`);
+}
+
+export interface SharedState {
+  error?: string;
+  field?: string;
+  url?: string;
+}
+
+/**
+ * Investigate a publicly shared OpenHands Cloud conversation from its share link. No API key and no
+ * SDK: the conversation is read from OpenHands' public sharing endpoints, redacted, reconstructed by
+ * the existing pipeline and stored in the visitor's workspace. Nothing is stored when it fails, and
+ * a workspace is only created once a report exists.
+ */
+export async function investigateSharedAction(_: SharedState, form: FormData): Promise<SharedState> {
+  const url = str(form, "url").slice(0, 600);
+  const parsed = parseSharedConversationUrl(url);
+  if (!parsed.ok) return { field: parsed.error, url };
+  const busy = { error: "Too many shared conversations investigated from here recently. Wait a few minutes and try again.", url };
+  if (await clientLimited("shared", 20)) return busy;
+  const bot = await verifyTurnstile(str(form, TURNSTILE_FIELD) || null);
+  if (!bot.ok) return { error: bot.reason, url };
+
+  let id: string;
+  try {
+    const existing = await currentWorkspace();
+    const client = await clientKey();
+    const [key, max] = existing ? [`shared:${existing.id}`, 15] : client === "shared" ? ["shared:anon:shared", 200] : [`shared:anon:${client}`, 15];
+    if (!throttle(key, max, WINDOW).ok) return busy;
+    const limits = sharedImportLimits();
+    if (existing && (await sharedImportsToday(existing.id)) >= limits.perWorkspacePerDay) return { error: `A workspace can investigate at most ${limits.perWorkspacePerDay} shared conversations a day. Try again tomorrow.`, url };
+    if ((await sharedImportsToday(null)) >= limits.globalPerDay) return { error: "Solace has reached today's limit for investigating shared conversations. Try again tomorrow.", url };
+
+    let built: Awaited<ReturnType<typeof buildSharedReport>>;
+    try {
+      built = await buildSharedReport(parsed.link);
+    } catch (e) {
+      if (e instanceof SharedConversationError) return { error: e.message, url };
+      return { error: "Something went wrong while reading this conversation. Nothing was stored. Try again.", url };
+    }
+    const ws = await ensureWorkspace();
+    id = await storeSharedInvestigation(ws.id, parsed.link.conversationId, built.name, built.report);
+  } catch (e) {
+    if (e instanceof DatabaseNotConfigured) return { error: NO_DB, url };
+    if (e instanceof WorkspaceLimit) return { error: e.message, url };
+    throw e;
   }
   revalidatePath("/app", "layout");
   redirect(`/app/investigations/${id}`);

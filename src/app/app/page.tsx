@@ -67,6 +67,7 @@ export default async function OverviewPage({ searchParams }: PageProps<"/app">) 
           </div>
           <div className="flex shrink-0 flex-wrap gap-2">
             <LinkButton href="/app/connect">Connect agent</LinkButton>
+            <LinkButton href="/app/shared" variant="secondary">Investigate a shared link</LinkButton>
             <LinkButton href="/app/investigations/example" variant="secondary">View example</LinkButton>
           </div>
         </div>

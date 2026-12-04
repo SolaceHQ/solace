@@ -32,7 +32,7 @@ export default async function InvestigationsPage({ searchParams }: PageProps<"/a
 
   return (
     <>
-      <WsHeader title="Investigations" description="Every execution you have reconstructed, with its findings." actions={<LinkButton href="/app/agents">New investigation</LinkButton>} />
+      <WsHeader title="Investigations" description="Every execution you have reconstructed, with its findings." actions={<div className="flex flex-wrap gap-2"><LinkButton href="/app/shared" variant="secondary">Investigate a shared link</LinkButton><LinkButton href="/app/agents">New investigation</LinkButton></div>} />
       <form role="search" className="mb-5 grid gap-2 sm:grid-cols-[1fr_auto_auto_auto_auto]" action="/app/investigations">
         <label className="sr-only" htmlFor="inv-q">Search investigations</label>
         <input id="inv-q" name="q" defaultValue={one("q")} placeholder="Search by name, agent or conversation id" className={`${select} w-full`} />
@@ -66,7 +66,8 @@ export default async function InvestigationsPage({ searchParams }: PageProps<"/a
             <Empty title="No investigations match these filters" action={<Link href="/app/investigations" className="text-[14px] font-medium text-accent-text hover:underline">Clear filters</Link>} />
           ) : (
             <Empty title="No investigations yet" action={<LinkButton href="/app/agents">Choose an execution to investigate</LinkButton>}>
-              Investigations are created from executions of agents you have connected.
+              Investigations are created from executions of agents you have connected, or from a{" "}
+              <Link href="/app/shared" className="font-medium text-accent-text hover:underline">publicly shared OpenHands conversation link</Link>.
             </Empty>
           )
         ) : (

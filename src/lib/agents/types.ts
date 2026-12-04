@@ -108,4 +108,22 @@ export interface AgentReport {
   stats: { events: number; toolCalls: number; failures: number; retries: number; durationMs: number | null; unknownEventKinds: string[] };
   limitations: string[];
   fetchedAt: string;
+  /** Where the events came from, when it was not a connected agent or the SDK. Absent in older reports. */
+  source?: SharedSource;
+}
+
+/** A publicly shared OpenHands Cloud conversation, read without the owner's API key. */
+export interface SharedSource {
+  kind: "openhands-shared";
+  /** The canonical share link the events were read from. */
+  url: string;
+  /** When Solace read the conversation (the same instant as fetchedAt). */
+  retrievedAt: string;
+  /** Events read, and the total OpenHands reported (null when it did not say). */
+  eventsRead: number;
+  eventsTotal: number | null;
+  /** True when not every event was read (event cap or time limit). */
+  incomplete: boolean;
+  /** How many text values had recognisable secrets removed before analysis. */
+  redactedValues: number;
 }

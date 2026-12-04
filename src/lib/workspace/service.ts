@@ -197,7 +197,8 @@ export async function agentConversations(workspaceId: string, agentId: string, l
 // ---------------- investigations ----------------
 export type InvestigationStatus = "completed" | "failed";
 /** Where an investigation's events came from: an OpenHands connection, or runs sent by a Solace SDK. */
-export type InvestigationSource = "openhands" | "sdk";
+export type InvestigationSource = "openhands" | "sdk" | "openhands-shared";
+const sourceOf = (v: string | null | undefined): InvestigationSource => (v === "sdk" || v === "openhands-shared" ? v : "openhands");
 /** Who an investigation belongs to, for lists: the connection's name, or the SDK. */
 /**
  * SDK reports past their maximum age (SOLACE_SDK_REPORT_RETENTION_DAYS) are never shown, even before
@@ -210,7 +211,7 @@ function visible(alias: string): string {
 
 /** Who ran it: the connected agent's name, or for SDK runs the agent name the run reported (with the source). */
 export const sourceLabel = (agentName: string | null, source: InvestigationSource) =>
-  source === "sdk" ? (agentName ? `${agentName} (Python SDK)` : "Python SDK") : (agentName ?? "Removed agent");
+  source === "sdk" ? (agentName ? `${agentName} (Python SDK)` : "Python SDK") : source === "openhands-shared" ? "Shared OpenHands conversation" : (agentName ?? "Removed agent");
 export interface InvestigationSummary {
   id: string;
   name: string;
@@ -235,7 +236,7 @@ type InvRow = { id: string; name: string; source?: string | null; agent_id: stri
 const toSummary = (r: InvRow): InvestigationSummary => ({
   id: r.id,
   name: r.name,
-  source: r.source === "sdk" ? "sdk" : "openhands",
+  source: sourceOf(r.source),
   agentId: r.agent_id,
   agentName: r.agent_name ?? null,
   sourceRef: r.source_ref,
@@ -303,6 +304,36 @@ export async function investigateConversation(workspaceId: string, agentId: stri
   }
 }
 
+// ---------------- publicly shared OpenHands conversations ----------------
+/**
+ * Limits on importing shared conversations (each import makes up to ~7 requests to OpenHands Cloud).
+ * Stored rows are counted, so the limits hold across server instances and restarts.
+ */
+export const sharedImportLimits = () => ({
+  perWorkspacePerDay: Math.max(1, Number(process.env.SOLACE_SHARED_IMPORTS_PER_WORKSPACE_DAY) || 30),
+  globalPerDay: Math.max(1, Number(process.env.SOLACE_SHARED_IMPORTS_PER_DAY) || 500),
+});
+
+/** Shared-conversation investigations created in the last 24 hours (in one workspace, or everywhere). */
+export async function sharedImportsToday(workspaceId: string | null): Promise<number> {
+  const [r] = await (await db()).query<{ n: string | number }>(
+    `SELECT count(*) AS n FROM investigations WHERE source = 'openhands-shared' AND created_at >= now() - interval '1 day'${workspaceId ? " AND workspace_id = $1" : ""}`,
+    workspaceId ? [workspaceId] : [],
+  );
+  return Number(r?.n ?? 0);
+}
+
+/** Store a shared-conversation report (already redacted) as an investigation with no connected agent. */
+export async function storeSharedInvestigation(workspaceId: string, conversationId: string, name: string, report: AgentReport): Promise<string> {
+  const id = newId("inv");
+  await (await db()).query(
+    "INSERT INTO investigations (id, workspace_id, agent_id, source, source_ref, name, status, execution_status, report, events_count, findings_count, max_severity) VALUES ($1, $2, NULL, 'openhands-shared', $3, $4, 'completed', NULL, $5, $6, $7, $8)",
+    [id, workspaceId, conversationId, name, JSON.stringify(report), report.stats.events, report.findings.length, report.findings[0]?.severity ?? null],
+  );
+  await logActivity(workspaceId, "investigation-created", `Investigated shared OpenHands conversation "${name}": ${report.summary}`, { investigationId: id });
+  return id;
+}
+
 // ---------------- overview and signals ----------------
 export interface Signal {
   investigationId: string;
@@ -324,7 +355,7 @@ export async function listSignals(workspaceId: string, limit = 100): Promise<Sig
   const out: Signal[] = [];
   for (const r of rows) {
     const report = typeof r.report === "string" ? (JSON.parse(r.report) as AgentReport) : r.report;
-    for (const f of report?.findings ?? []) out.push({ investigationId: r.id, investigationName: r.name, agentName: r.agent_name ?? null, source: r.source === "sdk" ? "sdk" : "openhands", finding: f, at: iso(r.updated_at)! });
+    for (const f of report?.findings ?? []) out.push({ investigationId: r.id, investigationName: r.name, agentName: r.agent_name ?? null, source: sourceOf(r.source), finding: f, at: iso(r.updated_at)! });
   }
   return out.sort((a, b) => SEV[a.finding.severity] - SEV[b.finding.severity] || b.at.localeCompare(a.at)).slice(0, limit);
 }
