@@ -3,15 +3,19 @@
 # Usage: scripts/verify-push.sh [branch]   (default: current branch)
 set -euo pipefail
 
-EXPECTED_REPO="https://github.com/oxgideon/solace"
+EXPECTED_REPO="https://github.com/SolaceHQ/solace"
 EXPECTED_NAME="Gideon Oluwagbotemi"
 EXPECTED_EMAIL="116771038+oxgideon@users.noreply.github.com"
 branch="${1:-$(git branch --show-current)}"
 fail() { echo "BLOCKED: $1" >&2; exit 1; }
 
-# Cloud sessions created from the old repository name restore remote.origin.url to
-# .../runline at startup. This rewrite rule makes git resolve it to .../solace anyway.
-git config url."$EXPECTED_REPO".insteadOf "https://github.com/oxgideon/runline"
+# The repository moved: oxgideon/runline -> oxgideon/solace -> SolaceHQ/solace. Cloud sessions created
+# from an old name can restore remote.origin.url to it at startup. These rewrite rules make git resolve
+# every old name to the current repository (fetch and push).
+git config --unset-all url."https://github.com/oxgideon/solace".insteadOf >/dev/null 2>&1 || true  # old rule
+git config --unset-all url."$EXPECTED_REPO".insteadOf >/dev/null 2>&1 || true
+git config --add url."$EXPECTED_REPO".insteadOf "https://github.com/oxgideon/runline"
+git config --add url."$EXPECTED_REPO".insteadOf "https://github.com/oxgideon/solace"
 
 push_url="$(git remote get-url --push origin)"
 [[ "$push_url" == "$EXPECTED_REPO" || "$push_url" == "$EXPECTED_REPO.git" ]] || fail "push URL is $push_url, expected $EXPECTED_REPO"
