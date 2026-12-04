@@ -1,6 +1,8 @@
 /**
- * Ingestion limits. PROVISIONAL and deliberately conservative: sized for an invite-only experimental
- * beta of at most about 10 workspaces on Vercel Hobby and a free Neon database. The Vercel numbers they are derived from were checked against Vercel's
+ * Ingestion limits. PROVISIONAL and deliberately conservative: the defaults are the owner-approved
+ * initial limits of the invite-only beta (2026-12-04: 3 to 5 invited workspaces, 30,000 requests a
+ * month, 25,000 stored events, 500 requests per workspace per day, 3 active keys per workspace),
+ * sized for Vercel Hobby and a free Neon database. They apply when no override is set. The Vercel numbers they are derived from were checked against Vercel's
  * published Hobby limits (2026-12); the Neon free-plan storage and compute limits have NOT been
  * verified. Every value can be overridden with an environment variable, and none may be treated as
  * valid for production until both providers' limits and plans are confirmed (docs/ingestion.md).
@@ -23,7 +25,7 @@ export function ingestLimits() {
     /** Raw events stored per workspace (within retention). */
     workspaceMaxEvents: num("SOLACE_INGEST_WORKSPACE_EVENTS", 5_000),
     workspaceMaxBytes: num("SOLACE_INGEST_WORKSPACE_BYTES", 5_000_000),
-    workspaceDailyRequests: num("SOLACE_INGEST_WORKSPACE_DAILY_REQUESTS", 1_000),
+    workspaceDailyRequests: num("SOLACE_INGEST_WORKSPACE_DAILY_REQUESTS", 500),
     /** Burst limit per key, per server instance. */
     keyRequestsPerMinute: num("SOLACE_INGEST_KEY_RPM", 30),
     /**
@@ -33,10 +35,14 @@ export function ingestLimits() {
      */
     clientRequestsPerMinute: num("SOLACE_INGEST_CLIENT_RPM", 120),
     authFailuresPer10Minutes: num("SOLACE_INGEST_AUTH_FAILURES", 20),
-    /** Authenticated ingest requests across all workspaces per calendar month (UTC), 10% of Vercel Hobby's invocations; then ingestion pauses. */
-    globalMonthlyRequests: num("SOLACE_INGEST_GLOBAL_MONTHLY_REQUESTS", 100_000),
-    /** Raw events stored across all workspaces; then new events are refused (storage ceiling). */
-    globalMaxEvents: num("SOLACE_INGEST_GLOBAL_EVENTS", 50_000),
+    /**
+     * Authenticated ingest requests across all workspaces per calendar month (UTC), within each
+     * workspace's daily quota; then ingestion pauses. 3% of Vercel Hobby's invocations, kept low to
+     * protect Hobby's 4 active CPU-hours a month, which the whole site shares.
+     */
+    globalMonthlyRequests: num("SOLACE_INGEST_GLOBAL_MONTHLY_REQUESTS", 30_000),
+    /** Raw events stored across all workspaces (5 workspaces x 5,000); then new events are refused (storage ceiling). */
+    globalMaxEvents: num("SOLACE_INGEST_GLOBAL_EVENTS", 25_000),
     /** Raw events are deleted this long after they were received. Reports stay with the workspace. */
     retentionDays: num("SOLACE_INGEST_RETENTION_DAYS", 7),
     /** SDK investigation reports are deleted this long after they were first built (configurable, 30 days initially). */
@@ -49,7 +55,7 @@ export function ingestLimits() {
     /** Timestamps further ahead of the server clock than this are reported as clock skew. */
     skewMinutes: 5,
     minFlushIntervalMs: num("SOLACE_INGEST_MIN_FLUSH_MS", 10_000),
-    maxActiveKeys: num("SOLACE_INGEST_MAX_KEYS", 5),
+    maxActiveKeys: num("SOLACE_INGEST_MAX_KEYS", 3),
     /** A run with no end and no event for this long shows as "no end event received". */
     staleRunMinutes: 60,
     /** A stale report is rebuilt at most this often per run. */

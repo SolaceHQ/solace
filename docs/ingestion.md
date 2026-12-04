@@ -41,7 +41,7 @@ analysis. The OpenHands integration is unchanged; its reports are pinned byte fo
   rejection codes for the events in that request. A key can never address another workspace: the
   workspace comes from the key, never from the request.
 - **Revocation** takes effect on the next request. **Rotation** creates a key with the same label and
-  revokes the old one in one step. At most 5 active keys per workspace.
+  revokes the old one in one step. At most 3 active keys per workspace.
 - Keys stop working when their workspace expires and are deleted with it.
 
 ## Request
@@ -153,7 +153,7 @@ Same shape as the rest of the API: `{ "error": { "code", "message", "retryAfterS
 | `INVALID_ENVELOPE` | 400 | no | Envelope fails validation (wrong `schema`, missing `capture`, no events, ...). |
 | `TOO_MANY_EVENTS` | 400 | no | More than 200 events. |
 | `RATE_LIMITED` | 429 | yes | Too many requests: over 120 a minute from this client, over 20 failed authentications in 10 minutes from this client (checked before any key lookup), or over 30 a minute with this key. All per server instance. |
-| `QUOTA_EXCEEDED` | 429 | yes | The workspace used its 1,000 requests for the day (UTC). `Retry-After`: until midnight UTC. |
+| `QUOTA_EXCEEDED` | 429 | yes | The workspace used its 500 requests for the day (UTC). `Retry-After`: until midnight UTC. Refused requests do not count towards the service's monthly budget. |
 | `INGEST_PAUSED` | 503 | yes | The service's monthly request capacity or storage ceiling is used up. |
 | `INTERNAL` | 500 | yes | Unexpected server error, or the batch could not be stored. Nothing from the batch was kept; retry it (`Retry-After`: 5 s). |
 
@@ -261,14 +261,14 @@ All values are **provisional**, deliberately conservative for an invite-only bet
 | Per request | Nesting depth | 8 | per request |
 | Per request | Event timestamp window | 7 days back, 24 hours ahead | per event |
 | Per key | Requests per minute (`SOLACE_INGEST_KEY_RPM`) | 30 | in memory, per instance (burst only) |
-| Per workspace | Active keys (`SOLACE_INGEST_MAX_KEYS`) | 5 | durable |
+| Per workspace | Active keys (`SOLACE_INGEST_MAX_KEYS`) | 3 | durable (exact, serialised per workspace) |
 | Per run | Events (`SOLACE_INGEST_MAX_RUN_EVENTS`) | 2,000 | durable |
 | Per run | Late events after `run.end` (`SOLACE_INGEST_LATE_GRACE_HOURS`) | 24 hours, then `RUN_CLOSED` | durable |
 | Per workspace | Events stored (`SOLACE_INGEST_WORKSPACE_EVENTS`) | 5,000 | durable (counted within retention) |
 | Per workspace | Bytes stored (`SOLACE_INGEST_WORKSPACE_BYTES`) | 5 MB | durable |
-| Per workspace | Requests per UTC day (`SOLACE_INGEST_WORKSPACE_DAILY_REQUESTS`) | 1,000 | durable (`ingest_usage`) |
-| Whole service | Authenticated requests per UTC month (`SOLACE_INGEST_GLOBAL_MONTHLY_REQUESTS`) | 100,000 (10% of Vercel Hobby's invocations) | durable atomic counter; then `INGEST_PAUSED` |
-| Whole service | Events stored (`SOLACE_INGEST_GLOBAL_EVENTS`) | 50,000 until Neon's storage limit is confirmed | count cached 60 s per instance; then `INGEST_PAUSED` |
+| Per workspace | Requests per UTC day (`SOLACE_INGEST_WORKSPACE_DAILY_REQUESTS`) | 500 | durable atomic counter (`ingest_usage`); checked before the monthly budget |
+| Whole service | Authenticated requests per UTC month (`SOLACE_INGEST_GLOBAL_MONTHLY_REQUESTS`) | 30,000 (3% of Vercel Hobby's invocations; protects its 4 active CPU-hours) | durable atomic counter, counting requests within their workspace's daily quota; then `INGEST_PAUSED` |
+| Whole service | Events stored (`SOLACE_INGEST_GLOBAL_EVENTS`) | 25,000 (5 workspaces × 5,000) until Neon's storage limit is confirmed | count cached 60 s per instance; then `INGEST_PAUSED` |
 | SDK | Flush interval (`SOLACE_INGEST_MIN_FLUSH_MS`) | at least 10 s, or 200 events | advertised in every response |
 | Retention | Raw events and run records (`SOLACE_INGEST_RETENTION_DAYS`) | 7 days after receipt | housekeeping |
 | Retention | SDK investigation reports (`SOLACE_SDK_REPORT_RETENTION_DAYS`) | 30 days after the report was first built | hidden at once, deleted by housekeeping |
@@ -278,7 +278,7 @@ a transaction-scoped advisory lock: the idempotency check, the per-workspace and
 the event inserts, the run updates and the key and usage counters all happen together or not at all.
 Concurrent requests for one workspace therefore never overshoot its event, byte or per-run quota, and a
 failed write keeps nothing (`INTERNAL`, retryable; a retry is stored as new, not as duplicates). Creating
-a key is serialised the same way, so a workspace never has more than 5 active keys. Different workspaces
+a key is serialised the same way, so a workspace never has more than 3 active keys. Different workspaces
 do not wait for each other. The in-memory limits (requests per minute) are per server instance and
 multiply by the number of instances; the global storage ceiling is a count cached for 60 s per instance,
 so it can overshoot by what arrives in that time. Storage still can never exceed (invited workspaces ×
@@ -370,8 +370,9 @@ Hosting constraints were verified on 2026-12-03 against Vercel's published Hobby
 - 4.5 MB request body;
 - Hobby is for **personal, non-commercial use only**.
 
-The binding constraint is invocations: every ingest request is one. The global monthly cap of 100,000
-uses at most 10% of the allowance. Requests refused before authentication (per-client limits, bad
+Every ingest request is one invocation. The global monthly cap of 30,000 uses at most 3% of the
+invocation allowance; it is set this low because active CPU (4 hours a month, shared with the whole
+site) is the tighter limit. Requests refused before authentication (per-client limits, bad
 keys) are invocations too but are not counted by that cap. The per-client limits bound them per
 client, not across many clients, so a distributed flood is a platform-level concern (Vercel's
 firewall), not something the application can prevent.
@@ -379,7 +380,7 @@ firewall), not something the application can prevent.
 **Neon limits are not verified.** neon.com is blocked by this environment's network policy, so the
 free-plan storage and compute limits must be confirmed from the Neon console. The storage
 ceiling assumes about 1 KB per stored event with content off and 2–4 KB with content on, so the
-provisional 50,000 events is about 50–200 MB of raw events, plus reports (30 days). Confirm against
+provisional 25,000 events is about 25–100 MB of raw events, plus reports (30 days). Confirm against
 Neon's actual limit before raising it.
 
 **Before any real production ingestion:**

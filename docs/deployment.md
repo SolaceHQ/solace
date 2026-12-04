@@ -95,6 +95,31 @@ runtime, and `NEXT_PUBLIC_*` values are inlined into the browser bundle at build
 | `NEXT_PUBLIC_SOLACE_X_URL` | Optional | `https://x.com/...` | Leave unset until the account exists (the button stays hidden). |
 | `SOLACE_RPC_*`, `SOLACE_ALCHEMY_*`, rate and cache limits | Optional | see `.env.example` | Defaults are the public Robinhood RPCs. A paid provider needs the owner's approval. |
 
+### Controlled beta configuration (prepared, not applied)
+
+Approved by the owner on 2026-12-04 as the beta's initial limits. The code defaults already equal these
+values (`src/lib/ingest/limits.ts`), so no limit variable is needed; setting them explicitly only pins
+them against a future change of defaults. Nothing here has been applied to Vercel.
+
+Step A, with the hardened build (ingestion stays **off**):
+
+| Variable | Value | Environments |
+| --- | --- | --- |
+| `SOLACE_CLIENT_IP_HEADER` | `x-vercel-forwarded-for` | Production, Preview |
+
+Step B, only when the owner approves enabling the beta (then redeploy; variables apply to new deployments):
+
+| Variable | Value | Environments |
+| --- | --- | --- |
+| `SOLACE_INGEST_ENABLED` | `1` | Production |
+| `SOLACE_INGEST_WORKSPACES` | 3 to 5 comma-separated workspace ids (`ws_...`); never `*` | Production |
+| `SOLACE_INGEST_GLOBAL_MONTHLY_REQUESTS` | `30000` (optional, equals the default) | Production |
+| `SOLACE_INGEST_GLOBAL_EVENTS` | `25000` (optional, equals the default) | Production |
+| `SOLACE_INGEST_WORKSPACE_DAILY_REQUESTS` | `500` (optional, equals the default) | Production |
+| `SOLACE_INGEST_MAX_KEYS` | `3` (optional, equals the default) | Production |
+
+To turn the beta off: remove `SOLACE_INGEST_ENABLED` (or empty `SOLACE_INGEST_WORKSPACES`) and redeploy.
+
 Never set in Production: `SOLACE_ALLOW_LOCAL_AGENT_URL`, `SOLACE_DB`, `SOLACE_DB_DIR`,
 `SOLACE_RPC_RETRY_BASE_MS` (tests and local development only), `NODE_ENV` (Vercel sets it).
 

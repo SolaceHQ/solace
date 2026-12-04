@@ -138,6 +138,17 @@ export async function handleIngest(req: Request): Promise<Response> {
   }
 
   const d = await db();
+  // The workspace's daily quota comes first, so requests it refuses do not use up the service's
+  // monthly budget: one workspace past its quota cannot pause ingestion for the others.
+  const [{ requests: daily }] = await d.query<{ requests: number }>(
+    "INSERT INTO ingest_usage (workspace_id, day, requests) VALUES ($1, $2, 1) ON CONFLICT (workspace_id, day) DO UPDATE SET requests = ingest_usage.requests + 1 RETURNING requests",
+    [workspaceId, utcDay()],
+  );
+  if (Number(daily) > lim.workspaceDailyRequests) {
+    await noteRejection(keyId, "QUOTA_EXCEEDED");
+    return fail("QUOTA_EXCEEDED", `This workspace has used its ${lim.workspaceDailyRequests} ingest requests for today (UTC).`, secondsToNextDay());
+  }
+
   const [{ requests: monthly }] = await d.query<{ requests: string | number }>(
     "INSERT INTO ingest_global_usage (month, requests) VALUES ($1, 1) ON CONFLICT (month) DO UPDATE SET requests = ingest_global_usage.requests + 1 RETURNING requests",
     [utcMonth()],
@@ -149,14 +160,6 @@ export async function handleIngest(req: Request): Promise<Response> {
   if ((await globalStoredEvents()) >= lim.globalMaxEvents) {
     await noteRejection(keyId, "INGEST_PAUSED");
     return fail("INGEST_PAUSED", "SDK ingestion is paused: the service's storage capacity is used up.", 3_600);
-  }
-  const [{ requests: daily }] = await d.query<{ requests: number }>(
-    "INSERT INTO ingest_usage (workspace_id, day, requests) VALUES ($1, $2, 1) ON CONFLICT (workspace_id, day) DO UPDATE SET requests = ingest_usage.requests + 1 RETURNING requests",
-    [workspaceId, utcDay()],
-  );
-  if (Number(daily) > lim.workspaceDailyRequests) {
-    await noteRejection(keyId, "QUOTA_EXCEEDED");
-    return fail("QUOTA_EXCEEDED", `This workspace has used its ${lim.workspaceDailyRequests} ingest requests for today (UTC).`, secondsToNextDay());
   }
 
   const text = await req.text();

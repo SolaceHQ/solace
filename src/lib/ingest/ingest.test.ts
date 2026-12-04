@@ -8,6 +8,7 @@ import { handleIngest, resetIngestStateForTests } from "./service";
 import { resetHousekeepingForTests, runHousekeeping } from "./retention";
 import { buildRunInvestigation, listRuns, refreshIfStale } from "./runs";
 import { INGEST_SCHEMA, type IngestResult } from "./contract";
+import { ingestLimits } from "./limits";
 import { drainDeferredForTests } from "@/lib/server/defer";
 
 const ENV = { ...process.env };
@@ -155,15 +156,17 @@ describe("keys: write-only, scoped, revocable", () => {
 
   it("rotation works when the workspace is at its active-key limit (one out, one in)", async () => {
     const keys = [];
-    for (let i = 0; i < 4; i++) keys.push((await createKey(ws, `k${i}`)).key); // plus the key from beforeEach: 5 active
+    const max = ingestLimits().maxActiveKeys;
+    for (let i = 0; i < max - 1; i++) keys.push((await createKey(ws, `k${i}`)).key); // plus the key from beforeEach: at the limit
     const rotated = (await rotateKey(ws, keys[0].id))!;
     expect(await authenticateKey(rotated.secret)).toMatchObject({ workspaceId: ws });
-    expect((await listKeys(ws)).filter((x) => !x.revokedAt)).toHaveLength(5);
+    expect((await listKeys(ws)).filter((x) => !x.revokedAt)).toHaveLength(max);
   });
 
-  it("at most five active keys per workspace", async () => {
-    for (let i = 0; i < 4; i++) await createKey(ws, `k${i}`);
-    await expect(createKey(ws, "sixth")).rejects.toBeInstanceOf(KeyLimitReached);
+  it("at most three active keys per workspace (the approved beta default)", async () => {
+    expect(ingestLimits().maxActiveKeys).toBe(3);
+    for (let i = 0; i < 2; i++) await createKey(ws, `k${i}`);
+    await expect(createKey(ws, "fourth")).rejects.toBeInstanceOf(KeyLimitReached);
   });
 
   it("a key writes only to its own workspace, and the response carries no workspace data", async () => {

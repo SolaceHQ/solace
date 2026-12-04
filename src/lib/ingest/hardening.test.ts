@@ -13,6 +13,7 @@ import { failIngestAtForTests, handleIngest, resetIngestStateForTests } from "./
 import { resetHousekeepingForTests } from "./retention";
 import { buildPendingRuns, listRuns } from "./runs";
 import { INGEST_SCHEMA, type IngestResult } from "./contract";
+import { ingestLimits } from "./limits";
 
 const ENV = { ...process.env };
 let wsSeq = 0;
@@ -175,10 +176,12 @@ describe("P0-2: quotas hold under concurrent requests", () => {
     const results = await Promise.allSettled(Array.from({ length: 12 }, (_, i) => createKey(ws, `k${i}`)));
     const ok = results.filter((r) => r.status === "fulfilled").length;
     const limited = results.filter((r) => r.status === "rejected" && r.reason instanceof KeyLimitReached).length;
-    // One key exists already (beforeEach), so four more can be created.
-    expect(ok).toBe(4);
-    expect(limited).toBe(8);
-    expect((await listKeys(ws)).filter((k) => !k.revokedAt)).toHaveLength(5);
+    // One key exists already (beforeEach), so the limit (3) allows two more.
+    const max = ingestLimits().maxActiveKeys;
+    expect(max).toBe(3);
+    expect(ok).toBe(max - 1);
+    expect(limited).toBe(12 - (max - 1));
+    expect((await listKeys(ws)).filter((k) => !k.revokedAt)).toHaveLength(max);
   });
 });
 
@@ -240,5 +243,30 @@ describe("P1-5: SDK agents are counted on the overview", () => {
     await post(otherKey, envelope(run("x1", 1, "elsewhere")));
     expect((await overviewMetrics(ws)).sdkAgents).toBe(0);
     expect((await overviewMetrics(other)).sdkAgents).toBe(1);
+  });
+});
+
+describe("Beta limits: approved defaults and quota isolation", () => {
+  it("the defaults are the owner-approved initial beta limits", () => {
+    for (const k of ["SOLACE_INGEST_GLOBAL_MONTHLY_REQUESTS", "SOLACE_INGEST_GLOBAL_EVENTS", "SOLACE_INGEST_WORKSPACE_DAILY_REQUESTS", "SOLACE_INGEST_MAX_KEYS"]) delete process.env[k];
+    expect(ingestLimits()).toMatchObject({ globalMonthlyRequests: 30_000, globalMaxEvents: 25_000, workspaceDailyRequests: 500, maxActiveKeys: 3, workspaceMaxEvents: 5_000, workspaceMaxBytes: 5_000_000 });
+    // The storage ceiling is reachable only when five invited workspaces are each at their own quota.
+    const l = ingestLimits();
+    expect(l.globalMaxEvents).toBe(5 * l.workspaceMaxEvents);
+  });
+
+  it("requests refused by a workspace's daily quota do not use the service's monthly budget", async () => {
+    process.env.SOLACE_INGEST_WORKSPACE_DAILY_REQUESTS = "2";
+    process.env.SOLACE_INGEST_GLOBAL_MONTHLY_REQUESTS = "5";
+    const results = [];
+    for (let i = 0; i < 10; i++) results.push((await post(key, envelope(run(`daily-${i}`)), `203.0.113.${i + 10}`)).status);
+    expect(results.filter((s) => s === 200)).toHaveLength(2);
+    expect(results.filter((s) => s === 429)).toHaveLength(8);
+    const [{ requests }] = await (await db()).query<{ requests: number }>("SELECT requests::int AS requests FROM ingest_global_usage");
+    expect(requests).toBe(2); // only the accepted requests counted towards the monthly budget
+    // Another workspace still has the remaining monthly budget.
+    const other = await newWorkspace();
+    const otherKey = (await createKey(other, "other")).secret;
+    expect((await post(otherKey, envelope(run("other-1")), "203.0.113.99")).status).toBe(200);
   });
 });

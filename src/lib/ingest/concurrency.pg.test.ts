@@ -15,6 +15,7 @@ import { failIngestAtForTests, handleIngest, resetIngestStateForTests } from "./
 import { resetHousekeepingForTests } from "./retention";
 import { listRuns } from "./runs";
 import { INGEST_SCHEMA, type IngestResult } from "./contract";
+import { ingestLimits } from "./limits";
 
 const PG = process.env.SOLACE_TEST_PG_URL;
 const suite = PG ? describe : describe.skip;
@@ -128,9 +129,10 @@ suite("real Postgres: transactions and concurrency (parallel connections)", () =
 
   it("concurrent key creation never exceeds the active-key limit", async () => {
     const results = await Promise.allSettled(Array.from({ length: 20 }, (_, i) => createKey(ws, `k${i}`)));
-    expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(4);
-    expect(results.filter((r) => r.status === "rejected" && r.reason instanceof KeyLimitReached)).toHaveLength(16);
-    expect((await listKeys(ws)).filter((k) => !k.revokedAt)).toHaveLength(5);
+    const max = ingestLimits().maxActiveKeys; // 3: one exists, so two more
+    expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(max - 1);
+    expect(results.filter((r) => r.status === "rejected" && r.reason instanceof KeyLimitReached)).toHaveLength(20 - (max - 1));
+    expect((await listKeys(ws)).filter((k) => !k.revokedAt)).toHaveLength(max);
   });
 
   it("a failed transaction is rolled back and its connection returned to the pool", async () => {

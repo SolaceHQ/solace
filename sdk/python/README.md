@@ -335,7 +335,7 @@ The beta's limits are provisional and may change. Details: [docs/ingestion.md](.
 - 200 events and 512,000 bytes per request; 32,768 bytes per event;
 - 2,000 events per run;
 - 30 requests per minute per key;
-- 5,000 events and 5 MB stored per workspace; 1,000 requests per workspace per day;
+- 5,000 events and 5 MB stored per workspace; 500 requests per workspace per day; 3 active keys per workspace;
 - raw events kept 7 days; SDK investigation reports kept 30 days;
 - events must be timestamped within the last 7 days and at most 24 hours ahead of the server's clock.
 
