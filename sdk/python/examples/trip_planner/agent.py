@@ -14,6 +14,9 @@ stay the same.
     python agent.py              # booking declined: the run fails
     python agent.py --happy      # everything succeeds
 
+In Windows PowerShell, set the variables with $env:SOLACE_INGEST_KEY = "solace_ik_..." and
+$env:SOLACE_ENDPOINT = "https://<your Solace deployment>".
+
 Exits 0 when every event reached Solace, 1 otherwise (the reason is printed).
 """
 import json
@@ -27,11 +30,12 @@ import solace_sdk as solace
 #    The key and endpoint come from SOLACE_INGEST_KEY and SOLACE_ENDPOINT.
 #    Content capture is OFF by default (only structure is sent). Here we opt in to inputs, outputs and
 #    error messages so the investigation shows them. Captured text is redacted before it is sent.
+#    Events are sent in the background in batches (at most every 10 s in the beta); solace.flush() at
+#    the end sends what is left at once.
 # --------------------------------------------------------------------------------------------------
 solace.init(
     agent="trip-planner",
     capture={"inputs", "outputs", "errors"},
-    flush_interval=1.0,  # send every second (the default is 10 s); handy for a demo
 )
 
 
@@ -83,7 +87,8 @@ def book_hotel(hotel: str, happy: bool) -> dict:
 def plan_trip(run: solace.Run, city: str, happy: bool) -> None:
     run.message("user", f"Plan a weekend in {city} and book a hotel under 150 EUR.")  # sent only if "messages" is captured
 
-    # Retry pattern: the same tool called again after a failure. Solace links the calls ("Retry of").
+    # Retry pattern: the same tool called again with the same arguments after a failure. Solace links
+    # the calls ("Retry of #0"). With different arguments, give the call a target to keep them linked.
     for attempt in range(3):
         try:
             weather = get_weather(city)

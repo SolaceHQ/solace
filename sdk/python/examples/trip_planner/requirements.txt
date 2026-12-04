@@ -1,3 +1,3 @@
-# The Solace SDK is not on PyPI (invite-only beta). Install it from the public GitHub repository,
-# pinned to the commit this tutorial was tested with.
-solace-sdk @ git+https://github.com/SolaceHQ/solace.git@9997e1f13bb7a8edcf319eab6d15d2bb5f3c02f0#subdirectory=sdk/python
+# The Solace SDK is not on PyPI (invite-only beta). pip installs it from the public GitHub repository,
+# pinned to the release tag; this needs Git on your PATH.
+solace-sdk @ git+https://github.com/SolaceHQ/solace.git@sdk-v0.1.0rc1#subdirectory=sdk/python

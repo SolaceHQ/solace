@@ -9,6 +9,7 @@ import { ingestEnabled, listKeys, workspaceInvited, type IngestKey } from "@/lib
 import { buildPendingRuns, listRuns, type RunSummary } from "@/lib/ingest/runs";
 import { investigateRunAction, revokeKeyAction, startWorkspaceAction } from "@/lib/ingest/actions";
 import { ingestLimits } from "@/lib/ingest/limits";
+import { SDK_INSTALL_COMMAND, TUTORIAL_URL } from "@/lib/ingest/sdkRelease";
 
 export const metadata: Metadata = { title: "Python SDK" };
 
@@ -115,7 +116,9 @@ export default async function SdkPage({ searchParams }: PageProps<"/app/sdk">) {
             </Card>
 
             <Card title="Quickstart">
-              <pre className="overflow-x-auto rounded-md bg-surface-2 p-3 font-mono text-[12.5px] leading-relaxed text-ink">{`pip install ./sdk/python      # from the Solace repository; not on PyPI yet
+              <pre className="overflow-x-auto rounded-md bg-surface-2 p-3 font-mono text-[12.5px] leading-relaxed text-ink">{`# Not on PyPI: install from the Solace repository (needs Git and Python 3.9+)
+${SDK_INSTALL_COMMAND}
+
 export SOLACE_INGEST_KEY=solace_ik_...
 export SOLACE_ENDPOINT=${origin}
 
@@ -127,6 +130,11 @@ with solace.run("fix failing tests", agent="builder") as run:
         result = subprocess.run(["pytest", "-q"])
         call.set_exit_code(result.returncode)
 solace.shutdown()  # flushes; logs anything that could not be delivered`}</pre>
+              <p className="mt-2 text-[12.5px] text-ink-3" data-testid="quickstart-powershell">
+                Windows PowerShell: <span className="font-mono">$env:SOLACE_INGEST_KEY = &quot;solace_ik_...&quot;</span> and{" "}
+                <span className="font-mono">$env:SOLACE_ENDPOINT = &quot;{origin}&quot;</span>. Step by step, including Windows:{" "}
+                <a href={TUTORIAL_URL} className="font-medium text-accent-text hover:underline" target="_blank" rel="noreferrer">the Python SDK tutorial</a>.
+              </p>
               <p className="mt-2 text-[12.5px] text-ink-3">
                 By default only structure is sent (names, timings, statuses, exit codes, error types), never inputs, outputs or messages. Batches are sent every {lim.minFlushIntervalMs / 1000} s or {lim.maxEventsPerBatch} events.
               </p>

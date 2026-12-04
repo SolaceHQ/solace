@@ -26,17 +26,26 @@ Contents: [Install](#install) · [Keys](#authentication-ingestion-keys) · [Quic
 
 ## Install
 
-From a checkout of the Solace repository (the package is not on PyPI):
+The package is not on PyPI. Install it from the Solace repository, pinned to the release tag. You
+need **Python 3.9+** and **Git** on your `PATH` (pip uses Git to fetch the tag). The command is the
+same in a Unix shell and in Windows PowerShell:
 
 ```bash
-pip install ./sdk/python
+pip install "solace-sdk @ git+https://github.com/SolaceHQ/solace.git@sdk-v0.1.0rc1#subdirectory=sdk/python"
 ```
 
-or build a wheel to install elsewhere:
+Check it: `python -c "import solace_sdk; print(solace_sdk.__version__)"` prints `0.1.0rc1`.
 
-```bash
-pip wheel --no-deps -w dist ./sdk/python      # dist/solace_sdk-0.1.0rc1-py3-none-any.whl
-```
+> The `sdk-v0.1.0rc1` tag is proposed and not created yet
+> ([docs/proposals/sdk-release-tag.md](../../docs/proposals/sdk-release-tag.md)). Until it exists, this
+> command fails with "did not match any file(s) known to git"; install from a checkout instead.
+
+Contributors working in a checkout of the repository can install the same code with
+`pip install ./sdk/python` (see [Develop](#develop)), or build a wheel with
+`pip wheel --no-deps -w dist ./sdk/python`.
+
+A complete, runnable walkthrough (including Windows) is the
+[Python SDK tutorial](../../docs/tutorials/python-sdk.md).
 
 ## Authentication: ingestion keys
 
@@ -49,6 +58,13 @@ pip wheel --no-deps -w dist ./sdk/python      # dist/solace_sdk-0.1.0rc1-py3-non
 ```bash
 export SOLACE_INGEST_KEY=solace_ik_...
 export SOLACE_ENDPOINT=https://<your Solace deployment>
+```
+
+In Windows PowerShell:
+
+```powershell
+$env:SOLACE_INGEST_KEY = "solace_ik_..."
+$env:SOLACE_ENDPOINT = "https://<your Solace deployment>"
 ```
 
 What a key can do:
@@ -86,8 +102,9 @@ solace.shutdown()                  # also runs automatically at exit
 
 Open **SDK** in Solace: the run appears in the runs table and, once it ends, as an investigation.
 
-Two runnable examples (all tools simulated, deterministic):
+Three runnable examples (all tools simulated, deterministic):
 
+- [`examples/trip_planner/`](examples/trip_planner/): the agent used in the [tutorial](../../docs/tutorials/python-sdk.md), installable on its own (a retry, an LLM step, a business error, delivery checks).
 - [`examples/demo_agent.py`](examples/demo_agent.py): the smallest instrumented agent.
 - [`examples/custom_agent.py`](examples/custom_agent.py): a plain-Python agent with sync and `async`
   decorated tools, a retried HTTP call, an LLM step, a message, a non-fatal error and opt-in capture
@@ -144,9 +161,19 @@ Each call inside a run is recorded with its arguments as input and its return va
 sent only when captured). `async` functions are awaited inside the call, so timing and exceptions are
 right. Outside a run, the function runs unrecorded.
 
-**Retries** need no extra code: when the same tool is called again on the same operation after a
-failure, Solace links the calls ("Retry of #3"). Without captured inputs it recognises "the same
-operation" by a per-run fingerprint ([What is sent](#what-is-sent)).
+**Retries** need no extra code, and there is no API to declare one: Solace *infers* them. After a
+call fails, the next calls to the same **operation** in the same run are linked to it ("Retry of
+#3") until one succeeds. The operation is:
+
+- the tool name and its `target`, when the call has a target (so a retry that changes the input but
+  calls the same target is still linked, as a *changed* retry);
+- otherwise the tool name and its input (a decorated function's arguments). Without captured inputs,
+  Solace compares a per-run fingerprint of the name, target and input instead
+  ([What is sent](#what-is-sent)).
+
+So a retry with different arguments and no `target` is a separate operation and is **not** linked;
+set `target` (for example the URL) when that matters. Calls are linked only after a failure and only
+within one run. The SDK's own resending of event batches (`stats()["retries"]`) is unrelated.
 
 **Other events:** `run.message(role, text)` for user/assistant/system/tool messages (sent only when
 messages are captured), and `run.error(exc=None, fatal=False, error_type=…, error_code=…,
@@ -321,7 +348,7 @@ solace.stats()
 | `capture_content` / `capture` | off | `True`, or a set of `inputs`, `outputs`, `errors`, `messages`. |
 | `redact` / `redactors` | on / none | |
 | `max_content_chars` | 4000 | 200 to 8000. |
-| `flush_interval`, `max_batch`, `max_queue` | 10 s, 200, 10,000 | |
+| `flush_interval`, `max_batch`, `max_queue` | 10 s, 200, 10,000 | The server sets a minimum interval (10 s in the beta) that overrides a smaller `flush_interval` after the first response. `flush()`, a run's `flush_timeout`, a full batch and exit send at once. |
 | `timeout`, `max_retries` | 10 s, 5 | Per request. |
 | `strict` | False | `flush()` raises on loss. |
 | `on_error`, `on_drop` | None | Delivery callbacks. |

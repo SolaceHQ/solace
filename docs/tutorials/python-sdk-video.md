@@ -1,63 +1,22 @@
 # Video: Connect your Python agent to Solace in 7 minutes
 
-The script and demonstration plan for the video that accompanies the Solace Python SDK announcement.
-The companion written guide is [python-sdk.md](python-sdk.md). The example project is
+The script of the Solace Python SDK tutorial video, with every command shown on screen, so you can
+follow along. The written, step-by-step version, with Windows commands throughout, is
+[python-sdk.md](python-sdk.md). The example project is
 [`sdk/python/examples/trip_planner`](../../sdk/python/examples/trip_planner).
 
-Every command, output and screen in this script was run and captured against an isolated Preview
-deployment on 4 December 2026.
+The SDK is an **experimental, invite-only beta**: see
+[What is not publicly available yet](python-sdk.md#what-is-not-publicly-available-yet).
 
-## Title and thumbnail
+**Chapters:** 0:00 Introduction · 0:40 Setup · 1:55 Integration · 4:00 Execution · 4:55 Investigation ·
+6:40 Next steps
 
-- **Title:** "Debug your AI agent's failed runs: Solace Python SDK in 7 minutes"
-- **Alternatives:**
-  - "Connect any Python agent to Solace (SDK beta walkthrough)"
-  - "Why did my agent fail? Tracing tool calls, errors and retries with Solace"
-- **Thumbnail text:** large, "WHY DID MY AGENT FAIL?"; small, "Python SDK · 7 min". Visual: the
-  Solace investigation's red `book_hotel Failed` row next to the green "Retry of #0" badge.
-- **Badge required on the thumbnail or in the first 5 seconds:** "Experimental · invite-only beta".
+`[SCREEN]` is what is shown, `VO` the voice-over, and `[ON-SCREEN TEXT]` a caption.
 
-## Estimated duration
+## 1. Introduction (0:00–0:40)
 
-| Section | Target | Script estimate |
-| --- | --- | --- |
-| 1. Introduction | 30–45 s | 0:40 |
-| 2. Setup | 1 min | 1:05 |
-| 3. Integration | 2 min | 2:05 |
-| 4. Execution | 1 min | 0:55 |
-| 5. Investigation | 1–2 min | 1:45 |
-| Outro | n/a | 0:15 |
-| **Total** | | **about 6:45** (6:30–7:15 depending on pace) |
-
-The estimate assumes about 150 spoken words per minute plus the pauses noted in the script.
-
-## Before recording: set up the demo
-
-1. **Deployment.** Record against a deployment where SDK ingestion is enabled
-   (`SOLACE_INGEST_ENABLED=1`) and the recording workspace is in `SOLACE_INGEST_WORKSPACES`. That is a
-   Preview deployment today. **Do not enable Production ingestion for the video** without the owner's
-   approval. Turning on Vercel's SSO protection bypass for the recording is a settings change: ask
-   first, or record in a browser that is signed in to Vercel.
-2. **Workspace.** Use a fresh browser profile and open the deployment, so the recording starts in a
-   new, empty workspace. Blur or crop the workspace ID and the deployment URL if they should not be
-   public.
-3. **Terminal.** Use a large font (18 pt or more), a light theme and a clean prompt. Prepare an empty
-   folder containing `agent.py`, `requirements.txt` and `.env.example` from the example.
-4. **Editor.** Open `agent.py` with line numbers on and folding off.
-5. **Key.** Create the key during the recording (section 2) and **revoke it right after**. The key is
-   on screen, so blur it in editing.
-6. **Dry run.** Run the whole script once. Then delete the workspace (Settings → Delete this
-   workspace) and start again in a fresh profile, so the Runs list is empty for the take.
-
-## Script
-
-`[SCREEN]` describes what is shown. `VO` is the voice-over. `[ON-SCREEN TEXT]` is a caption added
-in editing.
-
-### 1. Introduction (0:00–0:40)
-
-`[SCREEN]` The Solace investigation of the failed run (prepared beforehand): the summary, the red
-`book_hotel Failed` step, the "Retry of #0" badge.
+`[SCREEN]` The Solace investigation of a failed run: the summary, the red `book_hotel Failed` step and
+the "Retry of #0" badge.
 
 `[ON-SCREEN TEXT]` Solace Python SDK · Experimental · invite-only beta
 
@@ -73,13 +32,24 @@ VO:
 > structure, not your data. In the next six minutes we'll connect an agent, run it, and find out why
 > it failed."
 
-### 2. Setup (0:40–1:45)
+## 2. Setup (0:40–1:55)
 
-`[SCREEN]` Terminal in the empty folder.
+`[SCREEN]` Terminal in an empty folder.
 
 VO:
-> "The SDK is in beta and isn't on PyPI yet, so we install it from the Solace GitHub repository,
-> pinned to a tested commit."
+> "You need Python 3.9 or newer, and Git. First, download the example: an agent, its requirements and
+> a settings template. Windows users: every command is in the written guide, in PowerShell."
+
+```bash
+BASE=https://raw.githubusercontent.com/SolaceHQ/solace/sdk-v0.1.0rc1/sdk/python/examples/trip_planner
+for f in agent.py requirements.txt .env.example; do curl -fsSLO "$BASE/$f"; done
+```
+
+`[ON-SCREEN TEXT]` Windows PowerShell commands: docs/tutorials/python-sdk.md
+
+VO:
+> "The SDK isn't on PyPI yet, so pip installs it from the Solace GitHub repository, pinned to a
+> release tag."
 
 ```bash
 python3 -m venv .venv && . .venv/bin/activate
@@ -87,35 +57,35 @@ pip install -r requirements.txt
 python -c "import solace_sdk; print(solace_sdk.__version__)"
 ```
 
-`[SCREEN]` The output `0.1.0rc1`. Show `requirements.txt` for a second.
+`[SCREEN]` The output `0.1.0rc1`.
 
-`[ON-SCREEN TEXT]` Not on PyPI yet · Python 3.9+ · standard library only
+`[ON-SCREEN TEXT]` Not on PyPI yet · Python 3.9+ · Git required · standard library only
 
-`[SCREEN]` Browser: the Solace workspace, then the **SDK** tab. The *Experimental · Invite-only*
-badge is visible.
+`[SCREEN]` Browser: the Solace workspace, then the **SDK** tab, marked *Experimental · Invite-only*.
 
 VO:
-> "Next, authentication. In your Solace workspace, open the SDK page. You'll see it once your
-> workspace is in the beta. Name a key and create it."
+> "Next, authentication. In your Solace workspace, open the SDK page. You'll see keys once your
+> workspace is admitted to the beta. Name a key and create it."
 
-`[SCREEN]` Type `trip-planner`, click **Create key**, and the key appears. **Blur it in editing.**
+`[SCREEN]` Type `trip-planner` and click **Create key**. The key appears (blurred).
 
 VO:
 > "The key is shown once, so copy it now. It can only add events to this workspace. It can't read
-> anything, and you can revoke it here at any time. The Quickstart box shows the endpoint for this
-> deployment."
+> anything, and you can revoke it here at any time. And because there are no accounts, create a
+> recovery code in Settings, so you can get back in if your cookies are cleared."
 
 `[SCREEN]` Terminal.
 
 ```bash
 export SOLACE_INGEST_KEY=solace_ik_...
-export SOLACE_ENDPOINT=https://<your deployment>
+export SOLACE_ENDPOINT=https://<your Solace deployment>
 ```
 
 VO:
-> "Two environment variables, and that's the whole configuration."
+> "Two environment variables, and that's the whole configuration. The Quickstart box on the SDK page
+> shows the endpoint."
 
-### 3. Integration (1:45–3:50)
+## 3. Integration (1:55–4:00)
 
 `[SCREEN]` Editor, `agent.py`, scrolled to the top.
 
@@ -130,7 +100,7 @@ VO:
 > "Step one: import and initialise, once. Init reads the key and endpoint from the environment. By
 > default only structure is sent: names, timings, statuses, error types. Here we opt in to inputs,
 > outputs and errors, so the investigation can show them. Captured text is redacted before it
-> leaves the process. And we flush every second, because this is a demo."
+> leaves the process."
 
 `[SCREEN]` Highlight `@solace.tool(kind="http")` on `get_weather` and `search_hotels`.
 
@@ -143,7 +113,9 @@ VO:
 `[SCREEN]` Highlight the `for attempt in range(3)` loop.
 
 VO:
-> "Our agent retries, and we add nothing for that. Solace links repeated calls to the same tool."
+> "Our agent retries with the same arguments, and we add nothing for that: Solace recognises the
+> retry and links it to the failed call. If your retries change their arguments, give the call a
+> target, like the URL, to keep them linked."
 
 `[SCREEN]` Highlight `with run.tool("draft_itinerary", kind="llm", ...)` and `call.set_output(...)`.
 
@@ -166,12 +138,13 @@ VO:
 `[SCREEN]` Highlight `solace.flush(timeout=15)` and `solace.stats()`.
 
 VO:
-> "Finally, flush before exit, and check what was delivered. The SDK never blocks or raises in your
-> code. If something can't be sent, it's counted and reported."
+> "Events go out in the background, in batches. Before a short script exits, flush sends what's left
+> right away and tells us what was delivered. The SDK never blocks or raises in your code. If
+> something can't be sent, it's counted and reported."
 
 `[ON-SCREEN TEXT]` init() · @tool · run() · run.tool() · call.fail() · flush()
 
-### 4. Execution (3:50–4:45)
+## 4. Execution (4:00–4:55)
 
 `[SCREEN]` Terminal.
 
@@ -179,7 +152,7 @@ VO:
 python agent.py
 ```
 
-`[SCREEN]` The real output:
+`[SCREEN]` The output:
 
 ```text
 Booking failed: The card issuer declined the payment.
@@ -211,7 +184,7 @@ VO:
 > "If the key were wrong, you'd see a clear 401 here and the events would be counted as dropped.
 > The written guide lists those messages."
 
-### 5. Investigation (4:45–6:30)
+## 5. Investigation (4:55–6:40)
 
 `[SCREEN]` Browser: SDK page, scrolled to **Runs**. Two rows, *plan a weekend in Lisbon*: *Ended
 (failed)* and *Ended (succeeded)*, 12 events each, delivery *complete*.
@@ -219,7 +192,7 @@ VO:
 VO:
 > "Back in Solace, both runs are here, with every event delivered. Let's open the failed one."
 
-`[SCREEN]` Click **Open** on the failed run. The investigation header reads *trip-planner · Python SDK
+`[SCREEN]` Click **Open** on the failed run. The header reads *trip-planner · Python SDK
 (experimental)* and *Execution: failed*.
 
 VO:
@@ -234,61 +207,43 @@ VO:
 > order of events, because the agent didn't record why it stopped. Every claim links to its
 > evidence."
 
-`[SCREEN]` The counters: Events 12 · Tool calls 5 · Failures 2 · Retries 1 · Duration 2.1 s. Then
-scroll through **Findings (3)**: High "Run ended with an error", High "Unresolved failure" (with
-`BookingDeclined CARD_DECLINED`), Low "Recovered failure … identical retry".
+`[SCREEN]` The counters: Events 12 · Tool calls 5 · Failures 2 · Retries 1. Then **Findings (3)**:
+High "Run ended with an error", High "Unresolved failure" (with `BookingDeclined CARD_DECLINED`), Low
+"Recovered failure … identical retry".
 
 VO:
 > "Three findings, ranked. Two high: the error and the unresolved booking failure. One low: the
 > weather failure was transient, because an identical retry succeeded."
 
-`[SCREEN]` Scroll to **Execution timeline**. Pause on #0 `get_weather` *Failed* ("ConnectionError -
-weather.example: connection reset…"), then #1 `get_weather` *Succeeded* with the **Retry of #0**
-badge.
+`[SCREEN]` **Execution timeline**: #0 `get_weather` *Failed* ("ConnectionError - weather.example:
+connection reset…"), then #1 `get_weather` *Succeeded* with the **Retry of #0** badge.
 
 VO:
 > "The timeline is the run, step by step. Here's the dropped weather request, and here's the retry,
 > linked to it, with the same input and the forecast as output."
 
-`[SCREEN]` Scroll through #2 `search_hotels` and #3 `draft_itinerary` (input and output visible),
-then stop on #4 `book_hotel` *Failed*: "BookingDeclined CARD_DECLINED - The card issuer declined the
-payment.", with the declined response as output, then #5 *Error* "BookingFailed".
+`[SCREEN]` #2 `search_hotels` and #3 `draft_itinerary` with inputs and outputs, then #4 `book_hotel`
+*Failed*: "BookingDeclined CARD_DECLINED - The card issuer declined the payment.", with the declined
+response as output, then #5 *Error* "BookingFailed".
 
 VO:
 > "The hotel search, the model call with its prompt and answer, and the booking: declined by the card
 > issuer, the exact response we recorded. Then the run error. In about a minute we went from 'it
 > failed' to which call, what it returned, and what didn't matter."
 
-`[SCREEN]` Briefly show the **Limitations** section.
+`[SCREEN]` The **Limitations** section.
 
 VO:
 > "And Solace is upfront about what it can't see, like anything outside your instrumented code."
 
-### Outro (6:30–6:45)
+## 6. Next steps (6:40–6:55)
 
-`[SCREEN]` The written guide, or the example folder on GitHub.
+`[SCREEN]` The written guide.
 
 VO:
-> "The SDK is in an invite-only beta. The example and a step-by-step guide are linked below. Copy
-> the example, swap in your own tools, and send us what you find."
+> "The SDK is in an invite-only beta. The example and the step-by-step guide, with Windows commands,
+> data retention and limits, are linked below. Copy the example, swap in your own tools, and tell us
+> what you find."
 
-`[ON-SCREEN TEXT]` Example: `sdk/python/examples/trip_planner` · Guide: `docs/tutorials/python-sdk.md`
-· Experimental · invite-only
-
-## What to say carefully (not publicly available yet)
-
-The video must not imply any of these:
-
-- **The package is not on PyPI.** Never show `pip install solace-sdk` on its own.
-- **The public site has ingestion disabled.** The SDK page does not appear on www.solace.fast today,
-  and sending there returns `404 INGEST_DISABLED`. The recording uses a beta-enabled deployment.
-- **Keys require an invite.** The workspace must be on the beta allowlist.
-- **The repository's default branch has an older SDK.** The pinned commit in `requirements.txt` is
-  the tested one.
-- **There are no framework integrations.** The SDK is called by hand.
-- **The example's services are simulated.** Say so: no real weather, hotel, model or payment API is
-  called. "example-model" is a placeholder model name.
-
-Before publishing, check that the pinned commit, the version (`0.1.0rc1`) and the availability
-statements are still true. If the SDK reaches PyPI or the public site enables ingestion, re-record
-section 2.
+`[ON-SCREEN TEXT]` Guide: docs/tutorials/python-sdk.md · Example: sdk/python/examples/trip_planner ·
+Experimental · invite-only

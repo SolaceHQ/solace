@@ -1,80 +1,165 @@
 # Connect a Python agent to Solace: step-by-step guide
 
-This guide connects a Python AI agent to Solace with the Solace Python SDK. You then run the agent
-and investigate its runs in the Solace dashboard: the execution timeline, the failed tool calls,
-the retries, and the probable root cause.
+This guide connects a Python AI agent to Solace with the Solace Python SDK. You run the agent, then
+investigate its runs in the Solace dashboard: the execution timeline, the failed tool calls, the
+retries and the probable root cause. It takes about 15 minutes.
 
-The guide uses the trip-planner example in
-[`sdk/python/examples/trip_planner`](../../sdk/python/examples/trip_planner). Every command and output
-below was run end to end against an isolated Solace Preview deployment on 4 December 2026, with
-SDK 0.1.0rc1 on Python 3.13. Python 3.11 and 3.12 are also available in the test environment; the
-SDK supports Python 3.9 and newer.
+You will use a small example agent, a trip planner, whose outside services are simulated. Once it
+works, you replace the simulated parts with your own code.
+
+Every step has commands for **macOS and Linux** (bash or zsh) and for **Windows PowerShell**.
+
+## Before you start
+
+You need:
+
+- **Python 3.9 or newer.** Check with `python3 --version` (macOS and Linux) or `python --version`
+  (Windows). On Windows, if `python` is not found, use `py` instead.
+- **Git**, installed and on your `PATH`. pip uses it to fetch the SDK from GitHub. Check with
+  `git --version`. If it is missing, install it from https://git-scm.com/downloads.
+- **A Solace workspace in the SDK beta**, and the URL of the Solace deployment your invitation names.
+  See [step 4](#4-get-access-and-an-ingestion-key).
 
 ## What is not publicly available yet
 
-Read this first. The SDK is an **experimental, invite-only beta**:
+The SDK is an **experimental, invite-only beta**:
 
-| Item | Status today |
+| Item | Status |
 | --- | --- |
-| `pip install solace-sdk` from PyPI | **Not available.** The package is not on PyPI. Install it from GitHub (step 2). |
-| SDK ingestion on the public site (www.solace.fast) | **Not enabled.** Sending events there returns `404 INGEST_DISABLED`, and the **SDK** page is not shown. |
-| Ingestion keys | **Invite-only.** The SDK page and key creation appear only on a deployment where ingestion is enabled *and* your workspace is on the beta allowlist. |
-| Default branch of `SolaceHQ/solace` | Contains an **older** SDK. Install from the pinned commit below, not from the default branch. |
-| Framework integrations (LangChain etc.) | **None.** The SDK works with any Python code; you add the calls yourself. |
+| `pip install solace-sdk` from PyPI | **Not available.** Install from GitHub ([step 3](#3-install-the-sdk)). |
+| SDK release tag `sdk-v0.1.0rc1` | **Proposed, not created yet.** The install and download commands below need it. |
+| Ingestion keys | **Invite-only.** The SDK page offers keys only for workspaces admitted to the beta, on a deployment where SDK ingestion is enabled. |
+| SDK ingestion on the public site (www.solace.fast) | **Not enabled yet.** Sending events there returns `404 INGEST_DISABLED`. |
+| Framework integrations (LangChain and others) | **None.** The SDK works with any Python code; you add the calls yourself. |
 
-Until the beta opens, you can still follow steps 1–4 and run the example without a key. The SDK
-disables itself and tells you so (see [Troubleshooting](#troubleshooting)).
+Without a key you can still do steps 1 to 3, 6 and 7: the SDK disables itself, says so, and your
+agent runs normally (see [Troubleshooting](#troubleshooting)).
 
 ## 1. What the SDK does
 
 Your agent calls tools: HTTP APIs, shell commands, a language model. When a run goes wrong, you need
 to know which call failed, what it received and returned, whether it was retried, and why the run
-ended. The SDK records that structure from inside your process and sends it to Solace. Solace then
-builds an investigation of each run.
+ended. The SDK records that from inside your process and sends it to Solace, which builds an
+investigation of each run.
 
-- **Standard library only.** It has no dependencies and works with any agent code.
+- **Standard library only.** No dependencies, and no framework required.
 - **It never blocks or raises in your code.** Events are batched and sent from a background thread.
   Anything that cannot be delivered is counted and reported.
 - **Privacy by default.** Only structure is sent unless you opt in: names, kinds, timings, statuses,
-  exit codes and error types. Inputs, outputs, error messages and chat messages are sent only when
-  you turn their capture on. Captured text is redacted by the SDK and again by Solace. Both passes
-  are pattern-based, so they are not a guarantee.
+  exit codes and error types. Inputs, outputs, error messages and chat messages are sent only for the
+  categories you turn on. Captured text is redacted by the SDK and again by Solace. Both passes are
+  pattern-based, so they can miss secrets and are not a guarantee.
 
-## 2. Install the SDK
+## 2. Get the example
+
+Create a folder and download the three example files.
+
+macOS and Linux:
 
 ```bash
 mkdir trip-planner && cd trip-planner
-python3 -m venv .venv && . .venv/bin/activate
-pip install "solace-sdk @ git+https://github.com/SolaceHQ/solace.git@9997e1f13bb7a8edcf319eab6d15d2bb5f3c02f0#subdirectory=sdk/python"
-python -c "import solace_sdk; print(solace_sdk.__version__)"     # 0.1.0rc1
+BASE=https://raw.githubusercontent.com/SolaceHQ/solace/sdk-v0.1.0rc1/sdk/python/examples/trip_planner
+for f in agent.py requirements.txt .env.example; do curl -fsSLO "$BASE/$f"; done
 ```
 
-If you have a checkout of the repository, `pip install ./sdk/python` installs the same SDK.
+Windows PowerShell:
 
-## 3. Get an ingestion key and configure
+```powershell
+mkdir trip-planner; cd trip-planner
+$base = "https://raw.githubusercontent.com/SolaceHQ/solace/sdk-v0.1.0rc1/sdk/python/examples/trip_planner"
+foreach ($f in "agent.py", "requirements.txt", ".env.example") { Invoke-WebRequest "$base/$f" -OutFile $f }
+```
 
-1. Open your Solace workspace on a deployment where the beta is enabled for you, then open the **SDK**
-   tab. The page is marked *Experimental · Invite-only*. If your workspace is not in the beta yet, the
-   page offers **Start a workspace** and shows its ID: send that ID to the Solace team to be added.
-2. Under **Ingestion keys**, enter a name (for example `trip-planner`) and click **Create key**.
-3. Copy the key now. It starts with `solace_ik_` and is **shown only once**. A workspace can have at
-   most 3 active keys.
-4. Export the key and the deployment URL. The **Quickstart** box on the SDK page shows the endpoint
-   for that deployment.
+You now have:
+
+- `agent.py`: the agent, already instrumented.
+- `requirements.txt`: the SDK, pinned to the release tag.
+- `.env.example`: a template for your settings.
+
+## 3. Install the SDK
+
+Create a virtual environment and install the requirements.
+
+macOS and Linux:
 
 ```bash
-export SOLACE_INGEST_KEY=solace_ik_...                  # treat it like a password
+python3 -m venv .venv
+. .venv/bin/activate
+pip install -r requirements.txt
+python -c "import solace_sdk; print(solace_sdk.__version__)"
+```
+
+Windows PowerShell:
+
+```powershell
+python -m venv .venv
+.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+python -c "import solace_sdk; print(solace_sdk.__version__)"
+```
+
+The last command prints `0.1.0rc1`. If PowerShell refuses to run `Activate.ps1` ("running scripts is
+disabled on this system"), allow it for this window only with
+`Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass`, then activate again.
+
+To add the SDK to an existing project instead, run the same command in any shell:
+
+```bash
+pip install "solace-sdk @ git+https://github.com/SolaceHQ/solace.git@sdk-v0.1.0rc1#subdirectory=sdk/python"
+```
+
+## 4. Get access and an ingestion key
+
+Solace has no accounts. Your data lives in an **anonymous workspace** tied to your browser by a cookie.
+
+1. Open the Solace deployment named in your beta invitation, then open the **SDK** tab. It is marked
+   *Experimental · Invite-only*.
+2. If you have no workspace yet, click **Start a workspace**. The page shows the workspace ID. Send
+   that ID to the Solace team through the channel in your invitation, and wait until it is admitted.
+3. Once your workspace is admitted, the page shows **Ingestion keys**. Enter a name (for example
+   `trip-planner`) and click **Create key**.
+4. Copy the key now. It starts with `solace_ik_` and is **shown only once**. A workspace can have at
+   most 3 active keys.
+
+The key is the only authentication the SDK needs. It can only **add** events to its own workspace;
+it cannot read anything. Treat it like a password. You can rotate or revoke it on the same page.
+
+### Keep your workspace
+
+- **Clearing your browser's cookies loses access** to the workspace, its keys and its runs, unless
+  you prepared a way back in. In **Settings**, create a **recovery code** and store it somewhere safe,
+  for example a password manager. It is shown once and works once. To get back in, open **Attach this
+  browser** (`/app/recover`) and enter the code. **Settings** can also make a one-time transfer link,
+  to open the workspace in another browser.
+- **A workspace is deleted 30 days after its browsers last opened it**, together with its keys and
+  runs. Sending events does **not** keep it alive. Open Solace at least once a month.
+
+## 5. Configure
+
+Set the key and the deployment URL. The **Quickstart** box on the SDK page shows the exact URL.
+
+macOS and Linux:
+
+```bash
+export SOLACE_INGEST_KEY=solace_ik_...
 export SOLACE_ENDPOINT=https://<your Solace deployment>
 ```
 
-That is the only authentication. The key can only **add** events to its own workspace; it cannot
-read anything. Revoke or rotate it on the same page. You can also pass both values in code, with
-`solace.init(api_key=..., endpoint=...)`, but environment variables keep the key out of your source.
+Windows PowerShell:
 
-## 4. Integrate the SDK into an agent
+```powershell
+$env:SOLACE_INGEST_KEY = "solace_ik_..."
+$env:SOLACE_ENDPOINT = "https://<your Solace deployment>"
+```
 
-Download [`agent.py`](../../sdk/python/examples/trip_planner/agent.py) or copy it from the
-repository. These are the integration points, in order.
+These last for the current terminal window. On macOS and Linux you can keep them in a `.env` file
+instead: copy `.env.example` to `.env`, fill it in, and load it with `set -a; . ./.env; set +a`.
+Never commit `.env`. You can also pass both values in code, with `solace.init(api_key=..., endpoint=...)`,
+but environment variables keep the key out of your source.
+
+## 6. How the agent is instrumented
+
+Open `agent.py`. These are the integration points, in order.
 
 **Configure once, at start-up.**
 
@@ -84,12 +169,15 @@ import solace_sdk as solace
 solace.init(
     agent="trip-planner",
     capture={"inputs", "outputs", "errors"},   # opt in; the default sends structure only
-    flush_interval=1.0,                         # send every second (default 10 s)
 )
 ```
 
-**Track tool calls with a decorator.** Each call made inside a run is recorded with its timing,
-status, arguments and return value. An exception marks the call failed and is re-raised unchanged.
+`init` reads `SOLACE_INGEST_KEY` and `SOLACE_ENDPOINT`. The capture categories are `inputs`,
+`outputs`, `errors` and `messages`.
+
+**Record tool calls with a decorator.** Each call made inside a run is recorded with its timing,
+status, arguments (the input) and return value (the output). An exception marks the call failed and
+is re-raised unchanged. Called outside a run, the function runs unrecorded.
 
 ```python
 @solace.tool(kind="http")
@@ -99,15 +187,24 @@ def get_weather(city: str) -> dict:
 
 `kind` is one of `function` (the default), `shell`, `http`, `file`, `llm` or `other`.
 
-**Track a run.** Everything inside the block belongs to one run. The run ends `succeeded`, or `failed`
-if an exception escapes the block.
+**Record a run.** Everything inside the block belongs to one run. The run ends `succeeded`, or
+`failed` if an exception escapes the block.
 
 ```python
 with solace.run("plan a weekend in Lisbon", model="example-model", tags={"env": "tutorial"}) as run:
     plan_trip(run, "Lisbon", happy)
 ```
 
-**Retries need no extra code.** Call the same tool again after a failure, and Solace links the calls.
+**Retries are recognised, not declared.** There is no retry API. After a call fails, Solace links the
+next calls to the same **operation** in the same run ("Retry of #0"), until one succeeds. The
+operation is:
+
+- the tool name plus its `target`, when the call has one. A retry that changes the input but calls
+  the same target is still linked;
+- otherwise, the tool name plus its input (for a decorated function, its arguments).
+
+The agent's weather retry calls `get_weather("Lisbon")` again with the same argument, so the two
+calls are linked:
 
 ```python
 for attempt in range(3):
@@ -118,14 +215,18 @@ for attempt in range(3):
         time.sleep(0.5 * (attempt + 1))
 ```
 
-**Track anything else with an explicit call**, for example a model call, and record its output.
+A retry with **different arguments and no target** is a separate operation and is **not** linked.
+If your retries change their arguments, record the call with `run.tool(..., target=...)`, for
+example with the URL as the target.
+
+**Record anything else with an explicit call**, for example a model call, and set its output.
 
 ```python
 with run.tool("draft_itinerary", kind="llm", input=prompt) as call:
     call.set_output(call_llm(prompt))
 ```
 
-**Record business errors.** A call that returns normally but failed for your logic:
+**Record business errors.** This is a call that returns normally but failed for your logic:
 
 ```python
 with run.tool("book_hotel", kind="http", target="POST https://booking.example/v1/bookings",
@@ -137,20 +238,20 @@ with run.tool("book_hotel", kind="http", target="POST https://booking.example/v1
         raise BookingFailed(response["detail"])
 ```
 
-Other calls on a tool call include `call.set_exit_code(code)` for shell commands,
-`call.set_timed_out()` and `call.reject()`. To record an error outside any tool, use
-`run.error(...)`. `run.message(role, text)` records a chat message, which is sent only if `"messages"`
-is captured.
+A tool call also has `call.set_exit_code(code)` for shell commands, `call.set_timed_out()` and
+`call.reject()`. `run.error(...)` records an error outside any tool. `run.message(role, text)` records a
+chat message, which is sent only if `"messages"` is captured.
 
-**Wait for delivery before exiting.** The SDK also flushes at exit; calling `flush` lets you check
-the result.
+**Wait for delivery before exiting.** Events are sent in the background, in batches, at most every
+10 seconds in the beta (the server sets this minimum). `flush` sends what is left at once and tells
+you what happened. The SDK also flushes when the process exits.
 
 ```python
 result = solace.flush(timeout=15)    # {"delivered": 12, "pending": 0, "dropped": 0}
 stats = solace.stats()               # counts, last_error, ...
 ```
 
-## 5. Run the agent
+## 7. Run the agent
 
 ```bash
 python agent.py
@@ -171,14 +272,24 @@ Booking failed: The card issuer declined the payment.
 }
 ```
 
-All 12 events of the run reached Solace. `delivery_retries` counts the SDK resending a batch, not your
-agent's retries. Run `python agent.py --happy` for a run where everything succeeds (`Trip booked.`).
+The booking is declined on purpose, so the run fails and there is something to investigate. All 12
+events reached Solace. `delivery_retries` counts the SDK resending a batch of events. It is not your
+agent's retries.
 
-## 6. Investigate in Solace
+Then run the happy path, where every step succeeds:
+
+```bash
+python agent.py --happy
+```
+
+It prints `Trip booked.` and the same delivery report. The script exits with code 0 when every event
+reached Solace, and 1 otherwise, after printing the reason.
+
+## 8. Investigate in Solace
 
 1. Open the **SDK** tab. Under **Runs**, both runs appear as *plan a weekend in Lisbon*: one *Ended
    (failed)* and one *Ended (succeeded)*, each with 12 events and delivery *complete*.
-2. Click **Open** on the failed run. This opens its investigation, marked *Python SDK (experimental)*.
+2. Click **Open** on the failed run. Its investigation opens, marked *Python SDK (experimental)*.
 
 What the investigation of the failed run shows:
 
@@ -188,7 +299,7 @@ What the investigation of the failed run shows:
 - **Probable root cause**, at *medium confidence* and labelled *inferred*. Solace explains why: the
   link between the failed booking and the error is inferred from their order, because the agent does
   not record why it stopped. The evidence links jump to step #4, step #5 and finding f2.
-- **Counters.** Events 12 · Tool calls 5 · Failures 2 · Retries 1 · Duration 2.1 s.
+- **Counters.** Events 12 · Tool calls 5 · Failures 2 · Retries 1 · Duration (about 2 s).
 - **Findings (3).**
   - *High:* Run ended with an error.
   - *High:* Unresolved failure. The `BookingDeclined CARD_DECLINED` error is shown.
@@ -202,20 +313,60 @@ What the investigation of the failed run shows:
   - #4 `book_hotel` *Failed*: "BookingDeclined CARD_DECLINED - The card issuer declined the payment."
   - #5 *Error*: "BookingFailed: The card issuer declined the payment."
 
-  Every claim in the summary and the findings cites the steps and event IDs it is based on.
+  Inputs of decorated functions appear as Python values, for example
+  `{'args': ('Lisbon',), 'kwargs': {}}`: the positional and keyword arguments of the call. Every claim
+  in the summary and the findings cites the steps and event IDs it is based on.
 - **Limitations.** This section states what the investigation cannot see. For example, it is built
   only from instrumented code, messages were not captured, and redaction is not a guarantee.
 
-## Troubleshooting
+## 9. Use it with your own agent
 
-These outputs were captured from real runs.
+Replace `get_weather`, `search_hotels`, `call_llm` and `book_hotel` with your real code. The Solace
+calls stay the same.
+
+- **Short scripts and jobs:** keep the `solace.flush(...)` call at the end, or pass
+  `flush_timeout=10` to `solace.run(...)` to wait for delivery when each run ends.
+- **Long-running agents:** you need nothing more. Batches go out in the background, and the SDK flushes
+  when the process exits.
+- **Sensitive data:** capture only the categories you need. Capture is off by default.
+
+## 10. Data, retention and limits
+
+These are the beta's provisional values. They may change.
+
+| What | Limit |
+| --- | --- |
+| Raw events | Deleted 7 days after they are received. |
+| Investigation reports | Deleted 30 days after they are first built. |
+| Workspace | Deleted, with its keys and runs, 30 days after its browsers last opened it. |
+| Active keys | 3 per workspace. |
+| Requests | 30 per minute per key; 500 per workspace per day. |
+| Stored events | 5,000 events and 5 MB per workspace. |
+| One request | At most 200 events and 512,000 bytes; one event at most 32,768 bytes. |
+| One run | At most 2,000 events. |
+| Sending | At most one batch every 10 seconds, unless a batch is full or you call `flush`. |
+| Event timestamps | Within the last 7 days, and at most 24 hours ahead of the server's clock. |
+| Service-wide | The beta also has a monthly request budget and a total storage ceiling shared by all workspaces. When either is reached, ingestion pauses (`503 INGEST_PAUSED`). |
+
+When a limit is reached, the SDK counts the events it could not deliver, logs the reason and reports
+it in `flush()` and `stats()`. It never raises in your code. All limits and responses are listed in
+the [SDK README](../../sdk/python/README.md#limits-provisional).
+
+## Troubleshooting
 
 | What you see | Cause and fix |
 | --- | --- |
-| `solace: no ingestion key (set SOLACE_INGEST_KEY or pass api_key). The SDK is disabled; nothing will be sent.` | `SOLACE_INGEST_KEY` is not set in this shell. Your agent still runs normally; the example exits 1. |
+| `solace: no ingestion key (set SOLACE_INGEST_KEY or pass api_key). The SDK is disabled; nothing will be sent.` | `SOLACE_INGEST_KEY` is not set in this terminal. Your agent still runs normally; the example exits 1. Set it ([step 5](#5-configure)) in the same window you run the agent from. |
 | `solace: 401 UNAUTHENTICATED: The ingestion key was refused: it is missing, mistyped or revoked, or its workspace no longer exists.` and `"dropped": 12` | The key is wrong or revoked, or its workspace was deleted. Create a new key on the SDK page. Sending stops for the rest of the process. |
-| `disabled: 404 INGEST_DISABLED SDK ingestion is not enabled on the Solace deployment at https://www.solace.fast/api/v1/ingest…` | You are sending to the public site, where the beta is not enabled, or to a deployment without your workspace on the allowlist. Set `SOLACE_ENDPOINT` to the deployment shown on your SDK page. |
+| `disabled: 404 INGEST_DISABLED SDK ingestion is not enabled on the Solace deployment at …` | `SOLACE_ENDPOINT` points to a deployment without the SDK beta, such as www.solace.fast today. Use the URL shown in the SDK page's Quickstart. |
+| `429 QUOTA_EXCEEDED` or `503 INGEST_PAUSED` in `last_error` | The workspace's daily quota or the beta's shared capacity is used up. Events sent meanwhile are dropped as `quota`. Wait and try again later. |
 | `"pending"` above 0 after `flush` | The endpoint is slow or unreachable. Check the URL and your network, or raise the flush timeout. |
 | The run appears with no inputs or outputs | Capture is off by default. Pass `capture={"inputs", "outputs", "errors"}` to `init`. |
+| A retry is not linked to the failed call | The retry used different arguments and the call has no `target`. See [step 6](#6-how-the-agent-is-instrumented). |
+| `pip` fails with `Cannot find command 'git'` or similar | Git is not installed or not on your `PATH`. Install it, open a new terminal and try again. |
+| `pip` fails with `pathspec 'sdk-v0.1.0rc1' did not match any file(s) known to git` | The release tag does not exist yet (see [What is not publicly available yet](#what-is-not-publicly-available-yet)). |
+| `python3: command not found` (Windows) | Use `python` or `py` on Windows. |
+| PowerShell: "running scripts is disabled on this system" | Run `Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass` in that window, then activate again. |
+| You lost access to the workspace after clearing cookies | Use your recovery code in **Attach this browser** (`/app/recover`). Without one, the workspace cannot be recovered: start a new one and ask for it to be admitted. |
 
-For every option and limit, see the [SDK README](../../sdk/python/README.md).
+For every option, limit and response, see the [SDK README](../../sdk/python/README.md).
