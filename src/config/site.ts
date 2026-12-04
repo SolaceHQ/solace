@@ -15,3 +15,10 @@ export function officialXUrl(): string | null {
     return null;
   }
 }
+
+/** The Solace contract address shown on the homepage. Not presented as verified or audited. */
+export const CONTRACT_ADDRESS = "0xbc35e8784ebc805178d616244a95f0a349c3accf";
+
+/** Footer links, exactly as provided by the project owner. */
+export const SOLACE_X_URL = "https://x.com/solace_agent?s=11";
+export const SOLACE_GITHUB_URL = "https://github.com/SolaceHQ/solace";

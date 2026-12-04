@@ -2,7 +2,8 @@ import Link from "next/link";
 import { Activity, AlertTriangle, ArrowRight, FileCheck2, Wrench } from "lucide-react";
 import { ExecutionPreview, EXAMPLE_STEPS } from "@/components/site/ExecutionPreview";
 import { INTEGRATIONS, STATUS_LABEL, type IntegrationStatus } from "@/config/integrations";
-import { officialXUrl } from "@/config/site";
+import { CONTRACT_ADDRESS, officialXUrl } from "@/config/site";
+import { ContractAddress } from "@/components/site/ContractAddress";
 import { cx } from "@/components/ui/cx";
 
 const CAPABILITIES = [
@@ -48,6 +49,7 @@ export default function LandingPage() {
               </a>
             )}
           </div>
+          <ContractAddress address={CONTRACT_ADDRESS} />
         </div>
         <ExecutionPreview steps={EXAMPLE_STEPS} subtitle="Execution trace" status={{ label: "Completed", tone: "ok" }} example />
       </section>

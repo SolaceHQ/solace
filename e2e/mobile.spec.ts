@@ -197,3 +197,16 @@ test("bug 2: an 80-character name is one truncated line in the agent heading and
     expect(e.title, "...and the full entry is kept as a tooltip").toContain(name);
   }
 });
+
+test("mobile landing: the full contract address fits and copies", async ({ page, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.goto("/");
+  const value = page.getByTestId("contract-address-value");
+  await expect(value).toHaveText("0xbc35e8784ebc805178d616244a95f0a349c3accf");
+  const box = await value.boundingBox();
+  expect(box && box.x >= 0 && box.x + box.width <= (page.viewportSize()?.width ?? 0)).toBe(true);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+  await page.getByRole("button", { name: "Copy contract address" }).tap();
+  await expect(page.getByTestId("copy-contract-address")).toContainText("Copied!");
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe("0xbc35e8784ebc805178d616244a95f0a349c3accf");
+});
