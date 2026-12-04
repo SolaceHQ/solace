@@ -8,7 +8,7 @@
 #   --create-main is required (once) when `main` does not exist yet.
 set -euo pipefail
 
-EXPECTED_REPO="https://github.com/oxgideon/solace"
+EXPECTED_REPO="https://github.com/SolaceHQ/solace"
 EXPECTED_NAME="Gideon Oluwagbotemi"
 EXPECTED_EMAIL="116771038+oxgideon@users.noreply.github.com"
 DEV_BRANCH="claude/solace-product-engineering-ttnard"
@@ -26,7 +26,8 @@ for a in "$@"; do
 done
 [[ -n "$commit_arg" && "$commit_arg" != --* ]] || fail "usage: scripts/release-main.sh <commit> [--push] [--create-main]"
 
-git config url."$EXPECTED_REPO".insteadOf "https://github.com/oxgideon/runline"
+# Remove the obsolete oxgideon redirect rule older versions of the push scripts added.
+git config --unset-all url."https://github.com/oxgideon/solace".insteadOf 2>/dev/null || true
 push_url="$(git remote get-url --push origin)"
 [[ "$push_url" == "$EXPECTED_REPO" || "$push_url" == "$EXPECTED_REPO.git" ]] || fail "push URL is $push_url, expected $EXPECTED_REPO"
 [[ "$(git config user.name)" == "$EXPECTED_NAME" ]] || fail "user.name is '$(git config user.name)'"
@@ -41,8 +42,16 @@ git fetch -q origin "$DEV_BRANCH" || fail "cannot fetch origin/$DEV_BRANCH"
 git merge-base --is-ancestor "$sha" FETCH_HEAD || fail "$sha is not on origin/$DEV_BRANCH"
 
 # Every commit it adds to main must carry the owner's identity.
-if git fetch -q origin "$RELEASE_BRANCH" 2>/dev/null; then
+# A failure to reach origin must block, never read as "main does not exist yet".
+set +e
+main_line="$(git ls-remote --heads origin "refs/heads/$RELEASE_BRANCH")"
+rc=$?
+set -e
+[[ "$rc" == 0 ]] || fail "cannot list branches on origin (git ls-remote exit $rc)"
+if [[ -n "$main_line" ]]; then
+  git fetch -q origin "refs/heads/$RELEASE_BRANCH" || fail "cannot fetch origin/$RELEASE_BRANCH"
   main_sha="$(git rev-parse FETCH_HEAD)"
+  [[ "$main_sha" == "${main_line%%$'\t'*}" ]] || fail "origin/$RELEASE_BRANCH moved during verification; run again"
   git merge-base --is-ancestor "$main_sha" "$sha" || fail "$sha is not a fast-forward of origin/$RELEASE_BRANCH ($main_sha): history would be rewritten"
   [[ "$main_sha" != "$sha" ]] || fail "origin/$RELEASE_BRANCH is already at $sha"
   range="$main_sha..$sha"

@@ -10,13 +10,18 @@ here is to be run without it. Configuration reference: [deployment.md](deploymen
 | `claude/solace-product-engineering-ttnard` | Development. Every verified change lands here (`scripts/verify-push.sh`). Vercel builds Preview deployments from it once Git is connected. | Development sessions, through the normal workflow in `CLAUDE.md` |
 | `main` | Production. Only commits the owner approved for release, fast-forwarded from the development branch. Vercel's production branch. | Only `scripts/release-main.sh`, after approval |
 
+Repository: `https://github.com/SolaceHQ/solace`, owned by the SolaceHQ GitHub organization
+(transferred from `oxgideon/solace`). Both push scripts refuse any other `origin`, and fail if
+`origin` cannot be reached rather than checking against stale remote-tracking refs.
+
 `main` never gets its own commits: it is always an earlier or equal point of the development branch,
 so production is always a commit that was already verified and previewed. Hotfixes go through the
 development branch too. Not created yet.
 
 `scripts/release-main.sh <commit>` (dry run by default; `--push` to release) refuses unless:
 
-- `origin`, user name and email are the expected ones, and the tree is clean;
+- `origin` is `https://github.com/SolaceHQ/solace`, user name and email are the expected ones, and the tree is clean;
+- `origin` can be reached: a failed `ls-remote` or fetch blocks the release;
 - the commit is checked out and is already on `origin/claude/solace-product-engineering-ttnard`;
 - `main` would move forward without rewriting history (`--create-main` the first time);
 - every commit it adds carries the owner's identity;
@@ -25,8 +30,9 @@ development branch too. Not created yet.
 After pushing, it confirms that `origin/main` is at the commit.
 
 Branch protection for `main` (no force push, no deletion) is worth enabling where the GitHub plan
-allows it. On GitHub Free, protected branches and rulesets are not available for private
-repositories; check the account's plan before relying on it.
+allows it. The repository is now owned by the SolaceHQ organization, so the organization's plan
+decides this: on GitHub Free, protected branches and rulesets are not available for private
+repositories. Check the organization's plan before relying on it.
 
 ## Connecting Git to solace-new (one time, not done yet)
 
@@ -35,8 +41,9 @@ default branch, which is currently the development branch. A push before step 3 
 build production.
 
 1. The owner approves the first release commit `R`. No pushes to the development branch until step 4.
-2. Vercel dashboard, solace-new, **Settings**, **Git**: connect `oxgideon/solace`. The Vercel GitHub
-   app needs access to this private repository.
+2. Vercel dashboard, solace-new, **Settings**, **Git**: connect `SolaceHQ/solace`. The Vercel GitHub
+   app must be installed on the SolaceHQ organization with access to this private repository
+   (an installation on the owner's personal account does not cover it).
 3. Immediately set the production branch to `main` (Settings, **Environments**, **Production**,
    Branch Tracking). Check it reads `main` before going on.
 4. Create `main` at `R`: `scripts/release-main.sh R --create-main` (dry run), then the same with
