@@ -17,6 +17,7 @@ const TONE: Record<ActivityKind, string> = {
   "ingest-key-created": "bg-info",
   "ingest-key-revoked": "bg-ink-3",
   "ingest-admitted": "bg-accent-text",
+  "case-created": "bg-accent-text",
   "browser-attached": "bg-warn",
   "browser-revoked": "bg-ink-3",
   "transfer-created": "bg-info",

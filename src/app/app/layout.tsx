@@ -10,6 +10,7 @@ export const metadata: Metadata = { title: { default: "Workspace", template: "%s
 
 const LINKS: NavLink[] = [
   { label: "Overview", href: "/app", match: ["/app"] },
+  { label: "Investigate", href: "/app/investigate", match: ["/app/investigate", "/app/cases"] },
   { label: "Investigations", href: "/app/investigations" },
   { label: "Agents", href: "/app/agents" },
   { label: "Activity", href: "/app/activity" },

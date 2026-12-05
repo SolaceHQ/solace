@@ -122,7 +122,9 @@ solace.flush()`}</pre>
         <div className="mx-auto max-w-[1240px] px-4 py-16 sm:px-6 lg:px-8 lg:py-20">
           <h2 className="text-[30px] font-semibold leading-tight tracking-[-0.03em] text-ink sm:text-[36px]">Agents</h2>
           <p className="mt-3 max-w-[640px] text-[15px] leading-relaxed text-ink-2">
-            Solace reads executions from the agent framework you already run. Each integration is labelled with what it can honestly do today.
+            Solace reads executions from the agent framework you already run, from traces you upload, and from public identifiers such as wallets and ERC-8004
+            agent identities. Each source is labelled with what it can honestly do today.{" "}
+            <Link href="/app/investigate" className="font-medium text-accent-text hover:underline" data-testid="investigate-link">Investigate an agent</Link>
           </p>
           <ul className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {INTEGRATIONS.map(({ id, name, status, icon: Icon, description }) => (
@@ -139,7 +141,7 @@ solace.flush()`}</pre>
             ))}
           </ul>
           <p className="mt-6 text-[13px] text-ink-3">
-            Experimental: built against the provider&apos;s published API and not yet verified against a live account. Planned: not built yet.
+            Experimental: built and tested with real records or against the provider&apos;s published API, but not yet verified widely. Planned: not built yet.
           </p>
         </div>
       </section>

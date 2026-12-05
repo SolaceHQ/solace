@@ -1,0 +1,559 @@
+{
+ "resourceSpans": [
+  {
+   "resource": {
+    "attributes": [
+     {
+      "key": "telemetry.sdk.language",
+      "value": {
+       "stringValue": "python"
+      }
+     },
+     {
+      "key": "telemetry.sdk.name",
+      "value": {
+       "stringValue": "opentelemetry"
+      }
+     },
+     {
+      "key": "telemetry.sdk.version",
+      "value": {
+       "stringValue": "1.46.1"
+      }
+     },
+     {
+      "key": "service.instance.id",
+      "value": {
+       "stringValue": "cb8864ed-1ed2-4e6e-8886-8e4da56003e9"
+      }
+     },
+     {
+      "key": "service.name",
+      "value": {
+       "stringValue": "support-desk"
+      }
+     }
+    ]
+   },
+   "scopeSpans": [
+    {
+     "scope": {
+      "name": "openinference.instrumentation.openai_agents",
+      "version": "2.9.0"
+     },
+     "spans": [
+      {
+       "traceId": "79cd0716edcd4ccdd802dd555b8e9167",
+       "spanId": "6dcb95d64f7e93e0",
+       "parentSpanId": "3275c3978491626f",
+       "name": "handoff to Billing agent",
+       "kind": 1,
+       "startTimeUnixNano": "1796513337465775104",
+       "endTimeUnixNano": "1796513337465979136",
+       "attributes": [
+        {
+         "key": "input.value",
+         "value": {
+          "stringValue": "Triage agent"
+         }
+        },
+        {
+         "key": "output.value",
+         "value": {
+          "stringValue": "Billing agent"
+         }
+        },
+        {
+         "key": "openinference.span.kind",
+         "value": {
+          "stringValue": "TOOL"
+         }
+        }
+       ],
+       "events": [],
+       "status": {
+        "code": 1
+       }
+      },
+      {
+       "traceId": "79cd0716edcd4ccdd802dd555b8e9167",
+       "spanId": "3275c3978491626f",
+       "parentSpanId": "9962adf3ab823833",
+       "name": "turn",
+       "kind": 1,
+       "startTimeUnixNano": "1796513337464584960",
+       "endTimeUnixNano": "1796513337466094848",
+       "attributes": [
+        {
+         "key": "openinference.span.kind",
+         "value": {
+          "stringValue": "CHAIN"
+         }
+        }
+       ],
+       "events": [],
+       "status": {
+        "code": 1
+       }
+      },
+      {
+       "traceId": "79cd0716edcd4ccdd802dd555b8e9167",
+       "spanId": "9962adf3ab823833",
+       "parentSpanId": "ab4368c34504dd1e",
+       "name": "Triage agent",
+       "kind": 1,
+       "startTimeUnixNano": "1796513337464435968",
+       "endTimeUnixNano": "1796513337466137856",
+       "attributes": [
+        {
+         "key": "graph.node.id",
+         "value": {
+          "stringValue": "Triage agent"
+         }
+        },
+        {
+         "key": "agent.name",
+         "value": {
+          "stringValue": "Triage agent"
+         }
+        },
+        {
+         "key": "openinference.span.kind",
+         "value": {
+          "stringValue": "AGENT"
+         }
+        }
+       ],
+       "events": [],
+       "status": {
+        "code": 1
+       }
+      },
+      {
+       "traceId": "79cd0716edcd4ccdd802dd555b8e9167",
+       "spanId": "9b3c5012d7b8c56d",
+       "parentSpanId": "70c8a500728edfbe",
+       "name": "lookup_invoice",
+       "kind": 1,
+       "startTimeUnixNano": "1796513337467343104",
+       "endTimeUnixNano": "1796513337468355840",
+       "attributes": [
+        {
+         "key": "tool.name",
+         "value": {
+          "stringValue": "lookup_invoice"
+         }
+        },
+        {
+         "key": "input.value",
+         "value": {
+          "stringValue": "{\"invoice_id\": \"INV-404\"}"
+         }
+        },
+        {
+         "key": "input.mime_type",
+         "value": {
+          "stringValue": "application/json"
+         }
+        },
+        {
+         "key": "output.value",
+         "value": {
+          "stringValue": "An error occurred while running the tool."
+         }
+        },
+        {
+         "key": "tool.description",
+         "value": {
+          "stringValue": "Look up an invoice."
+         }
+        },
+        {
+         "key": "tool.parameters",
+         "value": {
+          "stringValue": "{\"properties\": {\"invoice_id\": {\"title\": \"Invoice Id\", \"type\": \"string\"}}, \"required\": [\"invoice_id\"], \"title\": \"lookup_invoice_args\", \"type\": \"object\", \"additionalProperties\": false}"
+         }
+        },
+        {
+         "key": "openinference.span.kind",
+         "value": {
+          "stringValue": "TOOL"
+         }
+        }
+       ],
+       "events": [],
+       "status": {
+        "code": 2,
+        "message": "Error running tool (non-fatal): {'tool_name': 'lookup_invoice', 'error': 'Tool execution failed. Error details are redacted.'}"
+       }
+      },
+      {
+       "traceId": "79cd0716edcd4ccdd802dd555b8e9167",
+       "spanId": "70c8a500728edfbe",
+       "parentSpanId": "13b22b32e3684163",
+       "name": "turn",
+       "kind": 1,
+       "startTimeUnixNano": "1796513337466289152",
+       "endTimeUnixNano": "1796513337468583168",
+       "attributes": [
+        {
+         "key": "openinference.span.kind",
+         "value": {
+          "stringValue": "CHAIN"
+         }
+        }
+       ],
+       "events": [],
+       "status": {
+        "code": 1
+       }
+      },
+      {
+       "traceId": "79cd0716edcd4ccdd802dd555b8e9167",
+       "spanId": "0075cbb285de9c75",
+       "parentSpanId": "c21bc599efeb918d",
+       "name": "lookup_invoice",
+       "kind": 1,
+       "startTimeUnixNano": "1796513337469405952",
+       "endTimeUnixNano": "1796513337470104064",
+       "attributes": [
+        {
+         "key": "tool.name",
+         "value": {
+          "stringValue": "lookup_invoice"
+         }
+        },
+        {
+         "key": "input.value",
+         "value": {
+          "stringValue": "{\"invoice_id\": \"INV-1042\"}"
+         }
+        },
+        {
+         "key": "input.mime_type",
+         "value": {
+          "stringValue": "application/json"
+         }
+        },
+        {
+         "key": "output.value",
+         "value": {
+          "stringValue": "{\"id\": \"INV-1042\", \"amount\": 120, \"status\": \"paid\"}"
+         }
+        },
+        {
+         "key": "output.mime_type",
+         "value": {
+          "stringValue": "application/json"
+         }
+        },
+        {
+         "key": "tool.description",
+         "value": {
+          "stringValue": "Look up an invoice."
+         }
+        },
+        {
+         "key": "tool.parameters",
+         "value": {
+          "stringValue": "{\"properties\": {\"invoice_id\": {\"title\": \"Invoice Id\", \"type\": \"string\"}}, \"required\": [\"invoice_id\"], \"title\": \"lookup_invoice_args\", \"type\": \"object\", \"additionalProperties\": false}"
+         }
+        },
+        {
+         "key": "openinference.span.kind",
+         "value": {
+          "stringValue": "TOOL"
+         }
+        }
+       ],
+       "events": [],
+       "status": {
+        "code": 1
+       }
+      },
+      {
+       "traceId": "79cd0716edcd4ccdd802dd555b8e9167",
+       "spanId": "c21bc599efeb918d",
+       "parentSpanId": "13b22b32e3684163",
+       "name": "turn",
+       "kind": 1,
+       "startTimeUnixNano": "1796513337468666112",
+       "endTimeUnixNano": "1796513337470264832",
+       "attributes": [
+        {
+         "key": "openinference.span.kind",
+         "value": {
+          "stringValue": "CHAIN"
+         }
+        }
+       ],
+       "events": [],
+       "status": {
+        "code": 1
+       }
+      },
+      {
+       "traceId": "79cd0716edcd4ccdd802dd555b8e9167",
+       "spanId": "c46ed4be8b3e0b60",
+       "parentSpanId": "59c6199f38cf606f",
+       "name": "issue_refund",
+       "kind": 1,
+       "startTimeUnixNano": "1796513337471098880",
+       "endTimeUnixNano": "1796513337471719936",
+       "attributes": [
+        {
+         "key": "tool.name",
+         "value": {
+          "stringValue": "issue_refund"
+         }
+        },
+        {
+         "key": "input.value",
+         "value": {
+          "stringValue": "{\"invoice_id\": \"INV-1042\", \"amount\": 120}"
+         }
+        },
+        {
+         "key": "input.mime_type",
+         "value": {
+          "stringValue": "application/json"
+         }
+        },
+        {
+         "key": "output.value",
+         "value": {
+          "stringValue": "An error occurred while running the tool."
+         }
+        },
+        {
+         "key": "tool.description",
+         "value": {
+          "stringValue": "Refund an invoice."
+         }
+        },
+        {
+         "key": "tool.parameters",
+         "value": {
+          "stringValue": "{\"properties\": {\"invoice_id\": {\"title\": \"Invoice Id\", \"type\": \"string\"}, \"amount\": {\"title\": \"Amount\", \"type\": \"integer\"}}, \"required\": [\"invoice_id\", \"amount\"], \"title\": \"issue_refund_args\", \"type\": \"object\", \"additionalProperties\": false}"
+         }
+        },
+        {
+         "key": "openinference.span.kind",
+         "value": {
+          "stringValue": "TOOL"
+         }
+        }
+       ],
+       "events": [],
+       "status": {
+        "code": 2,
+        "message": "Error running tool (non-fatal): {'tool_name': 'issue_refund', 'error': 'Tool execution failed. Error details are redacted.'}"
+       }
+      },
+      {
+       "traceId": "79cd0716edcd4ccdd802dd555b8e9167",
+       "spanId": "59c6199f38cf606f",
+       "parentSpanId": "13b22b32e3684163",
+       "name": "turn",
+       "kind": 1,
+       "startTimeUnixNano": "1796513337470336000",
+       "endTimeUnixNano": "1796513337471872000",
+       "attributes": [
+        {
+         "key": "openinference.span.kind",
+         "value": {
+          "stringValue": "CHAIN"
+         }
+        }
+       ],
+       "events": [],
+       "status": {
+        "code": 1
+       }
+      },
+      {
+       "traceId": "79cd0716edcd4ccdd802dd555b8e9167",
+       "spanId": "e0ab69005b98d927",
+       "parentSpanId": "c752d949adf11026",
+       "name": "issue_refund",
+       "kind": 1,
+       "startTimeUnixNano": "1796513337472673024",
+       "endTimeUnixNano": "1796513337473190144",
+       "attributes": [
+        {
+         "key": "tool.name",
+         "value": {
+          "stringValue": "issue_refund"
+         }
+        },
+        {
+         "key": "input.value",
+         "value": {
+          "stringValue": "{\"invoice_id\": \"INV-1042\", \"amount\": 120}"
+         }
+        },
+        {
+         "key": "input.mime_type",
+         "value": {
+          "stringValue": "application/json"
+         }
+        },
+        {
+         "key": "output.value",
+         "value": {
+          "stringValue": "An error occurred while running the tool."
+         }
+        },
+        {
+         "key": "tool.description",
+         "value": {
+          "stringValue": "Refund an invoice."
+         }
+        },
+        {
+         "key": "tool.parameters",
+         "value": {
+          "stringValue": "{\"properties\": {\"invoice_id\": {\"title\": \"Invoice Id\", \"type\": \"string\"}, \"amount\": {\"title\": \"Amount\", \"type\": \"integer\"}}, \"required\": [\"invoice_id\", \"amount\"], \"title\": \"issue_refund_args\", \"type\": \"object\", \"additionalProperties\": false}"
+         }
+        },
+        {
+         "key": "openinference.span.kind",
+         "value": {
+          "stringValue": "TOOL"
+         }
+        }
+       ],
+       "events": [],
+       "status": {
+        "code": 2,
+        "message": "Error running tool (non-fatal): {'tool_name': 'issue_refund', 'error': 'Tool execution failed. Error details are redacted.'}"
+       }
+      },
+      {
+       "traceId": "79cd0716edcd4ccdd802dd555b8e9167",
+       "spanId": "c752d949adf11026",
+       "parentSpanId": "13b22b32e3684163",
+       "name": "turn",
+       "kind": 1,
+       "startTimeUnixNano": "1796513337471944192",
+       "endTimeUnixNano": "1796513337473330944",
+       "attributes": [
+        {
+         "key": "openinference.span.kind",
+         "value": {
+          "stringValue": "CHAIN"
+         }
+        }
+       ],
+       "events": [],
+       "status": {
+        "code": 1
+       }
+      },
+      {
+       "traceId": "79cd0716edcd4ccdd802dd555b8e9167",
+       "spanId": "461883e721ef2d5e",
+       "parentSpanId": "13b22b32e3684163",
+       "name": "turn",
+       "kind": 1,
+       "startTimeUnixNano": "1796513337473399040",
+       "endTimeUnixNano": "1796513337474118912",
+       "attributes": [
+        {
+         "key": "openinference.span.kind",
+         "value": {
+          "stringValue": "CHAIN"
+         }
+        }
+       ],
+       "events": [],
+       "status": {
+        "code": 1
+       }
+      },
+      {
+       "traceId": "79cd0716edcd4ccdd802dd555b8e9167",
+       "spanId": "13b22b32e3684163",
+       "parentSpanId": "ab4368c34504dd1e",
+       "name": "Billing agent",
+       "kind": 1,
+       "startTimeUnixNano": "1796513337466201088",
+       "endTimeUnixNano": "1796513337474239232",
+       "attributes": [
+        {
+         "key": "graph.node.id",
+         "value": {
+          "stringValue": "Billing agent"
+         }
+        },
+        {
+         "key": "agent.name",
+         "value": {
+          "stringValue": "Billing agent"
+         }
+        },
+        {
+         "key": "graph.node.parent_id",
+         "value": {
+          "stringValue": "Triage agent"
+         }
+        },
+        {
+         "key": "openinference.span.kind",
+         "value": {
+          "stringValue": "AGENT"
+         }
+        }
+       ],
+       "events": [],
+       "status": {
+        "code": 1
+       }
+      },
+      {
+       "traceId": "79cd0716edcd4ccdd802dd555b8e9167",
+       "spanId": "ab4368c34504dd1e",
+       "parentSpanId": "33d35de746176d31",
+       "name": "Agent workflow",
+       "kind": 1,
+       "startTimeUnixNano": "1796513337464250112",
+       "endTimeUnixNano": "1796513337474294784",
+       "attributes": [
+        {
+         "key": "openinference.span.kind",
+         "value": {
+          "stringValue": "CHAIN"
+         }
+        }
+       ],
+       "events": [],
+       "status": {
+        "code": 1
+       }
+      },
+      {
+       "traceId": "79cd0716edcd4ccdd802dd555b8e9167",
+       "spanId": "33d35de746176d31",
+       "name": "Agent workflow",
+       "kind": 1,
+       "startTimeUnixNano": "1796513337464165695",
+       "endTimeUnixNano": "1796513337474332468",
+       "attributes": [
+        {
+         "key": "openinference.span.kind",
+         "value": {
+          "stringValue": "AGENT"
+         }
+        }
+       ],
+       "events": [],
+       "status": {
+        "code": 1
+       }
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

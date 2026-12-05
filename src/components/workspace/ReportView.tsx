@@ -101,6 +101,7 @@ function Step({ s, byId, cited }: { s: TimelineStep; byId: Map<string, TimelineS
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
           <span className="font-mono text-[14px] font-semibold text-ink">{s.tool}</span>
+          {s.actor && <span className="text-[12.5px] text-ink-3" data-testid="step-actor">by {s.actor}</span>}
           <span className={cx("rounded px-1.5 py-0.5 text-[11.5px] font-medium", st.cls.replace(/border-\S+/g, ""))}>{st.label}</span>
           <span className="font-mono text-[12.5px] text-ink-3">{duration(s.durationMs)}</span>
           {s.riskFlag && <span className="rounded bg-danger-soft px-1.5 py-0.5 text-[11.5px] font-medium text-danger">Agent marked high risk</span>}
@@ -129,6 +130,15 @@ function Step({ s, byId, cited }: { s: TimelineStep; byId: Map<string, TimelineS
 }
 
 /** Full investigation: summary, findings (each linked to its evidence), timeline, limitations. */
+const READ_FROM: Record<string, string> = {
+  "solace-sdk": "Built from the events the SDK sent, at",
+  openhands: "Events read from OpenHands at",
+  opentelemetry: "Built from the imported OpenTelemetry trace, at",
+  "openai-agents": "Built from the imported OpenAI Agents SDK trace, at",
+  onchain: "Transactions read from the chain at",
+  "public-feed": "Read from the agent's public feed at",
+};
+
 export function ReportView({ report }: { report: AgentReport }) {
   const byId = new Map(report.timeline.map((s) => [s.id, s]));
   const cited = new Map<string, string[]>();
@@ -246,7 +256,7 @@ export function ReportView({ report }: { report: AgentReport }) {
           ))}
         </ul>
         <p className="mt-3 text-[12.5px] text-ink-3">
-          {report.framework === "solace-sdk" ? "Built from the events the SDK sent, at" : "Events read from OpenHands at"} <When at={report.fetchedAt} />. Findings are derived from those recorded events only; retries are inferred from the same tool and target being called again after a failure.
+          {READ_FROM[report.framework] ?? "Events read at"} <When at={report.fetchedAt} />. Findings are derived from those recorded events only; retries are inferred from the same tool and target being called again after a failure.
         </p>
       </Card>
     </div>

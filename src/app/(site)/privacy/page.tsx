@@ -47,6 +47,11 @@ export default function PrivacyPage() {
       <p><b className="text-ink">OpenHands Cloud connections.</b> If you connect OpenHands Cloud, Solace stores the API key you provide, encrypted at rest (AES-256-GCM),
         and reads your conversations&apos; events with read-only requests to build investigations. The key is never shown again or sent back to your browser.</p>
       <p><b className="text-ink">Investigations.</b> Reports built from SDK runs or OpenHands conversations: timelines, findings and the evidence they cite.</p>
+      <p><b className="text-ink">Agent investigations from an identifier or a file.</b> When you investigate an identifier (a wallet, a transaction, an ERC-8004 identity
+        or a directory agent), Solace stores the identifier and the investigation it built in your workspace. To build it, Solace reads public sources: the Robinhood
+        Chain RPC and, for agents in its directory, the public feeds their operators publish. When you upload an execution record (a trace or event file), Solace
+        reads it in memory, redacts known secret patterns, and stores only the investigation built from it; the file itself is not kept. Uploaded text can include
+        tool inputs and outputs: upload only what you are entitled to share. Solace keeps the latest 50 agent investigations per workspace.</p>
       <p><b className="text-ink">On-chain tools.</b> Saved investigations, notes and history in the on-chain tools are stored only in your browser&apos;s local storage. Lookups
         are passed through the Solace server to the Robinhood Chain RPC and public data sources, and are not logged with identifiers.</p>
 

@@ -1,0 +1,78 @@
+/**
+ * Universal identifier classification. Pure. Turns what a user typed or pasted into a typed reference
+ * that the discovery layer knows how to resolve, or says why it cannot. Nothing is looked up here.
+ *
+ * Recognised:
+ *  - EVM addresses (an agent's wallet or contract) and transaction hashes, also inside explorer URLs;
+ *  - ERC-8004 agent identities: `erc8004:<agentId>` (Robinhood Chain mainnet registry) or the
+ *    standard's registry form `eip155:<chainId>:<registryAddress>:<agentId>`;
+ *  - entries of the public agent directory: `<platform>:<agent>` (e.g. `nomad:nomad-ai`) or its profile URL;
+ *  - anything else that looks like an id is tried as a reference in the user's own workspace (an SDK
+ *    run id or an OpenHands conversation id).
+ */
+import type { NetworkId } from "@/config/chains";
+import { directoryByRef, directoryByUrl } from "./directory";
+
+export type IdentifierKind = "evm-address" | "evm-tx" | "erc8004-agent" | "directory" | "workspace-ref" | "unsupported" | "unrecognised";
+
+export interface Identifier {
+  kind: IdentifierKind;
+  /** Canonical form (addresses and hashes lowercase). */
+  value: string;
+  /** What was typed, trimmed. */
+  input: string;
+  network?: NetworkId;
+  agentId?: string;
+  registry?: string;
+  directoryId?: string;
+  /** Why it cannot be resolved (unsupported / unrecognised). */
+  reason?: string;
+}
+
+/** The ERC-8004 Identity Registry: the same address on every mainnet (CREATE2), verified on Robinhood Chain on 2026-12-05. */
+export const ERC8004_IDENTITY_REGISTRY = "0x8004a169fb4a3325136eb29fa0ceb6d2e539a432";
+const CHAIN_NETWORK: Record<string, NetworkId> = { "4663": "mainnet", "46630": "testnet" };
+
+const ADDRESS = /^0x[0-9a-fA-F]{40}$/;
+const HASH = /^0x[0-9a-fA-F]{64}$/;
+
+export function identify(raw: string): Identifier {
+  const input = raw.trim().slice(0, 300);
+  if (!input) return { kind: "unrecognised", value: "", input, reason: "Enter an identifier." };
+
+  // URLs: explorer links and directory profile URLs only. Other URLs are not fetched.
+  if (/^https?:\/\//i.test(input)) {
+    let u: URL;
+    try {
+      u = new URL(input);
+    } catch {
+      return { kind: "unrecognised", value: input, input, reason: "That URL does not parse." };
+    }
+    const dir = directoryByUrl(u);
+    if (dir) return { kind: "directory", value: dir.ref, input, directoryId: dir.id };
+    const m = /\/(address|tx)\/(0x[0-9a-fA-F]+)/.exec(u.pathname);
+    if (m && /blockscout|explorer/.test(u.hostname)) {
+      const id = identify(m[2]);
+      if (id.kind === "evm-address" || id.kind === "evm-tx") return { ...id, input, network: /testnet/.test(u.hostname) ? "testnet" : "mainnet" };
+    }
+    return { kind: "unsupported", value: input, input, reason: "Solace reads only explorer links (address or transaction) and agent profile URLs from its directory. Other web pages are not fetched." };
+  }
+
+  if (ADDRESS.test(input)) return { kind: "evm-address", value: input.toLowerCase(), input, network: "mainnet" };
+  if (HASH.test(input)) return { kind: "evm-tx", value: input.toLowerCase(), input, network: "mainnet" };
+
+  const short = /^(?:erc-?8004|8004)[:#\s]\s*#?(\d{1,30})$/i.exec(input);
+  if (short) return { kind: "erc8004-agent", value: `eip155:4663:${ERC8004_IDENTITY_REGISTRY}:${BigInt(short[1])}`, input, network: "mainnet", agentId: BigInt(short[1]).toString(), registry: ERC8004_IDENTITY_REGISTRY };
+  const caip = /^eip155:(\d{1,12}):(0x[0-9a-fA-F]{40}):(\d{1,30})$/i.exec(input);
+  if (caip) {
+    const network = CHAIN_NETWORK[caip[1]];
+    if (!network) return { kind: "unsupported", value: input, input, reason: `ERC-8004 identities on chain ${caip[1]} are not supported yet: Solace reads Robinhood Chain (4663, and testnet 46630).` };
+    return { kind: "erc8004-agent", value: `eip155:${caip[1]}:${caip[2].toLowerCase()}:${BigInt(caip[3])}`, input, network, agentId: BigInt(caip[3]).toString(), registry: caip[2].toLowerCase() };
+  }
+
+  const dir = directoryByRef(input);
+  if (dir) return { kind: "directory", value: dir.ref, input, directoryId: dir.id };
+
+  if (/^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$/.test(input)) return { kind: "workspace-ref", value: input, input };
+  return { kind: "unrecognised", value: input, input, reason: "Solace does not recognise this identifier. Try a wallet address, a transaction hash, an ERC-8004 agent id (erc8004:<id>), a directory agent (such as nomad:nomad-ai), or an SDK run or OpenHands conversation id from this workspace." };
+}

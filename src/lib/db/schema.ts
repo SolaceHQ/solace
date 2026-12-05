@@ -193,4 +193,16 @@ export const SCHEMA: string[] = [
     day DATE PRIMARY KEY,
     admissions INTEGER NOT NULL DEFAULT 0
   )`,
+  // ---- Agent investigations from an identifier or an uploaded execution record (lib/discovery).
+  // Only the built case is stored, never the uploaded file. Deleted with the workspace.
+  `CREATE TABLE IF NOT EXISTS agent_cases (
+    id TEXT PRIMARY KEY,
+    workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+    subject TEXT NOT NULL,
+    kind TEXT NOT NULL,
+    summary TEXT NOT NULL,
+    report JSONB NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+  )`,
+  `CREATE INDEX IF NOT EXISTS agent_cases_workspace ON agent_cases(workspace_id, created_at DESC)`,
 ];

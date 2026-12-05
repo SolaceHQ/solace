@@ -42,6 +42,17 @@ export interface NormalizedRun {
   profile: AnalysisProfile;
   /** When the events were read. */
   fetchedAt: string;
+  /** Multi-agent structure, for sources that record it (traces): used by the execution graph. */
+  graph?: RunGraph;
+}
+
+export interface RunGraph {
+  /** Agents seen in the record, by their recorded names (a name is not an identity). */
+  agents: string[];
+  handoffs: { from: string | null; to: string | null; at: string | null }[];
+  /** Instrumentation libraries that produced the record (OpenTelemetry scopes). */
+  instrumentation?: string[];
+  service?: string | null;
 }
 
 /** Turn a normalised run into an investigation report. The same for every source. */

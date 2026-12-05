@@ -29,6 +29,8 @@ export interface ToolStep {
    * captured by default). Used to recognise repeats; never shown. Absent for OpenHands.
    */
   fingerprint?: string;
+  /** The agent that made the call, when the source records it (multi-agent traces). */
+  actor?: string;
 }
 
 export interface NoteStep {
@@ -97,8 +99,12 @@ export type OutcomeStatus = "failed" | "completed" | "completed-with-unresolved-
 export interface AgentReport {
   /** v2 adds outcome, root cause, recommendations and incident-based findings. v1 reports (stored earlier) lack them. */
   schema: "solace.agent-investigation.v1" | "solace.agent-investigation.v2";
-  /** "solace-sdk": a run sent by a Solace SDK (solace.ingest.v1). */
-  framework: "openhands" | "solace-sdk";
+  /**
+   * "solace-sdk": a run sent by a Solace SDK (solace.ingest.v1). "opentelemetry": an imported OTLP/JSON
+   * trace. "openai-agents": an imported OpenAI Agents SDK trace export. "onchain": transactions read
+   * from a chain. "public-feed": lines an agent published about its own run.
+   */
+  framework: "openhands" | "solace-sdk" | "opentelemetry" | "openai-agents" | "onchain" | "public-feed";
   conversation: { id: string; title: string | null; executionStatus: string | null; model: string | null; repository: string | null; createdAt: string | null; updatedAt: string | null; /** The agent name the run reported (SDK runs only). */ agent?: string | null };
   summary: string;
   outcome?: { status: OutcomeStatus; text: string };

@@ -1,0 +1,723 @@
+{
+ "recordedAt": "2026-12-05T23:48:23.821Z",
+ "calls": {
+  "resolveErc8004:[\"mainnet\",\"0x8004a169fb4a3325136eb29fa0ceb6d2e539a432\",\"26287\"]": {
+   "ok": {
+    "ok": true,
+    "owner": "0x60cf07b939abc4844c9b22ea63c6aae426a06de7",
+    "uri": "data: (inline JSON)",
+    "uriScheme": "data",
+    "registration": {
+     "type": "https://eips.ethereum.org/EIPS/eip-8004#registration-v1",
+     "name": "Oak agent",
+     "description": "A local Oak agent wallet.",
+     "active": true,
+     "services": [],
+     "registrations": [],
+     "tags": [
+      "oak.registrar"
+     ]
+    },
+    "registrationNote": null,
+    "agentWallet": "0x60cf07b939abc4844c9b22ea63c6aae426a06de7"
+   }
+  },
+  "identityHistory:[\"mainnet\",\"0x8004a169fb4a3325136eb29fa0ceb6d2e539a432\",\"26287\"]": {
+   "ok": [
+    {
+     "txHash": "0x84e8357f3f770f5919a200b06b1cd5ecccbe76f76eec0b2a8c18be6d299ab035",
+     "block": 120184177,
+     "from": "0x0000000000000000000000000000000000000000",
+     "to": "0x60cf07b939abc4844c9b22ea63c6aae426a06de7",
+     "kind": "registered"
+    }
+   ]
+  },
+  "txEvidence:[\"mainnet\",\"0x84e8357f3f770f5919a200b06b1cd5ecccbe76f76eec0b2a8c18be6d299ab035\"]": {
+   "ok": {
+    "wallet": null,
+    "txs": [
+     {
+      "schema": "solace.tx.v1",
+      "network": "mainnet",
+      "chainId": 4663,
+      "hash": "0x84e8357f3f770f5919a200b06b1cd5ecccbe76f76eec0b2a8c18be6d299ab035",
+      "status": "success",
+      "block": {
+       "number": 120184177,
+       "hash": "0xcbb97d4151ce1f1a56cc5ac7af0eaf33c9951adb24b7c9645690d812ba3739dd",
+       "timestamp": 1795298497
+      },
+      "position": 2,
+      "from": "0x60cf07b939abc4844c9b22ea63c6aae426a06de7",
+      "to": "0x8004a169fb4a3325136eb29fa0ceb6d2e539a432",
+      "contractCreated": null,
+      "nonce": 0,
+      "value": "0",
+      "type": 2,
+      "fee": {
+       "gasUsed": "461063",
+       "gasLimit": "588396",
+       "effectiveGasPrice": "20098000",
+       "feeWei": "9266444174000",
+       "l1GasUsed": "0"
+      },
+      "call": {
+       "selector": "0x8ea42286",
+       "inputSize": 772,
+       "match": null,
+       "args": [],
+       "provenance": "unavailable"
+      },
+      "logs": [
+       {
+        "index": 1,
+        "address": "0x8004a169fb4a3325136eb29fa0ceb6d2e539a432",
+        "topics": [
+         "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef",
+         "0x0000000000000000000000000000000000000000000000000000000000000000",
+         "0x00000000000000000000000060cf07b939abc4844c9b22ea63c6aae426a06de7",
+         "0x00000000000000000000000000000000000000000000000000000000000066af"
+        ],
+        "data": "0x",
+        "event": {
+         "key": "erc721.transfer",
+         "label": "NFT transfer",
+         "name": "Transfer",
+         "family": "erc721"
+        },
+        "args": [
+         {
+          "name": "from",
+          "type": "address",
+          "value": "0x0000000000000000000000000000000000000000"
+         },
+         {
+          "name": "to",
+          "type": "address",
+          "value": "0x60cf07b939abc4844c9b22ea63c6aae426a06de7"
+         },
+         {
+          "name": "tokenId",
+          "type": "uint256",
+          "value": "26287"
+         }
+        ],
+        "identified": null
+       },
+       {
+        "index": 2,
+        "address": "0x8004a169fb4a3325136eb29fa0ceb6d2e539a432",
+        "topics": [
+         "0xf8e1a15aba9398e019f0b49df1a4fde98ee17ae345cb5f6b5e2c27f5033e8ce7"
+        ],
+        "data": "0x00000000000000000000000000000000000000000000000000000000000066af",
+        "event": {
+         "key": "meta.update",
+         "label": "Token metadata updated (ERC-4906)",
+         "name": "MetadataUpdate",
+         "family": "metadata"
+        },
+        "args": [
+         {
+          "name": "_tokenId",
+          "type": "uint256",
+          "value": "26287"
+         }
+        ],
+        "identified": null
+       },
+       {
+        "index": 3,
+        "address": "0x8004a169fb4a3325136eb29fa0ceb6d2e539a432",
+        "topics": [
+         "0xca52e62c367d81bb2e328eb795f7c7ba24afb478408a26c0e201d155c449bc4a",
+         "0x00000000000000000000000000000000000000000000000000000000000066af",
+         "0x00000000000000000000000060cf07b939abc4844c9b22ea63c6aae426a06de7"
+        ],
+        "data": "0x00000000000000000000000000000000000000000000000000000000000000200000000000000000000000000000000000000000000000000000000000000181646174613a6170706c69636174696f6e2f6a736f6e3b6261736536342c65794a306558426c496a6f696148523063484d364c79396c6158427a4c6d5630614756795a5856744c6d39795a793946535642544c325670634330344d44413049334a6c5a326c7a64484a6864476c76626931324d534973496d3568625755694f694a50595773675957646c626e51694c434a6b5a584e6a636d6c7764476c7662694936496b45676247396a59577767543246724947466e5a573530494864686247786c644334694c434a706257466e5a534936496d68306448427a4f693876623246725957646c626e52726158517562334a6e4c325a68646d6c6a6232347563335a6e4969776963325679646d6c6a5a584d694f6c74644c434a344e4441795533567763473979644349365a6d467363325573496d466a64476c325a53493664484a315a537769636d566e61584e30636d4630615739756379493657313073496e52685a334d694f6c7369623246724c6e4a6c5a326c7a64484a6863694a6466513d3d00000000000000000000000000000000000000000000000000000000000000",
+        "event": null,
+        "args": [],
+        "identified": null
+       },
+       {
+        "index": 4,
+        "address": "0x8004a169fb4a3325136eb29fa0ceb6d2e539a432",
+        "topics": [
+         "0x2c149ed548c6d2993cd73efe187df6eccabe4538091b33adbd25fafdb8a1468b",
+         "0x00000000000000000000000000000000000000000000000000000000000066af",
+         "0x2ac6109326e720d1435c0db66f7e35eda7839f52b6f1f5520a60788e132b4e39"
+        ],
+        "data": "0x00000000000000000000000000000000000000000000000000000000000000400000000000000000000000000000000000000000000000000000000000000080000000000000000000000000000000000000000000000000000000000000000b6167656e7457616c6c6574000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001460cf07b939abc4844c9b22ea63c6aae426a06de7000000000000000000000000",
+        "event": null,
+        "args": [],
+        "identified": null
+       },
+       {
+        "index": 5,
+        "address": "0x8004a169fb4a3325136eb29fa0ceb6d2e539a432",
+        "topics": [
+         "0x2c149ed548c6d2993cd73efe187df6eccabe4538091b33adbd25fafdb8a1468b",
+         "0x00000000000000000000000000000000000000000000000000000000000066af",
+         "0x6ef9fe09e9e717fbc987cb49cc778d3e27004b1171eb5855051505beae2c83a3"
+        ],
+        "data": "0x00000000000000000000000000000000000000000000000000000000000000400000000000000000000000000000000000000000000000000000000000000080000000000000000000000000000000000000000000000000000000000000000d6f616b2e7265676973747261720000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000036f616b0000000000000000000000000000000000000000000000000000000000",
+        "event": null,
+        "args": [],
+        "identified": null
+       }
+      ],
+      "transfers": [
+       {
+        "id": "t:1",
+        "kind": "erc721",
+        "token": "0x8004a169fb4a3325136eb29fa0ceb6d2e539a432",
+        "from": "0x0000000000000000000000000000000000000000",
+        "to": "0x60cf07b939abc4844c9b22ea63c6aae426a06de7",
+        "amount": "1",
+        "tokenId": "26287",
+        "logIndex": 1,
+        "flag": "mint",
+        "scaled": null,
+        "provenance": "verified",
+        "internal": null
+       }
+      ],
+      "netChanges": [
+       {
+        "address": "0x60cf07b939abc4844c9b22ea63c6aae426a06de7",
+        "token": "0x8004a169fb4a3325136eb29fa0ceb6d2e539a432",
+        "kind": "erc721",
+        "tokenId": "26287",
+        "delta": "1",
+        "provenance": "derived"
+       }
+      ],
+      "pools": [],
+      "entities": [
+       {
+        "address": "0x60cf07b939abc4844c9b22ea63c6aae426a06de7",
+        "kind": "eoa",
+        "kindProvenance": "verified",
+        "roles": [
+         "Transaction sender",
+         "Asset recipient"
+        ],
+        "token": null,
+        "transferCount": 1
+       },
+       {
+        "address": "0x8004a169fb4a3325136eb29fa0ceb6d2e539a432",
+        "kind": "contract",
+        "kindProvenance": "verified",
+        "roles": [
+         "Called contract",
+         "Token contract",
+         "Event emitter"
+        ],
+        "token": {
+         "address": "0x8004a169fb4a3325136eb29fa0ceb6d2e539a432",
+         "name": "AgentIdentity",
+         "symbol": "AGENT",
+         "decimals": null,
+         "source": "contract-call",
+         "identity": {
+          "status": "unverified",
+          "official": null,
+          "checks": [],
+          "risk": null
+         }
+        },
+        "transferCount": 0
+       }
+      ],
+      "tokens": {
+       "0x8004a169fb4a3325136eb29fa0ceb6d2e539a432": {
+        "address": "0x8004a169fb4a3325136eb29fa0ceb6d2e539a432",
+        "name": "AgentIdentity",
+        "symbol": "AGENT",
+        "decimals": null,
+        "source": "contract-call",
+        "identity": {
+         "status": "unverified",
+         "official": null,
+         "checks": [],
+         "risk": null
+        }
+       }
+      },
+      "steps": [
+       {
+        "seq": 0,
+        "kind": "origin",
+        "title": "Transaction submitted",
+        "detail": "Signed by 0x60cf07b939abc4844c9b22ea63c6aae426a06de7 with nonce 0.",
+        "address": "0x60cf07b939abc4844c9b22ea63c6aae426a06de7",
+        "logIndex": null,
+        "provenance": "verified",
+        "transferIds": []
+       },
+       {
+        "seq": 1,
+        "kind": "call",
+        "title": "Call selector 0x8ea42286",
+        "detail": "Selector 0x8ea42286 is not in Solace's signature registry. Calldata is 772 bytes.",
+        "address": "0x8004a169fb4a3325136eb29fa0ceb6d2e539a432",
+        "logIndex": null,
+        "provenance": "verified",
+        "transferIds": []
+       },
+       {
+        "seq": 2,
+        "kind": "transfer",
+        "title": "Minted NFT #26287 of AGENT",
+        "detail": "To 0x60cf07b939abc4844c9b22ea63c6aae426a06de7",
+        "address": "0x8004a169fb4a3325136eb29fa0ceb6d2e539a432",
+        "logIndex": 1,
+        "provenance": "verified",
+        "transferIds": [
+         "t:1"
+        ]
+       },
+       {
+        "seq": 3,
+        "kind": "event",
+        "title": "Token metadata updated (ERC-4906)",
+        "detail": "_tokenId=26287",
+        "address": "0x8004a169fb4a3325136eb29fa0ceb6d2e539a432",
+        "logIndex": 2,
+        "provenance": "verified",
+        "transferIds": []
+       },
+       {
+        "seq": 4,
+        "kind": "event",
+        "title": "Unrecognised event",
+        "detail": "topic0 0xca52e62c367d81bb2e328eb795f7c7ba24afb478408a26c0e201d155c449bc4a",
+        "address": "0x8004a169fb4a3325136eb29fa0ceb6d2e539a432",
+        "logIndex": 3,
+        "provenance": "verified",
+        "transferIds": []
+       },
+       {
+        "seq": 5,
+        "kind": "event",
+        "title": "Unrecognised event",
+        "detail": "topic0 0x2c149ed548c6d2993cd73efe187df6eccabe4538091b33adbd25fafdb8a1468b",
+        "address": "0x8004a169fb4a3325136eb29fa0ceb6d2e539a432",
+        "logIndex": 4,
+        "provenance": "verified",
+        "transferIds": []
+       },
+       {
+        "seq": 6,
+        "kind": "event",
+        "title": "Unrecognised event",
+        "detail": "topic0 0x2c149ed548c6d2993cd73efe187df6eccabe4538091b33adbd25fafdb8a1468b",
+        "address": "0x8004a169fb4a3325136eb29fa0ceb6d2e539a432",
+        "logIndex": 5,
+        "provenance": "verified",
+        "transferIds": []
+       },
+       {
+        "seq": 7,
+        "kind": "outcome",
+        "title": "Execution succeeded",
+        "detail": "Included in block 120184177 at position 2 with 5 event logs.",
+        "address": null,
+        "logIndex": null,
+        "provenance": "verified",
+        "transferIds": []
+       },
+       {
+        "seq": 8,
+        "kind": "fee",
+        "title": "Fee paid: 0.000009 ETH",
+        "detail": "461063 gas × 20098000 wei effective gas price.",
+        "address": "0x60cf07b939abc4844c9b22ea63c6aae426a06de7",
+        "logIndex": null,
+        "provenance": "derived",
+        "transferIds": []
+       }
+      ],
+      "interpretations": [
+       {
+        "id": "i:0",
+        "type": "mint",
+        "summary": "Minted NFT #26287 to 0x60cf…6de7",
+        "confidence": "high",
+        "rationale": "Transfer from the zero address is the standard mint convention.",
+        "evidence": [
+         {
+          "kind": "log",
+          "ref": "log:1",
+          "note": "Transfer event"
+         }
+        ]
+       }
+      ],
+      "limitations": [
+       "Internal calls and internal ETH transfers are not visible: the Robinhood Chain public RPC does not expose debug_* or trace_* methods. Asset flows are reconstructed from event logs and the top-level transaction value.",
+       "Token names, symbols and decimals are self-reported by each token contract. Official status is decided only by contract address against Robinhood's published token list and asset registry.",
+       "Account type (wallet vs contract) reflects current bytecode, not bytecode at the time of this transaction.",
+       "3 event logs are not recognised and shown raw.",
+       "Robinhood's asset registry could not be reached; official stock token status uses the bundled registry snapshot from 2026-11-28. Tokens listed after that date show as unverified."
+      ],
+      "tokenRegistry": {
+       "source": "snapshot",
+       "fetchedAt": null,
+       "snapshotDate": "2026-11-28",
+       "officialCount": 207,
+       "error": "Official registry unavailable (fetch failed)."
+      },
+      "sources": {
+       "internalTransfers": {
+        "status": "unavailable",
+        "reason": "not-configured",
+        "detail": "No indexed-data provider is configured."
+       }
+      },
+      "source": {
+       "rpcHost": "rpc.mainnet.chain.robinhood.com",
+       "fetchedAt": "2026-12-05T23:48:23.494Z",
+       "confirmations": 10853399
+      }
+     }
+    ],
+    "failed": []
+   }
+  },
+  "walletEvidence:[\"mainnet\",\"0x60cf07b939abc4844c9b22ea63c6aae426a06de7\"]": {
+   "ok": {
+    "wallet": {
+     "schema": "solace.wallet.v1",
+     "network": "mainnet",
+     "chainId": 4663,
+     "address": "0x60cf07b939abc4844c9b22ea63c6aae426a06de7",
+     "kind": "eoa",
+     "balanceWei": "533441607377001",
+     "nonce": 1,
+     "token": null,
+     "head": 131037576,
+     "scan": {
+      "fromBlock": 130977513,
+      "toBlock": 131037512,
+      "fromTimestamp": 1796507794,
+      "toTimestamp": 1796514494,
+      "windows": 2,
+      "blocksPerWindow": 30000,
+      "nextBefore": 130977512,
+      "complete": false
+     },
+     "transfers": [],
+     "transfersTruncated": false,
+     "counterparties": [],
+     "tokenFlows": [],
+     "totals": {
+      "transfers": 0,
+      "displayed": 0,
+      "counterparties": 0
+     },
+     "tokens": {},
+     "counterpartyKinds": {},
+     "limitations": [
+      "Covers ERC-20 and ERC-721 Transfer events in blocks 130,977,513 to 131,037,512 only. The public RPC limits log queries to 30,000 blocks, so history is scanned in windows.",
+      "Native ETH transfers and plain contract calls are not indexed by the RPC and are not included in this scan.",
+      "Counterparty relationships are observed token transfers. They do not imply common ownership."
+     ],
+     "tokenRegistry": {
+      "source": "snapshot",
+      "fetchedAt": null,
+      "snapshotDate": "2026-11-28",
+      "officialCount": 207,
+      "error": "Official registry unavailable (fetch failed)."
+     },
+     "source": {
+      "rpcHost": "rpc.mainnet.chain.robinhood.com",
+      "fetchedAt": "2026-12-05T23:48:22.734Z"
+     }
+    },
+    "txs": [],
+    "failed": []
+   }
+  },
+  "walletEvidence:[\"mainnet\",\"0xf965596b6b9e76ec08c2dd2147ac88f72e9eba4a\"]": {
+   "ok": {
+    "wallet": {
+     "schema": "solace.wallet.v1",
+     "network": "mainnet",
+     "chainId": 4663,
+     "address": "0xf965596b6b9e76ec08c2dd2147ac88f72e9eba4a",
+     "kind": "eoa",
+     "balanceWei": "4952136828665100",
+     "nonce": 8,
+     "token": null,
+     "head": 131037576,
+     "scan": {
+      "fromBlock": 130977513,
+      "toBlock": 131037512,
+      "fromTimestamp": 1796507794,
+      "toTimestamp": 1796514494,
+      "windows": 2,
+      "blocksPerWindow": 30000,
+      "nextBefore": 130977512,
+      "complete": false
+     },
+     "transfers": [],
+     "transfersTruncated": false,
+     "counterparties": [],
+     "tokenFlows": [],
+     "totals": {
+      "transfers": 0,
+      "displayed": 0,
+      "counterparties": 0
+     },
+     "tokens": {},
+     "counterpartyKinds": {},
+     "limitations": [
+      "Covers ERC-20 and ERC-721 Transfer events in blocks 130,977,513 to 131,037,512 only. The public RPC limits log queries to 30,000 blocks, so history is scanned in windows.",
+      "Native ETH transfers and plain contract calls are not indexed by the RPC and are not included in this scan.",
+      "Counterparty relationships are observed token transfers. They do not imply common ownership."
+     ],
+     "tokenRegistry": {
+      "source": "snapshot",
+      "fetchedAt": null,
+      "snapshotDate": "2026-11-28",
+      "officialCount": 207,
+      "error": "Official registry unavailable (fetch failed)."
+     },
+     "source": {
+      "rpcHost": "rpc.mainnet.chain.robinhood.com",
+      "fetchedAt": "2026-12-05T23:48:22.901Z"
+     }
+    },
+    "txs": [],
+    "failed": []
+   }
+  },
+  "readFeed:[\"https://raw.githubusercontent.com/kadiri-seer/nomad-ai-feed/main/moves.json\"]": {
+   "ok": {
+    "ok": true,
+    "lines": [
+     "Checked wallets, market, Rushr scan, leaderboard and callouts.",
+     "VYTH (low risk) failed Rushr's quote: 300 bps pool tax is over the 200 limit.",
+     "Checked MRV and VYTH with OddsEngine: no warning. Checked by OddsEngine.",
+     "Asked Idlex about MRV; the job stayed queued, no answer. Second opinion run on Idlex."
+    ],
+    "fetchedAt": "2026-12-05T23:48:23.261Z"
+   }
+  },
+  "txEvidence:[\"mainnet\",\"0x026507179d0d5dbddf89ffe9693683e7247fc22982ef01a14337881cbdd543ac\"]": {
+   "ok": {
+    "wallet": null,
+    "txs": [
+     {
+      "schema": "solace.tx.v1",
+      "network": "mainnet",
+      "chainId": 4663,
+      "hash": "0x026507179d0d5dbddf89ffe9693683e7247fc22982ef01a14337881cbdd543ac",
+      "status": "reverted",
+      "block": {
+       "number": 131034032,
+       "hash": "0x720a2587488515c4f3665e38b678499b59467dcb695e489d90525db28828cf3a",
+       "timestamp": 1796514097
+      },
+      "position": 3,
+      "from": "0xed9997da9bd5d6fe1ce50aa7efc90e6bbb6bc64b",
+      "to": "0x9d8c4fa3b893f20e6e0738abf90f958852532c7d",
+      "contractCreated": null,
+      "nonce": 350441,
+      "value": "0",
+      "type": 2,
+      "fee": {
+       "gasUsed": "38050",
+       "gasLimit": "568609",
+       "effectiveGasPrice": "20000000",
+       "feeWei": "761000000000",
+       "l1GasUsed": "1556"
+      },
+      "call": {
+       "selector": "0x00000001",
+       "inputSize": 149,
+       "match": null,
+       "args": [],
+       "provenance": "unavailable"
+      },
+      "logs": [],
+      "transfers": [],
+      "netChanges": [],
+      "pools": [],
+      "entities": [
+       {
+        "address": "0xed9997da9bd5d6fe1ce50aa7efc90e6bbb6bc64b",
+        "kind": "eoa",
+        "kindProvenance": "verified",
+        "roles": [
+         "Transaction sender"
+        ],
+        "token": null,
+        "transferCount": 0
+       },
+       {
+        "address": "0x9d8c4fa3b893f20e6e0738abf90f958852532c7d",
+        "kind": "contract",
+        "kindProvenance": "verified",
+        "roles": [
+         "Called contract"
+        ],
+        "token": null,
+        "transferCount": 0
+       }
+      ],
+      "tokens": {},
+      "steps": [
+       {
+        "seq": 0,
+        "kind": "origin",
+        "title": "Transaction submitted",
+        "detail": "Signed by 0xed9997da9bd5d6fe1ce50aa7efc90e6bbb6bc64b with nonce 350441.",
+        "address": "0xed9997da9bd5d6fe1ce50aa7efc90e6bbb6bc64b",
+        "logIndex": null,
+        "provenance": "verified",
+        "transferIds": []
+       },
+       {
+        "seq": 1,
+        "kind": "call",
+        "title": "Call selector 0x00000001",
+        "detail": "Selector 0x00000001 is not in Solace's signature registry. Calldata is 149 bytes.",
+        "address": "0x9d8c4fa3b893f20e6e0738abf90f958852532c7d",
+        "logIndex": null,
+        "provenance": "verified",
+        "transferIds": []
+       },
+       {
+        "seq": 2,
+        "kind": "outcome",
+        "title": "Execution reverted",
+        "detail": "The transaction reverted. All state changes, including token transfers, were rolled back. The fee was still charged.",
+        "address": null,
+        "logIndex": null,
+        "provenance": "verified",
+        "transferIds": []
+       },
+       {
+        "seq": 3,
+        "kind": "fee",
+        "title": "Fee paid: 0.000000761 ETH",
+        "detail": "38050 gas × 20000000 wei effective gas price.",
+        "address": "0xed9997da9bd5d6fe1ce50aa7efc90e6bbb6bc64b",
+        "logIndex": null,
+        "provenance": "derived",
+        "transferIds": []
+       }
+      ],
+      "interpretations": [
+       {
+        "id": "i:0",
+        "type": "failed-execution",
+        "summary": "Transaction reverted",
+        "confidence": "high",
+        "rationale": "Receipt status is 0 (failure). No state changes persisted. Revert reason requires call tracing, which the public RPC does not provide.",
+        "evidence": [
+         {
+          "kind": "receipt",
+          "ref": "receipt.status",
+          "note": "status = 0x0"
+         }
+        ]
+       }
+      ],
+      "limitations": [
+       "Internal calls and internal ETH transfers are not visible: the Robinhood Chain public RPC does not expose debug_* or trace_* methods. Asset flows are reconstructed from event logs and the top-level transaction value.",
+       "Token names, symbols and decimals are self-reported by each token contract. Official status is decided only by contract address against Robinhood's published token list and asset registry.",
+       "Account type (wallet vs contract) reflects current bytecode, not bytecode at the time of this transaction.",
+       "Robinhood's asset registry could not be reached; official stock token status uses the bundled registry snapshot from 2026-11-28. Tokens listed after that date show as unverified."
+      ],
+      "tokenRegistry": {
+       "source": "snapshot",
+       "fetchedAt": null,
+       "snapshotDate": "2026-11-28",
+       "officialCount": 207,
+       "error": "Official registry unavailable (fetch failed)."
+      },
+      "sources": {
+       "internalTransfers": {
+        "status": "unavailable",
+        "reason": "not-configured",
+        "detail": "No indexed-data provider is configured."
+       }
+      },
+      "source": {
+       "rpcHost": "rpc.mainnet.chain.robinhood.com",
+       "fetchedAt": "2026-12-05T23:48:23.656Z",
+       "confirmations": 3544
+      }
+     }
+    ],
+    "failed": []
+   }
+  },
+  "walletEvidence:[\"mainnet\",\"0xed9997da9bd5d6fe1ce50aa7efc90e6bbb6bc64b\"]": {
+   "ok": {
+    "wallet": {
+     "schema": "solace.wallet.v1",
+     "network": "mainnet",
+     "chainId": 4663,
+     "address": "0xed9997da9bd5d6fe1ce50aa7efc90e6bbb6bc64b",
+     "kind": "eoa",
+     "balanceWei": "49813766361639017",
+     "nonce": 350458,
+     "token": null,
+     "head": 131037576,
+     "scan": {
+      "fromBlock": 130977513,
+      "toBlock": 131037512,
+      "fromTimestamp": 1796507794,
+      "toTimestamp": 1796514494,
+      "windows": 2,
+      "blocksPerWindow": 30000,
+      "nextBefore": 130977512,
+      "complete": false
+     },
+     "transfers": [],
+     "transfersTruncated": false,
+     "counterparties": [],
+     "tokenFlows": [],
+     "totals": {
+      "transfers": 0,
+      "displayed": 0,
+      "counterparties": 0
+     },
+     "tokens": {},
+     "counterpartyKinds": {},
+     "limitations": [
+      "Covers ERC-20 and ERC-721 Transfer events in blocks 130,977,513 to 131,037,512 only. The public RPC limits log queries to 30,000 blocks, so history is scanned in windows.",
+      "Native ETH transfers and plain contract calls are not indexed by the RPC and are not included in this scan.",
+      "Counterparty relationships are observed token transfers. They do not imply common ownership."
+     ],
+     "tokenRegistry": {
+      "source": "snapshot",
+      "fetchedAt": null,
+      "snapshotDate": "2026-11-28",
+      "officialCount": 207,
+      "error": "Official registry unavailable (fetch failed)."
+     },
+     "source": {
+      "rpcHost": "rpc.mainnet.chain.robinhood.com",
+      "fetchedAt": "2026-12-05T23:48:23.764Z"
+     }
+    },
+    "txs": [],
+    "failed": []
+   }
+  },
+  "resolveErc8004:[\"mainnet\",\"0x8004a169fb4a3325136eb29fa0ceb6d2e539a432\",\"999999999\"]": {
+   "ok": {
+    "ok": false,
+    "reason": "not-found",
+    "detail": "The registry has no agent #999999999 (ownerOf reverted)."
+   }
+  }
+ }
+}

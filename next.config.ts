@@ -17,6 +17,9 @@ const nextConfig: NextConfig = {
   // PGlite (embedded Postgres for local development and tests) loads its WebAssembly and data files
   // from its own package directory, which breaks when bundled. pg is left to Node for the same reason.
   serverExternalPackages: ["@electric-sql/pglite", "pg"],
+  // Execution records are uploaded through a server action (lib/discovery/actions); the importer
+  // refuses files over 5 MB (IMPORT_MAX_BYTES), so the request may carry slightly more than that.
+  experimental: { serverActions: { bodySizeLimit: "6mb" } },
   // The on-chain tools moved under /chain when Solace became an agent investigation platform.
   // Old links keep working (query strings such as ?network= are carried over).
   async redirects() {

@@ -1,0 +1,3136 @@
+{
+ "resourceSpans": [
+  {
+   "resource": {
+    "attributes": [
+     {
+      "key": "telemetry.sdk.language",
+      "value": {
+       "stringValue": "python"
+      }
+     },
+     {
+      "key": "telemetry.sdk.name",
+      "value": {
+       "stringValue": "opentelemetry"
+      }
+     },
+     {
+      "key": "telemetry.sdk.version",
+      "value": {
+       "stringValue": "1.46.1"
+      }
+     },
+     {
+      "key": "service.instance.id",
+      "value": {
+       "stringValue": "ba0398e5-a42e-42f2-83ad-e39fd10b698f"
+      }
+     },
+     {
+      "key": "service.name",
+      "value": {
+       "stringValue": "release-notes-agent"
+      }
+     }
+    ]
+   },
+   "scopeSpans": [
+    {
+     "scope": {
+      "name": "openinference.instrumentation.langchain",
+      "version": "0.1.91"
+     },
+     "spans": [
+      {
+       "traceId": "ec0e0099ae41237caf0c59b5372e328a",
+       "spanId": "ea69ec6bb2ffda84",
+       "parentSpanId": "3869ddaf075588d8",
+       "name": "Prompt",
+       "kind": 1,
+       "startTimeUnixNano": "1796513306011380992",
+       "endTimeUnixNano": "1796513306011521024",
+       "attributes": [
+        {
+         "key": "input.value",
+         "value": {
+          "stringValue": "{\"messages\": [{\"type\": \"human\", \"data\": {\"content\": \"Write release notes for v2.3\", \"additional_kwargs\": {}, \"response_metadata\": {}, \"type\": \"human\", \"name\": null, \"id\": \"495047ff-8648-4dea-b5b3-1cb9b7d6cb97\"}}], \"remaining_steps\": 10006}"
+         }
+        },
+        {
+         "key": "input.mime_type",
+         "value": {
+          "stringValue": "application/json"
+         }
+        },
+        {
+         "key": "output.value",
+         "value": {
+          "stringValue": "[{\"type\": \"human\", \"data\": {\"content\": \"Write release notes for v2.3\", \"additional_kwargs\": {}, \"response_metadata\": {}, \"type\": \"human\", \"name\": null, \"id\": \"495047ff-8648-4dea-b5b3-1cb9b7d6cb97\"}}]"
+         }
+        },
+        {
+         "key": "output.mime_type",
+         "value": {
+          "stringValue": "application/json"
+         }
+        },
+        {
+         "key": "llm.input_messages.0.message.role",
+         "value": {
+          "stringValue": "user"
+         }
+        },
+        {
+         "key": "llm.input_messages.0.message.content",
+         "value": {
+          "stringValue": "Write release notes for v2.3"
+         }
+        },
+        {
+         "key": "metadata",
+         "value": {
+          "stringValue": "{\"ls_integration\": \"langgraph\", \"langgraph_step\": 1, \"langgraph_node\": \"agent\", \"langgraph_triggers\": [\"branch:to:agent\"], \"langgraph_path\": [\"__pregel_pull\", \"agent\"], \"langgraph_checkpoint_ns\": \"agent:9b27753e-1b31-ad34-c9de-a34fb174c412\", \"checkpoint_ns\": \"agent:9b27753e-1b31-ad34-c9de-a34fb174c412\"}"
+         }
+        },
+        {
+         "key": "openinference.span.kind",
+         "value": {
+          "stringValue": "CHAIN"
+         }
+        }
+       ],
+       "events": [],
+       "status": {
+        "code": 1
+       }
+      },
+      {
+       "traceId": "ec0e0099ae41237caf0c59b5372e328a",
+       "spanId": "c17d559658c1a748",
+       "parentSpanId": "3869ddaf075588d8",
+       "name": "Scripted",
+       "kind": 1,
+       "startTimeUnixNano": "1796513306013595136",
+       "endTimeUnixNano": "1796513306014184960",
+       "attributes": [
+        {
+         "key": "input.value",
+         "value": {
+          "stringValue": "{\"messages\": [[{\"lc\": 1, \"type\": \"constructor\", \"id\": [\"langchain\", \"schema\", \"messages\", \"HumanMessage\"], \"kwargs\": {\"content\": \"Write release notes for v2.3\", \"type\": \"human\", \"id\": \"495047ff-8648-4dea-b5b3-1cb9b7d6cb97\"}}]]}"
+         }
+        },
+        {
+         "key": "input.mime_type",
+         "value": {
+          "stringValue": "application/json"
+         }
+        },
+        {
+         "key": "output.value",
+         "value": {
+          "stringValue": "{\"generations\": [[{\"text\": \"\", \"generation_info\": null, \"type\": \"ChatGeneration\", \"message\": {\"lc\": 1, \"type\": \"constructor\", \"id\": [\"langchain\", \"schema\", \"messages\", \"AIMessage\"], \"kwargs\": {\"content\": \"\", \"type\": \"ai\", \"id\": \"lc_run--01a24889-959d-7426-b602-eac6ba4d5941-0\", \"tool_calls\": [{\"name\": \"fetch_changelog\", \"args\": {\"url\": \"http://127.0.0.1:9/CHANGELOG.md\"}, \"id\": \"call_1\", \"type\": \"tool_call\"}], \"invalid_tool_calls\": []}}}]], \"llm_output\": null, \"run\": null, \"type\": \"LLMResult\"}"
+         }
+        },
+        {
+         "key": "output.mime_type",
+         "value": {
+          "stringValue": "application/json"
+         }
+        },
+        {
+         "key": "llm.input_messages.0.message.role",
+         "value": {
+          "stringValue": "user"
+         }
+        },
+        {
+         "key": "llm.input_messages.0.message.content",
+         "value": {
+          "stringValue": "Write release notes for v2.3"
+         }
+        },
+        {
+         "key": "llm.output_messages.0.message.role",
+         "value": {
+          "stringValue": "assistant"
+         }
+        },
+        {
+         "key": "llm.output_messages.0.message.tool_calls.0.tool_call.id",
+         "value": {
+          "stringValue": "call_1"
+         }
+        },
+        {
+         "key": "llm.output_messages.0.message.tool_calls.0.tool_call.function.name",
+         "value": {
+          "stringValue": "fetch_changelog"
+         }
+        },
+        {
+         "key": "llm.output_messages.0.message.tool_calls.0.tool_call.function.arguments",
+         "value": {
+          "stringValue": "{\"url\": \"http://127.0.0.1:9/CHANGELOG.md\"}"
+         }
+        },
+        {
+         "key": "llm.invocation_parameters",
+         "value": {
+          "stringValue": "{\"_type\": \"fake-messages-list-chat-model\", \"stop\": null}"
+         }
+        },
+        {
+         "key": "llm.provider",
+         "value": {
+          "stringValue": "scripted"
+         }
+        },
+        {
+         "key": "metadata",
+         "value": {
+          "stringValue": "{\"ls_integration\": \"langchain_chat_model\", \"langgraph_step\": 1, \"langgraph_node\": \"agent\", \"langgraph_triggers\": [\"branch:to:agent\"], \"langgraph_path\": [\"__pregel_pull\", \"agent\"], \"langgraph_checkpoint_ns\": \"agent:9b27753e-1b31-ad34-c9de-a34fb174c412\", \"checkpoint_ns\": \"agent:9b27753e-1b31-ad34-c9de-a34fb174c412\", \"ls_provider\": \"scripted\", \"ls_model_type\": \"chat\", \"lc_versions\": {\"langchain-core\": \"1.9.1\"}}"
+         }
+        },
+        {
+         "key": "openinference.span.kind",
+         "value": {
+          "stringValue": "LLM"
+         }
+        }
+       ],
+       "events": [],
+       "status": {
+        "code": 1
+       }
+      },
+      {
+       "traceId": "ec0e0099ae41237caf0c59b5372e328a",
+       "spanId": "3869ddaf075588d8",
+       "parentSpanId": "31f38ad84e97d60c",
+       "name": "RunnableSequence",
+       "kind": 1,
+       "startTimeUnixNano": "1796513306011180032",
+       "endTimeUnixNano": "1796513306014503936",
+       "attributes": [
+        {
+         "key": "input.value",
+         "value": {
+          "stringValue": "{\"messages\": [{\"type\": \"human\", \"data\": {\"content\": \"Write release notes for v2.3\", \"additional_kwargs\": {}, \"response_metadata\": {}, \"type\": \"human\", \"name\": null, \"id\": \"495047ff-8648-4dea-b5b3-1cb9b7d6cb97\"}}], \"remaining_steps\": 10006}"
+         }
+        },
+        {
+         "key": "input.mime_type",
+         "value": {
+          "stringValue": "application/json"
+         }
+        },
+        {
+         "key": "output.value",
+         "value": {
+          "stringValue": "{\"type\": \"ai\", \"data\": {\"content\": \"\", \"additional_kwargs\": {}, \"response_metadata\": {}, \"type\": \"ai\", \"name\": null, \"id\": \"lc_run--01a24889-959d-7426-b602-eac6ba4d5941-0\", \"tool_calls\": [{\"name\": \"fetch_changelog\", \"args\": {\"url\": \"http://127.0.0.1:9/CHANGELOG.md\"}, \"id\": \"call_1\", \"type\": \"tool_call\"}], \"invalid_tool_calls\": [], \"usage_metadata\": null}}"
+         }
+        },
+        {
+         "key": "output.mime_type",
+         "value": {
+          "stringValue": "application/json"
+         }
+        },
+        {
+         "key": "llm.input_messages.0.message.role",
+         "value": {
+          "stringValue": "user"
+         }
+        },
+        {
+         "key": "llm.input_messages.0.message.content",
+         "value": {
+          "stringValue": "Write release notes for v2.3"
+         }
+        },
+        {
+         "key": "metadata",
+         "value": {
+          "stringValue": "{\"ls_integration\": \"langgraph\", \"langgraph_step\": 1, \"langgraph_node\": \"agent\", \"langgraph_triggers\": [\"branch:to:agent\"], \"langgraph_path\": [\"__pregel_pull\", \"agent\"], \"langgraph_checkpoint_ns\": \"agent:9b27753e-1b31-ad34-c9de-a34fb174c412\", \"checkpoint_ns\": \"agent:9b27753e-1b31-ad34-c9de-a34fb174c412\"}"
+         }
+        },
+        {
+         "key": "openinference.span.kind",
+         "value": {
+          "stringValue": "CHAIN"
+         }
+        }
+       ],
+       "events": [],
+       "status": {
+        "code": 1
+       }
+      },
+      {
+       "traceId": "ec0e0099ae41237caf0c59b5372e328a",
+       "spanId": "c13eee241efc38f7",
+       "parentSpanId": "31f38ad84e97d60c",
+       "name": "call_model",
+       "kind": 1,
+       "startTimeUnixNano": "1796513306011017984",
+       "endTimeUnixNano": "1796513306014683904",
+       "attributes": [
+        {
+         "key": "input.value",
+         "value": {
+          "stringValue": "{\"messages\": [{\"type\": \"human\", \"data\": {\"content\": \"Write release notes for v2.3\", \"additional_kwargs\": {}, \"response_metadata\": {}, \"type\": \"human\", \"name\": null, \"id\": \"495047ff-8648-4dea-b5b3-1cb9b7d6cb97\"}}], \"remaining_steps\": 10006}"
+         }
+        },
+        {
+         "key": "input.mime_type",
+         "value": {
+          "stringValue": "application/json"
+         }
+        },
+        {
+         "key": "output.value",
+         "value": {
+          "stringValue": "{\"messages\": [{\"type\": \"ai\", \"data\": {\"content\": \"\", \"additional_kwargs\": {}, \"response_metadata\": {}, \"type\": \"ai\", \"name\": null, \"id\": \"lc_run--01a24889-959d-7426-b602-eac6ba4d5941-0\", \"tool_calls\": [{\"name\": \"fetch_changelog\", \"args\": {\"url\": \"http://127.0.0.1:9/CHANGELOG.md\"}, \"id\": \"call_1\", \"type\": \"tool_call\"}], \"invalid_tool_calls\": [], \"usage_metadata\": null}}]}"
+         }
+        },
+        {
+         "key": "output.mime_type",
+         "value": {
+          "stringValue": "application/json"
+         }
+        },
+        {
+         "key": "llm.input_messages.0.message.role",
+         "value": {
+          "stringValue": "user"
+         }
+        },
+        {
+         "key": "llm.input_messages.0.message.content",
+         "value": {
+          "stringValue": "Write release notes for v2.3"
+         }
+        },
+        {
+         "key": "metadata",
+         "value": {
+          "stringValue": "{\"ls_integration\": \"langgraph\", \"langgraph_step\": 1, \"langgraph_node\": \"agent\", \"langgraph_triggers\": [\"branch:to:agent\"], \"langgraph_path\": [\"__pregel_pull\", \"agent\"], \"langgraph_checkpoint_ns\": \"agent:9b27753e-1b31-ad34-c9de-a34fb174c412\"}"
+         }
+        },
+        {
+         "key": "openinference.span.kind",
+         "value": {
+          "stringValue": "CHAIN"
+         }
+        }
+       ],
+       "events": [],
+       "status": {
+        "code": 1
+       }
+      },
+      {
+       "traceId": "ec0e0099ae41237caf0c59b5372e328a",
+       "spanId": "fbee5f7f721051ac",
+       "parentSpanId": "31f38ad84e97d60c",
+       "name": "should_continue",
+       "kind": 1,
+       "startTimeUnixNano": "1796513306014895872",
+       "endTimeUnixNano": "1796513306015026176",
+       "attributes": [
+        {
+         "key": "input.value",
+         "value": {
+          "stringValue": "{\"messages\": [{\"type\": \"human\", \"data\": {\"content\": \"Write release notes for v2.3\", \"additional_kwargs\": {}, \"response_metadata\": {}, \"type\": \"human\", \"name\": null, \"id\": \"495047ff-8648-4dea-b5b3-1cb9b7d6cb97\"}}, {\"type\": \"ai\", \"data\": {\"content\": \"\", \"additional_kwargs\": {}, \"response_metadata\": {}, \"type\": \"ai\", \"name\": null, \"id\": \"lc_run--01a24889-959d-7426-b602-eac6ba4d5941-0\", \"tool_calls\": [{\"name\": \"fetch_changelog\", \"args\": {\"url\": \"http://127.0.0.1:9/CHANGELOG.md\"}, \"id\": \"call_1\", \"type\": \"tool_call\"}], \"invalid_tool_calls\": [], \"usage_metadata\": null}}], \"remaining_steps\": 10006}"
+         }
+        },
+        {
+         "key": "input.mime_type",
+         "value": {
+          "stringValue": "application/json"
+         }
+        },
+        {
+         "key": "output.value",
+         "value": {
+          "stringValue": "[\"Send(node='tools', arg={'__type': 'tool_call_with_context', 'tool_call': {'name': 'fetch_changelog', 'args': {'url': 'http://127.0.0.1:9/CHANGELOG.md'}, 'id': 'call_1', 'type': 'tool_call'}, 'state': {'messages': [HumanMessage(content='Write release notes for v2.3', additional_kwargs={}, response_metadata={}, id='495047ff-8648-4dea-b5b3-1cb9b7d6cb97'), AIMessage(content='', additional_kwargs={}, response_metadata={}, id='lc_run--01a24889-959d-7426-b602-eac6ba4d5941-0', tool_calls=[{'name': 'fetch_changelog', 'args': {'url': 'http://127.0.0.1:9/CHANGELOG.md'}, 'id': 'call_1', 'type': 'tool_call'}], invalid_tool_calls=[])], 'remaining_steps': 10006}})\"]"
+         }
+        },
+        {
+         "key": "output.mime_type",
+         "value": {
+          "stringValue": "application/json"
+         }
+        },
+        {
+         "key": "llm.input_messages.0.message.role",
+         "value": {
+          "stringValue": "user"
+         }
+        },
+        {
+         "key": "llm.input_messages.0.message.content",
+         "value": {
+          "stringValue": "Write release notes for v2.3"
+         }
+        },
+        {
+         "key": "metadata",
+         "value": {
+          "stringValue": "{\"ls_integration\": \"langgraph\", \"langgraph_step\": 1, \"langgraph_node\": \"agent\", \"langgraph_triggers\": [\"branch:to:agent\"], \"langgraph_path\": [\"__pregel_pull\", \"agent\"], \"langgraph_checkpoint_ns\": \"agent:9b27753e-1b31-ad34-c9de-a34fb174c412\"}"
+         }
+        },
+        {
+         "key": "openinference.span.kind",
+         "value": {
+          "stringValue": "CHAIN"
+         }
+        }
+       ],
+       "events": [],
+       "status": {
+        "code": 1
+       }
+      },
+      {
+       "traceId": "ec0e0099ae41237caf0c59b5372e328a",
+       "spanId": "31f38ad84e97d60c",
+       "parentSpanId": "0117e0a176b5b1a2",
+       "name": "agent",
+       "kind": 1,
+       "startTimeUnixNano": "1796513306010798080",
+       "endTimeUnixNano": "1796513306015628032",
+       "attributes": [
+        {
+         "key": "input.value",
+         "value": {
+          "stringValue": "{\"messages\": [{\"type\": \"human\", \"data\": {\"content\": \"Write release notes for v2.3\", \"additional_kwargs\": {}, \"response_metadata\": {}, \"type\": \"human\", \"name\": null, \"id\": \"495047ff-8648-4dea-b5b3-1cb9b7d6cb97\"}}], \"remaining_steps\": 10006}"
+         }
+        },
+        {
+         "key": "input.mime_type",
+         "value": {
+          "stringValue": "application/json"
+         }
+        },
+        {
+         "key": "output.value",
+         "value": {
+          "stringValue": "{\"messages\": [{\"type\": \"ai\", \"data\": {\"content\": \"\", \"additional_kwargs\": {}, \"response_metadata\": {}, \"type\": \"ai\", \"name\": null, \"id\": \"lc_run--01a24889-959d-7426-b602-eac6ba4d5941-0\", \"tool_calls\": [{\"name\": \"fetch_changelog\", \"args\": {\"url\": \"http://127.0.0.1:9/CHANGELOG.md\"}, \"id\": \"call_1\", \"type\": \"tool_call\"}], \"invalid_tool_calls\": [], \"usage_metadata\": null}}]}"
+         }
+        },
+        {
+         "key": "output.mime_type",
+         "value": {
+          "stringValue": "application/json"
+         }
+        },
+        {
+         "key": "llm.input_messages.0.message.role",
+         "value": {
+          "stringValue": "user"
+         }
+        },
+        {
+         "key": "llm.input_messages.0.message.content",
+         "value": {
+          "stringValue": "Write release notes for v2.3"
+         }
+        },
+        {
+         "key": "metadata",
+         "value": {
+          "stringValue": "{\"ls_integration\": \"langgraph\", \"langgraph_step\": 1, \"langgraph_node\": \"agent\", \"langgraph_triggers\": [\"branch:to:agent\"], \"langgraph_path\": [\"__pregel_pull\", \"agent\"], \"langgraph_checkpoint_ns\": \"agent:9b27753e-1b31-ad34-c9de-a34fb174c412\"}"
+         }
+        },
+        {
+         "key": "openinference.span.kind",
+         "value": {
+          "stringValue": "AGENT"
+         }
+        }
+       ],
+       "events": [],
+       "status": {
+        "code": 1
+       }
+      },
+      {
+       "traceId": "ec0e0099ae41237caf0c59b5372e328a",
+       "spanId": "c9d8bbb5debfd5d9",
+       "parentSpanId": "d7fd2adddf0f5b88",
+       "name": "fetch_changelog",
+       "kind": 1,
+       "startTimeUnixNano": "1796513306016793856",
+       "endTimeUnixNano": "1796513306018760960",
+       "attributes": [
+        {
+         "key": "input.value",
+         "value": {
+          "stringValue": "http://127.0.0.1:9/CHANGELOG.md"
+         }
+        },
+        {
+         "key": "tool.name",
+         "value": {
+          "stringValue": "fetch_changelog"
+         }
+        },
+        {
+         "key": "tool.description",
+         "value": {
+          "stringValue": "Fetch a changelog over HTTP."
+         }
+        },
+        {
+         "key": "metadata",
+         "value": {
+          "stringValue": "{\"ls_integration\": \"langgraph\", \"langgraph_step\": 2, \"langgraph_node\": \"tools\", \"langgraph_triggers\": [\"__pregel_push\"], \"langgraph_path\": [\"__pregel_push\", 0, false], \"langgraph_checkpoint_ns\": \"tools:caf0b27a-8f43-15ae-1f02-e2c0458bb392\", \"checkpoint_ns\": \"tools:caf0b27a-8f43-15ae-1f02-e2c0458bb392\"}"
+         }
+        },
+        {
+         "key": "openinference.span.kind",
+         "value": {
+          "stringValue": "TOOL"
+         }
+        }
+       ],
+       "events": [
+        {
+         "timeUnixNano": "1796513306018368784",
+         "name": "exception",
+         "attributes": [
+          {
+           "key": "exception.type",
+           "value": {
+            "stringValue": "ConnectionError"
+           }
+          },
+          {
+           "key": "exception.message",
+           "value": {
+            "stringValue": "connection refused: http://127.0.0.1:9/CHANGELOG.md"
+           }
+          },
+          {
+           "key": "exception.stacktrace",
+           "value": {
+            "stringValue": "Traceback (most recent call last):\n  File \"/venv/site-packages/langchain_core/tools/base.py\", line 1099, in run\n    response = context.run(self._run, *tool_args, **tool_kwargs)\n  File \"/venv/site-packages/langchain_core/tools/structured.py\", line 152, in _run\n    return self.func(*args, **kwargs)\n           ~~~~~~~~~^^^^^^^^^^^^^^^^^\n  File \"/work/langgraph_agent.py\", line 23, in fetch_changelog\n    raise ConnectionError(f\"connection refused: {url}\")\nConnectionError: connection refused: http://127.0.0.1:9/CHANGELOG.md\n"
+           }
+          },
+          {
+           "key": "exception.escaped",
+           "value": {
+            "stringValue": "False"
+           }
+          }
+         ]
+        }
+       ],
+       "status": {
+        "code": 2,
+        "message": "ConnectionError('connection refused: http://127.0.0.1:9/CHANGELOG.md')Traceback (most recent call last):\n\n\n  File \"/venv/site-packages/langchain_core/tools/base.py\", line 1099, in run\n    response = context.run(self._run, *tool_args, **tool_kwargs)\n\n\n  File \"/venv/site-packages/langchain_core/tools/structured.py\", line 152, in _run\n    return self.func(*args, **kwargs)\n           ~~~~~~~~~^^^^^^^^^^^^^^^^^\n\n\n  File \"/work/langgraph_agent.py\", line 23, in fetch_changelog\n    raise ConnectionError(f\"connection refused: {url}\")\n\n\nConnectionError: connection refused: http://127.0.0.1:9/CHANGELOG.md"
+       }
+      },
+      {
+       "traceId": "ec0e0099ae41237caf0c59b5372e328a",
+       "spanId": "d7fd2adddf0f5b88",
+       "parentSpanId": "0117e0a176b5b1a2",
+       "name": "tools",
+       "kind": 1,
+       "startTimeUnixNano": "1796513306016112128",
+       "endTimeUnixNano": "1796513306019315968",
+       "attributes": [
+        {
+         "key": "input.value",
+         "value": {
+          "stringValue": "{\"__type\": \"tool_call_with_context\", \"tool_call\": {\"name\": \"fetch_changelog\", \"args\": {\"url\": \"http://127.0.0.1:9/CHANGELOG.md\"}, \"id\": \"call_1\", \"type\": \"tool_call\"}, \"state\": {\"messages\": [{\"type\": \"human\", \"data\": {\"content\": \"Write release notes for v2.3\", \"additional_kwargs\": {}, \"response_metadata\": {}, \"type\": \"human\", \"name\": null, \"id\": \"495047ff-8648-4dea-b5b3-1cb9b7d6cb97\"}}, {\"type\": \"ai\", \"data\": {\"content\": \"\", \"additional_kwargs\": {}, \"response_metadata\": {}, \"type\": \"ai\", \"name\": null, \"id\": \"lc_run--01a24889-959d-7426-b602-eac6ba4d5941-0\", \"tool_calls\": [{\"name\": \"fetch_changelog\", \"args\": {\"url\": \"http://127.0.0.1:9/CHANGELOG.md\"}, \"id\": \"call_1\", \"type\": \"tool_call\"}], \"invalid_tool_calls\": [], \"usage_metadata\": null}}], \"remaining_steps\": 10006}}"
+         }
+        },
+        {
+         "key": "input.mime_type",
+         "value": {
+          "stringValue": "application/json"
+         }
+        },
+        {
+         "key": "output.value",
+         "value": {
+          "stringValue": "{\"messages\": [{\"type\": \"tool\", \"data\": {\"content\": \"Error: ConnectionError('connection refused: http://127.0.0.1:9/CHANGELOG.md')\\n Please fix your mistakes.\", \"additional_kwargs\": {}, \"response_metadata\": {}, \"type\": \"tool\", \"name\": \"fetch_changelog\", \"id\": \"lc_c17e07db-5ea6-4047-8b1d-ebc8f5a4595c\", \"tool_call_id\": \"call_1\", \"artifact\": null, \"status\": \"error\"}}]}"
+         }
+        },
+        {
+         "key": "output.mime_type",
+         "value": {
+          "stringValue": "application/json"
+         }
+        },
+        {
+         "key": "metadata",
+         "value": {
+          "stringValue": "{\"ls_integration\": \"langgraph\", \"langgraph_step\": 2, \"langgraph_node\": \"tools\", \"langgraph_triggers\": [\"__pregel_push\"], \"langgraph_path\": [\"__pregel_push\", 0, false], \"langgraph_checkpoint_ns\": \"tools:caf0b27a-8f43-15ae-1f02-e2c0458bb392\"}"
+         }
+        },
+        {
+         "key": "openinference.span.kind",
+         "value": {
+          "stringValue": "CHAIN"
+         }
+        }
+       ],
+       "events": [],
+       "status": {
+        "code": 1
+       }
+      },
+      {
+       "traceId": "ec0e0099ae41237caf0c59b5372e328a",
+       "spanId": "dc9c1d72f6c14978",
+       "parentSpanId": "d1a5dd649a7cf1a9",
+       "name": "Prompt",
+       "kind": 1,
+       "startTimeUnixNano": "1796513306020129024",
+       "endTimeUnixNano": "1796513306020210944",
+       "attributes": [
+        {
+         "key": "input.value",
+         "value": {
+          "stringValue": "{\"messages\": [{\"type\": \"human\", \"data\": {\"content\": \"Write release notes for v2.3\", \"additional_kwargs\": {}, \"response_metadata\": {}, \"type\": \"human\", \"name\": null, \"id\": \"495047ff-8648-4dea-b5b3-1cb9b7d6cb97\"}}, {\"type\": \"ai\", \"data\": {\"content\": \"\", \"additional_kwargs\": {}, \"response_metadata\": {}, \"type\": \"ai\", \"name\": null, \"id\": \"lc_run--01a24889-959d-7426-b602-eac6ba4d5941-0\", \"tool_calls\": [{\"name\": \"fetch_changelog\", \"args\": {\"url\": \"http://127.0.0.1:9/CHANGELOG.md\"}, \"id\": \"call_1\", \"type\": \"tool_call\"}], \"invalid_tool_calls\": [], \"usage_metadata\": null}}, {\"type\": \"tool\", \"data\": {\"content\": \"Error: ConnectionError('connection refused: http://127.0.0.1:9/CHANGELOG.md')\\n Please fix your mistakes.\", \"additional_kwargs\": {}, \"response_metadata\": {}, \"type\": \"tool\", \"name\": \"fetch_changelog\", \"id\": \"lc_c17e07db-5ea6-4047-8b1d-ebc8f5a4595c\", \"tool_call_id\": \"call_1\", \"artifact\": null, \"status\": \"error\"}}], \"remaining_steps\": 10004}"
+         }
+        },
+        {
+         "key": "input.mime_type",
+         "value": {
+          "stringValue": "application/json"
+         }
+        },
+        {
+         "key": "output.value",
+         "value": {
+          "stringValue": "[{\"type\": \"human\", \"data\": {\"content\": \"Write release notes for v2.3\", \"additional_kwargs\": {}, \"response_metadata\": {}, \"type\": \"human\", \"name\": null, \"id\": \"495047ff-8648-4dea-b5b3-1cb9b7d6cb97\"}}, {\"type\": \"ai\", \"data\": {\"content\": \"\", \"additional_kwargs\": {}, \"response_metadata\": {}, \"type\": \"ai\", \"name\": null, \"id\": \"lc_run--01a24889-959d-7426-b602-eac6ba4d5941-0\", \"tool_calls\": [{\"name\": \"fetch_changelog\", \"args\": {\"url\": \"http://127.0.0.1:9/CHANGELOG.md\"}, \"id\": \"call_1\", \"type\": \"tool_call\"}], \"invalid_tool_calls\": [], \"usage_metadata\": null}}, {\"type\": \"tool\", \"data\": {\"content\": \"Error: ConnectionError('connection refused: http://127.0.0.1:9/CHANGELOG.md')\\n Please fix your mistakes.\", \"additional_kwargs\": {}, \"response_metadata\": {}, \"type\": \"tool\", \"name\": \"fetch_changelog\", \"id\": \"lc_c17e07db-5ea6-4047-8b1d-ebc8f5a4595c\", \"tool_call_id\": \"call_1\", \"artifact\": null, \"status\": \"error\"}}]"
+         }
+        },
+        {
+         "key": "output.mime_type",
+         "value": {
+          "stringValue": "application/json"
+         }
+        },
+        {
+         "key": "llm.input_messages.0.message.role",
+         "value": {
+          "stringValue": "user"
+         }
+        },
+        {
+         "key": "llm.input_messages.0.message.content",
+         "value": {
+          "stringValue": "Write release notes for v2.3"
+         }
+        },
+        {
+         "key": "metadata",
+         "value": {
+          "stringValue": "{\"ls_integration\": \"langgraph\", \"langgraph_step\": 3, \"langgraph_node\": \"agent\", \"langgraph_triggers\": [\"branch:to:agent\"], \"langgraph_path\": [\"__pregel_pull\", \"agent\"], \"langgraph_checkpoint_ns\": \"agent:a07fe508-9163-59d7-8770-a3ebdeb0fc27\", \"checkpoint_ns\": \"agent:a07fe508-9163-59d7-8770-a3ebdeb0fc27\"}"
+         }
+        },
+        {
+         "key": "openinference.span.kind",
+         "value": {
+          "stringValue": "CHAIN"
+         }
+        }
+       ],
+       "events": [],
+       "status": {
+        "code": 1
+       }
+      },
+      {
+       "traceId": "ec0e0099ae41237caf0c59b5372e328a",
+       "spanId": "e42017b1d8e80497",
+       "parentSpanId": "d1a5dd649a7cf1a9",
+       "name": "Scripted",
+       "kind": 1,
+       "startTimeUnixNano": "1796513306020566016",
+       "endTimeUnixNano": "1796513306020865792",
+       "attributes": [
+        {
+         "key": "input.value",
+         "value": {
+          "stringValue": "{\"messages\": [[{\"lc\": 1, \"type\": \"constructor\", \"id\": [\"langchain\", \"schema\", \"messages\", \"HumanMessage\"], \"kwargs\": {\"content\": \"Write release notes for v2.3\", \"type\": \"human\", \"id\": \"495047ff-8648-4dea-b5b3-1cb9b7d6cb97\"}}, {\"lc\": 1, \"type\": \"constructor\", \"id\": [\"langchain\", \"schema\", \"messages\", \"AIMessage\"], \"kwargs\": {\"content\": \"\", \"type\": \"ai\", \"id\": \"lc_run--01a24889-959d-7426-b602-eac6ba4d5941-0\", \"tool_calls\": [{\"name\": \"fetch_changelog\", \"args\": {\"url\": \"http://127.0.0.1:9/CHANGELOG.md\"}, \"id\": \"call_1\", \"type\": \"tool_call\"}], \"invalid_tool_calls\": []}}, {\"lc\": 1, \"type\": \"constructor\", \"id\": [\"langchain\", \"schema\", \"messages\", \"ToolMessage\"], \"kwargs\": {\"content\": \"Error: ConnectionError('connection refused: http://127.0.0.1:9/CHANGELOG.md')\\n Please fix your mistakes.\", \"type\": \"tool\", \"name\": \"fetch_changelog\", \"id\": \"lc_c17e07db-5ea6-4047-8b1d-ebc8f5a4595c\", \"tool_call_id\": \"call_1\", \"status\": \"error\"}}]]}"
+         }
+        },
+        {
+         "key": "input.mime_type",
+         "value": {
+          "stringValue": "application/json"
+         }
+        },
+        {
+         "key": "output.value",
+         "value": {
+          "stringValue": "{\"generations\": [[{\"text\": \"\", \"generation_info\": null, \"type\": \"ChatGeneration\", \"message\": {\"lc\": 1, \"type\": \"constructor\", \"id\": [\"langchain\", \"schema\", \"messages\", \"AIMessage\"], \"kwargs\": {\"content\": \"\", \"type\": \"ai\", \"id\": \"lc_run--01a24889-95a4-7477-b1f0-8ac6bf5cf09e-0\", \"tool_calls\": [{\"name\": \"fetch_changelog\", \"args\": {\"url\": \"http://127.0.0.1:9/CHANGELOG.md\"}, \"id\": \"call_2\", \"type\": \"tool_call\"}], \"invalid_tool_calls\": []}}}]], \"llm_output\": null, \"run\": null, \"type\": \"LLMResult\"}"
+         }
+        },
+        {
+         "key": "output.mime_type",
+         "value": {
+          "stringValue": "application/json"
+         }
+        },
+        {
+         "key": "llm.input_messages.0.message.role",
+         "value": {
+          "stringValue": "user"
+         }
+        },
+        {
+         "key": "llm.input_messages.0.message.content",
+         "value": {
+          "stringValue": "Write release notes for v2.3"
+         }
+        },
+        {
+         "key": "llm.input_messages.1.message.role",
+         "value": {
+          "stringValue": "assistant"
+         }
+        },
+        {
+         "key": "llm.input_messages.1.message.tool_calls.0.tool_call.id",
+         "value": {
+          "stringValue": "call_1"
+         }
+        },
+        {
+         "key": "llm.input_messages.1.message.tool_calls.0.tool_call.function.name",
+         "value": {
+          "stringValue": "fetch_changelog"
+         }
+        },
+        {
+         "key": "llm.input_messages.1.message.tool_calls.0.tool_call.function.arguments",
+         "value": {
+          "stringValue": "{\"url\": \"http://127.0.0.1:9/CHANGELOG.md\"}"
+         }
+        },
+        {
+         "key": "llm.input_messages.2.message.role",
+         "value": {
+          "stringValue": "tool"
+         }
+        },
+        {
+         "key": "llm.input_messages.2.message.content",
+         "value": {
+          "stringValue": "Error: ConnectionError('connection refused: http://127.0.0.1:9/CHANGELOG.md')\n Please fix your mistakes."
+         }
+        },
+        {
+         "key": "llm.input_messages.2.message.tool_call_id",
+         "value": {
+          "stringValue": "call_1"
+         }
+        },
+        {
+         "key": "llm.input_messages.2.message.name",
+         "value": {
+          "stringValue": "fetch_changelog"
+         }
+        },
+        {
+         "key": "llm.output_messages.0.message.role",
+         "value": {
+          "stringValue": "assistant"
+         }
+        },
+        {
+         "key": "llm.output_messages.0.message.tool_calls.0.tool_call.id",
+         "value": {
+          "stringValue": "call_2"
+         }
+        },
+        {
+         "key": "llm.output_messages.0.message.tool_calls.0.tool_call.function.name",
+         "value": {
+          "stringValue": "fetch_changelog"
+         }
+        },
+        {
+         "key": "llm.output_messages.0.message.tool_calls.0.tool_call.function.arguments",
+         "value": {
+          "stringValue": "{\"url\": \"http://127.0.0.1:9/CHANGELOG.md\"}"
+         }
+        },
+        {
+         "key": "llm.invocation_parameters",
+         "value": {
+          "stringValue": "{\"_type\": \"fake-messages-list-chat-model\", \"stop\": null}"
+         }
+        },
+        {
+         "key": "llm.provider",
+         "value": {
+          "stringValue": "scripted"
+         }
+        },
+        {
+         "key": "metadata",
+         "value": {
+          "stringValue": "{\"ls_integration\": \"langchain_chat_model\", \"langgraph_step\": 3, \"langgraph_node\": \"agent\", \"langgraph_triggers\": [\"branch:to:agent\"], \"langgraph_path\": [\"__pregel_pull\", \"agent\"], \"langgraph_checkpoint_ns\": \"agent:a07fe508-9163-59d7-8770-a3ebdeb0fc27\", \"checkpoint_ns\": \"agent:a07fe508-9163-59d7-8770-a3ebdeb0fc27\", \"ls_provider\": \"scripted\", \"ls_model_type\": \"chat\", \"lc_versions\": {\"langchain-core\": \"1.9.1\"}}"
+         }
+        },
+        {
+         "key": "openinference.span.kind",
+         "value": {
+          "stringValue": "LLM"
+         }
+        }
+       ],
+       "events": [],
+       "status": {
+        "code": 1
+       }
+      },
+      {
+       "traceId": "ec0e0099ae41237caf0c59b5372e328a",
+       "spanId": "d1a5dd649a7cf1a9",
+       "parentSpanId": "e4362463ed527772",
+       "name": "RunnableSequence",
+       "kind": 1,
+       "startTimeUnixNano": "1796513306020022016",
+       "endTimeUnixNano": "1796513306021111040",
+       "attributes": [
+        {
+         "key": "input.value",
+         "value": {
+          "stringValue": "{\"messages\": [{\"type\": \"human\", \"data\": {\"content\": \"Write release notes for v2.3\", \"additional_kwargs\": {}, \"response_metadata\": {}, \"type\": \"human\", \"name\": null, \"id\": \"495047ff-8648-4dea-b5b3-1cb9b7d6cb97\"}}, {\"type\": \"ai\", \"data\": {\"content\": \"\", \"additional_kwargs\": {}, \"response_metadata\": {}, \"type\": \"ai\", \"name\": null, \"id\": \"lc_run--01a24889-959d-7426-b602-eac6ba4d5941-0\", \"tool_calls\": [{\"name\": \"fetch_changelog\", \"args\": {\"url\": \"http://127.0.0.1:9/CHANGELOG.md\"}, \"id\": \"call_1\", \"type\": \"tool_call\"}], \"invalid_tool_calls\": [], \"usage_metadata\": null}}, {\"type\": \"tool\", \"data\": {\"content\": \"Error: ConnectionError('connection refused: http://127.0.0.1:9/CHANGELOG.md')\\n Please fix your mistakes.\", \"additional_kwargs\": {}, \"response_metadata\": {}, \"type\": \"tool\", \"name\": \"fetch_changelog\", \"id\": \"lc_c17e07db-5ea6-4047-8b1d-ebc8f5a4595c\", \"tool_call_id\": \"call_1\", \"artifact\": null, \"status\": \"error\"}}], \"remaining_steps\": 10004}"
+         }
+        },
+        {
+         "key": "input.mime_type",
+         "value": {
+          "stringValue": "application/json"
+         }
+        },
+        {
+         "key": "output.value",
+         "value": {
+          "stringValue": "{\"type\": \"ai\", \"data\": {\"content\": \"\", \"additional_kwargs\": {}, \"response_metadata\": {}, \"type\": \"ai\", \"name\": null, \"id\": \"lc_run--01a24889-95a4-7477-b1f0-8ac6bf5cf09e-0\", \"tool_calls\": [{\"name\": \"fetch_changelog\", \"args\": {\"url\": \"http://127.0.0.1:9/CHANGELOG.md\"}, \"id\": \"call_2\", \"type\": \"tool_call\"}], \"invalid_tool_calls\": [], \"usage_metadata\": null}}"
+         }
+        },
+        {
+         "key": "output.mime_type",
+         "value": {
+          "stringValue": "application/json"
+         }
+        },
+        {
+         "key": "llm.input_messages.0.message.role",
+         "value": {
+          "stringValue": "user"
+         }
+        },
+        {
+         "key": "llm.input_messages.0.message.content",
+         "value": {
+          "stringValue": "Write release notes for v2.3"
+         }
+        },
+        {
+         "key": "metadata",
+         "value": {
+          "stringValue": "{\"ls_integration\": \"langgraph\", \"langgraph_step\": 3, \"langgraph_node\": \"agent\", \"langgraph_triggers\": [\"branch:to:agent\"], \"langgraph_path\": [\"__pregel_pull\", \"agent\"], \"langgraph_checkpoint_ns\": \"agent:a07fe508-9163-59d7-8770-a3ebdeb0fc27\", \"checkpoint_ns\": \"agent:a07fe508-9163-59d7-8770-a3ebdeb0fc27\"}"
+         }
+        },
+        {
+         "key": "openinference.span.kind",
+         "value": {
+          "stringValue": "CHAIN"
+         }
+        }
+       ],
+       "events": [],
+       "status": {
+        "code": 1
+       }
+      },
+      {
+       "traceId": "ec0e0099ae41237caf0c59b5372e328a",
+       "spanId": "ae35252bb6a545b2",
+       "parentSpanId": "e4362463ed527772",
+       "name": "call_model",
+       "kind": 1,
+       "startTimeUnixNano": "1796513306019887872",
+       "endTimeUnixNano": "1796513306021261056",
+       "attributes": [
+        {
+         "key": "input.value",
+         "value": {
+          "stringValue": "{\"messages\": [{\"type\": \"human\", \"data\": {\"content\": \"Write release notes for v2.3\", \"additional_kwargs\": {}, \"response_metadata\": {}, \"type\": \"human\", \"name\": null, \"id\": \"495047ff-8648-4dea-b5b3-1cb9b7d6cb97\"}}, {\"type\": \"ai\", \"data\": {\"content\": \"\", \"additional_kwargs\": {}, \"response_metadata\": {}, \"type\": \"ai\", \"name\": null, \"id\": \"lc_run--01a24889-959d-7426-b602-eac6ba4d5941-0\", \"tool_calls\": [{\"name\": \"fetch_changelog\", \"args\": {\"url\": \"http://127.0.0.1:9/CHANGELOG.md\"}, \"id\": \"call_1\", \"type\": \"tool_call\"}], \"invalid_tool_calls\": [], \"usage_metadata\": null}}, {\"type\": \"tool\", \"data\": {\"content\": \"Error: ConnectionError('connection refused: http://127.0.0.1:9/CHANGELOG.md')\\n Please fix your mistakes.\", \"additional_kwargs\": {}, \"response_metadata\": {}, \"type\": \"tool\", \"name\": \"fetch_changelog\", \"id\": \"lc_c17e07db-5ea6-4047-8b1d-ebc8f5a4595c\", \"tool_call_id\": \"call_1\", \"artifact\": null, \"status\": \"error\"}}], \"remaining_steps\": 10004}"
+         }
+        },
+        {
+         "key": "input.mime_type",
+         "value": {
+          "stringValue": "application/json"
+         }
+        },
+        {
+         "key": "output.value",
+         "value": {
+          "stringValue": "{\"messages\": [{\"type\": \"ai\", \"data\": {\"content\": \"\", \"additional_kwargs\": {}, \"response_metadata\": {}, \"type\": \"ai\", \"name\": null, \"id\": \"lc_run--01a24889-95a4-7477-b1f0-8ac6bf5cf09e-0\", \"tool_calls\": [{\"name\": \"fetch_changelog\", \"args\": {\"url\": \"http://127.0.0.1:9/CHANGELOG.md\"}, \"id\": \"call_2\", \"type\": \"tool_call\"}], \"invalid_tool_calls\": [], \"usage_metadata\": null}}]}"
+         }
+        },
+        {
+         "key": "output.mime_type",
+         "value": {
+          "stringValue": "application/json"
+         }
+        },
+        {
+         "key": "llm.input_messages.0.message.role",
+         "value": {
+          "stringValue": "user"
+         }
+        },
+        {
+         "key": "llm.input_messages.0.message.content",
+         "value": {
+          "stringValue": "Write release notes for v2.3"
+         }
+        },
+        {
+         "key": "metadata",
+         "value": {
+          "stringValue": "{\"ls_integration\": \"langgraph\", \"langgraph_step\": 3, \"langgraph_node\": \"agent\", \"langgraph_triggers\": [\"branch:to:agent\"], \"langgraph_path\": [\"__pregel_pull\", \"agent\"], \"langgraph_checkpoint_ns\": \"agent:a07fe508-9163-59d7-8770-a3ebdeb0fc27\"}"
+         }
+        },
+        {
+         "key": "openinference.span.kind",
+         "value": {
+          "stringValue": "CHAIN"
+         }
+        }
+       ],
+       "events": [],
+       "status": {
+        "code": 1
+       }
+      },
+      {
+       "traceId": "ec0e0099ae41237caf0c59b5372e328a",
+       "spanId": "619516f0a35a09da",
+       "parentSpanId": "e4362463ed527772",
+       "name": "should_continue",
+       "kind": 1,
+       "startTimeUnixNano": "1796513306021500160",
+       "endTimeUnixNano": "1796513306021626112",
+       "attributes": [
+        {
+         "key": "input.value",
+         "value": {
+          "stringValue": "{\"messages\": [{\"type\": \"human\", \"data\": {\"content\": \"Write release notes for v2.3\", \"additional_kwargs\": {}, \"response_metadata\": {}, \"type\": \"human\", \"name\": null, \"id\": \"495047ff-8648-4dea-b5b3-1cb9b7d6cb97\"}}, {\"type\": \"ai\", \"data\": {\"content\": \"\", \"additional_kwargs\": {}, \"response_metadata\": {}, \"type\": \"ai\", \"name\": null, \"id\": \"lc_run--01a24889-959d-7426-b602-eac6ba4d5941-0\", \"tool_calls\": [{\"name\": \"fetch_changelog\", \"args\": {\"url\": \"http://127.0.0.1:9/CHANGELOG.md\"}, \"id\": \"call_1\", \"type\": \"tool_call\"}], \"invalid_tool_calls\": [], \"usage_metadata\": null}}, {\"type\": \"tool\", \"data\": {\"content\": \"Error: ConnectionError('connection refused: http://127.0.0.1:9/CHANGELOG.md')\\n Please fix your mistakes.\", \"additional_kwargs\": {}, \"response_metadata\": {}, \"type\": \"tool\", \"name\": \"fetch_changelog\", \"id\": \"lc_c17e07db-5ea6-4047-8b1d-ebc8f5a4595c\", \"tool_call_id\": \"call_1\", \"artifact\": null, \"status\": \"error\"}}, {\"type\": \"ai\", \"data\": {\"content\": \"\", \"additional_kwargs\": {}, \"response_metadata\": {}, \"type\": \"ai\", \"name\": null, \"id\": \"lc_run--01a24889-95a4-7477-b1f0-8ac6bf5cf09e-0\", \"tool_calls\": [{\"name\": \"fetch_changelog\", \"args\": {\"url\": \"http://127.0.0.1:9/CHANGELOG.md\"}, \"id\": \"call_2\", \"type\": \"tool_call\"}], \"invalid_tool_calls\": [], \"usage_metadata\": null}}], \"remaining_steps\": 10004}"
+         }
+        },
+        {
+         "key": "input.mime_type",
+         "value": {
+          "stringValue": "application/json"
+         }
+        },
+        {
+         "key": "output.value",
+         "value": {
+          "stringValue": "[\"Send(node='tools', arg={'__type': 'tool_call_with_context', 'tool_call': {'name': 'fetch_changelog', 'args': {'url': 'http://127.0.0.1:9/CHANGELOG.md'}, 'id': 'call_2', 'type': 'tool_call'}, 'state': {'messages': [HumanMessage(content='Write release notes for v2.3', additional_kwargs={}, response_metadata={}, id='495047ff-8648-4dea-b5b3-1cb9b7d6cb97'), AIMessage(content='', additional_kwargs={}, response_metadata={}, id='lc_run--01a24889-959d-7426-b602-eac6ba4d5941-0', tool_calls=[{'name': 'fetch_changelog', 'args': {'url': 'http://127.0.0.1:9/CHANGELOG.md'}, 'id': 'call_1', 'type': 'tool_call'}], invalid_tool_calls=[]), ToolMessage(content=\\\"Error: ConnectionError('connection refused: http://127.0.0.1:9/CHANGELOG.md')\\\\n Please fix your mistakes.\\\", name='fetch_changelog', id='lc_c17e07db-5ea6-4047-8b1d-ebc8f5a4595c', tool_call_id='call_1', status='error'), AIMessage(content='', additional_kwargs={}, response_metadata={}, id='lc_run--01a24889-95a4-7477-b1f0-8ac6bf5cf09e-0', tool_calls=[{'name': 'fetch_changelog', 'args': {'url': 'http://127.0.0.1:9/CHANGELOG.md'}, 'id': 'call_2', 'type': 'tool_call'}], invalid_tool_calls=[])], 'remaining_steps': 10004}})\"]"
+         }
+        },
+        {
+         "key": "output.mime_type",
+         "value": {
+          "stringValue": "application/json"
+         }
+        },
+        {
+         "key": "llm.input_messages.0.message.role",
+         "value": {
+          "stringValue": "user"
+         }
+        },
+        {
+         "key": "llm.input_messages.0.message.content",
+         "value": {
+          "stringValue": "Write release notes for v2.3"
+         }
+        },
+        {
+         "key": "metadata",
+         "value": {
+          "stringValue": "{\"ls_integration\": \"langgraph\", \"langgraph_step\": 3, \"langgraph_node\": \"agent\", \"langgraph_triggers\": [\"branch:to:agent\"], \"langgraph_path\": [\"__pregel_pull\", \"agent\"], \"langgraph_checkpoint_ns\": \"agent:a07fe508-9163-59d7-8770-a3ebdeb0fc27\"}"
+         }
+        },
+        {
+         "key": "openinference.span.kind",
+         "value": {
+          "stringValue": "CHAIN"
+         }
+        }
+       ],
+       "events": [],
+       "status": {
+        "code": 1
+       }
+      },
+      {
+       "traceId": "ec0e0099ae41237caf0c59b5372e328a",
+       "spanId": "e4362463ed527772",
+       "parentSpanId": "0117e0a176b5b1a2",
+       "name": "agent",
+       "kind": 1,
+       "startTimeUnixNano": "1796513306019741952",
+       "endTimeUnixNano": "1796513306022391040",
+       "attributes": [
+        {
+         "key": "input.value",
+         "value": {
+          "stringValue": "{\"messages\": [{\"type\": \"human\", \"data\": {\"content\": \"Write release notes for v2.3\", \"additional_kwargs\": {}, \"response_metadata\": {}, \"type\": \"human\", \"name\": null, \"id\": \"495047ff-8648-4dea-b5b3-1cb9b7d6cb97\"}}, {\"type\": \"ai\", \"data\": {\"content\": \"\", \"additional_kwargs\": {}, \"response_metadata\": {}, \"type\": \"ai\", \"name\": null, \"id\": \"lc_run--01a24889-959d-7426-b602-eac6ba4d5941-0\", \"tool_calls\": [{\"name\": \"fetch_changelog\", \"args\": {\"url\": \"http://127.0.0.1:9/CHANGELOG.md\"}, \"id\": \"call_1\", \"type\": \"tool_call\"}], \"invalid_tool_calls\": [], \"usage_metadata\": null}}, {\"type\": \"tool\", \"data\": {\"content\": \"Error: ConnectionError('connection refused: http://127.0.0.1:9/CHANGELOG.md')\\n Please fix your mistakes.\", \"additional_kwargs\": {}, \"response_metadata\": {}, \"type\": \"tool\", \"name\": \"fetch_changelog\", \"id\": \"lc_c17e07db-5ea6-4047-8b1d-ebc8f5a4595c\", \"tool_call_id\": \"call_1\", \"artifact\": null, \"status\": \"error\"}}], \"remaining_steps\": 10004}"
+         }
+        },
+        {
+         "key": "input.mime_type",
+         "value": {
+          "stringValue": "application/json"
+         }
+        },
+        {
+         "key": "output.value",
+         "value": {
+          "stringValue": "{\"messages\": [{\"type\": \"ai\", \"data\": {\"content\": \"\", \"additional_kwargs\": {}, \"response_metadata\": {}, \"type\": \"ai\", \"name\": null, \"id\": \"lc_run--01a24889-95a4-7477-b1f0-8ac6bf5cf09e-0\", \"tool_calls\": [{\"name\": \"fetch_changelog\", \"args\": {\"url\": \"http://127.0.0.1:9/CHANGELOG.md\"}, \"id\": \"call_2\", \"type\": \"tool_call\"}], \"invalid_tool_calls\": [], \"usage_metadata\": null}}]}"
+         }
+        },
+        {
+         "key": "output.mime_type",
+         "value": {
+          "stringValue": "application/json"
+         }
+        },
+        {
+         "key": "llm.input_messages.0.message.role",
+         "value": {
+          "stringValue": "user"
+         }
+        },
+        {
+         "key": "llm.input_messages.0.message.content",
+         "value": {
+          "stringValue": "Write release notes for v2.3"
+         }
+        },
+        {
+         "key": "metadata",
+         "value": {
+          "stringValue": "{\"ls_integration\": \"langgraph\", \"langgraph_step\": 3, \"langgraph_node\": \"agent\", \"langgraph_triggers\": [\"branch:to:agent\"], \"langgraph_path\": [\"__pregel_pull\", \"agent\"], \"langgraph_checkpoint_ns\": \"agent:a07fe508-9163-59d7-8770-a3ebdeb0fc27\"}"
+         }
+        },
+        {
+         "key": "openinference.span.kind",
+         "value": {
+          "stringValue": "AGENT"
+         }
+        }
+       ],
+       "events": [],
+       "status": {
+        "code": 1
+       }
+      },
+      {
+       "traceId": "ec0e0099ae41237caf0c59b5372e328a",
+       "spanId": "b4001825d98a4de2",
+       "parentSpanId": "528b0f8c51b1bc2e",
+       "name": "fetch_changelog",
+       "kind": 1,
+       "startTimeUnixNano": "1796513306023323904",
+       "endTimeUnixNano": "1796513306024621056",
+       "attributes": [
+        {
+         "key": "input.value",
+         "value": {
+          "stringValue": "http://127.0.0.1:9/CHANGELOG.md"
+         }
+        },
+        {
+         "key": "tool.name",
+         "value": {
+          "stringValue": "fetch_changelog"
+         }
+        },
+        {
+         "key": "tool.description",
+         "value": {
+          "stringValue": "Fetch a changelog over HTTP."
+         }
+        },
+        {
+         "key": "metadata",
+         "value": {
+          "stringValue": "{\"ls_integration\": \"langgraph\", \"langgraph_step\": 4, \"langgraph_node\": \"tools\", \"langgraph_triggers\": [\"__pregel_push\"], \"langgraph_path\": [\"__pregel_push\", 0, false], \"langgraph_checkpoint_ns\": \"tools:18b626c5-b0cd-c1c9-483b-1e551cb5ff96\", \"checkpoint_ns\": \"tools:18b626c5-b0cd-c1c9-483b-1e551cb5ff96\"}"
+         }
+        },
+        {
+         "key": "openinference.span.kind",
+         "value": {
+          "stringValue": "TOOL"
+         }
+        }
+       ],
+       "events": [
+        {
+         "timeUnixNano": "1796513306024276682",
+         "name": "exception",
+         "attributes": [
+          {
+           "key": "exception.type",
+           "value": {
+            "stringValue": "ConnectionError"
+           }
+          },
+          {
+           "key": "exception.message",
+           "value": {
+            "stringValue": "connection refused: http://127.0.0.1:9/CHANGELOG.md"
+           }
+          },
+          {
+           "key": "exception.stacktrace",
+           "value": {
+            "stringValue": "Traceback (most recent call last):\n  File \"/venv/site-packages/langchain_core/tools/base.py\", line 1099, in run\n    response = context.run(self._run, *tool_args, **tool_kwargs)\n  File \"/venv/site-packages/langchain_core/tools/structured.py\", line 152, in _run\n    return self.func(*args, **kwargs)\n           ~~~~~~~~~^^^^^^^^^^^^^^^^^\n  File \"/work/langgraph_agent.py\", line 23, in fetch_changelog\n    raise ConnectionError(f\"connection refused: {url}\")\nConnectionError: connection refused: http://127.0.0.1:9/CHANGELOG.md\n"
+           }
+          },
+          {
+           "key": "exception.escaped",
+           "value": {
+            "stringValue": "False"
+           }
+          }
+         ]
+        }
+       ],
+       "status": {
+        "code": 2,
+        "message": "ConnectionError('connection refused: http://127.0.0.1:9/CHANGELOG.md')Traceback (most recent call last):\n\n\n  File \"/venv/site-packages/langchain_core/tools/base.py\", line 1099, in run\n    response = context.run(self._run, *tool_args, **tool_kwargs)\n\n\n  File \"/venv/site-packages/langchain_core/tools/structured.py\", line 152, in _run\n    return self.func(*args, **kwargs)\n           ~~~~~~~~~^^^^^^^^^^^^^^^^^\n\n\n  File \"/work/langgraph_agent.py\", line 23, in fetch_changelog\n    raise ConnectionError(f\"connection refused: {url}\")\n\n\nConnectionError: connection refused: http://127.0.0.1:9/CHANGELOG.md"
+       }
+      },
+      {
+       "traceId": "ec0e0099ae41237caf0c59b5372e328a",
+       "spanId": "528b0f8c51b1bc2e",
+       "parentSpanId": "0117e0a176b5b1a2",
+       "name": "tools",
+       "kind": 1,
+       "startTimeUnixNano": "1796513306022820864",
+       "endTimeUnixNano": "1796513306025036032",
+       "attributes": [
+        {
+         "key": "input.value",
+         "value": {
+          "stringValue": "{\"__type\": \"tool_call_with_context\", \"tool_call\": {\"name\": \"fetch_changelog\", \"args\": {\"url\": \"http://127.0.0.1:9/CHANGELOG.md\"}, \"id\": \"call_2\", \"type\": \"tool_call\"}, \"state\": {\"messages\": [{\"type\": \"human\", \"data\": {\"content\": \"Write release notes for v2.3\", \"additional_kwargs\": {}, \"response_metadata\": {}, \"type\": \"human\", \"name\": null, \"id\": \"495047ff-8648-4dea-b5b3-1cb9b7d6cb97\"}}, {\"type\": \"ai\", \"data\": {\"content\": \"\", \"additional_kwargs\": {}, \"response_metadata\": {}, \"type\": \"ai\", \"name\": null, \"id\": \"lc_run--01a24889-959d-7426-b602-eac6ba4d5941-0\", \"tool_calls\": [{\"name\": \"fetch_changelog\", \"args\": {\"url\": \"http://127.0.0.1:9/CHANGELOG.md\"}, \"id\": \"call_1\", \"type\": \"tool_call\"}], \"invalid_tool_calls\": [], \"usage_metadata\": null}}, {\"type\": \"tool\", \"data\": {\"content\": \"Error: ConnectionError('connection refused: http://127.0.0.1:9/CHANGELOG.md')\\n Please fix your mistakes.\", \"additional_kwargs\": {}, \"response_metadata\": {}, \"type\": \"tool\", \"name\": \"fetch_changelog\", \"id\": \"lc_c17e07db-5ea6-4047-8b1d-ebc8f5a4595c\", \"tool_call_id\": \"call_1\", \"artifact\": null, \"status\": \"error\"}}, {\"type\": \"ai\", \"data\": {\"content\": \"\", \"additional_kwargs\": {}, \"response_metadata\": {}, \"type\": \"ai\", \"name\": null, \"id\": \"lc_run--01a24889-95a4-7477-b1f0-8ac6bf5cf09e-0\", \"tool_calls\": [{\"name\": \"fetch_changelog\", \"args\": {\"url\": \"http://127.0.0.1:9/CHANGELOG.md\"}, \"id\": \"call_2\", \"type\": \"tool_call\"}], \"invalid_tool_calls\": [], \"usage_metadata\": null}}], \"remaining_steps\": 10004}}"
+         }
+        },
+        {
+         "key": "input.mime_type",
+         "value": {
+          "stringValue": "application/json"
+         }
+        },
+        {
+         "key": "output.value",
+         "value": {
+          "stringValue": "{\"messages\": [{\"type\": \"tool\", \"data\": {\"content\": \"Error: ConnectionError('connection refused: http://127.0.0.1:9/CHANGELOG.md')\\n Please fix your mistakes.\", \"additional_kwargs\": {}, \"response_metadata\": {}, \"type\": \"tool\", \"name\": \"fetch_changelog\", \"id\": \"lc_04ad2942-2649-450d-a2f3-5b377c0dde18\", \"tool_call_id\": \"call_2\", \"artifact\": null, \"status\": \"error\"}}]}"
+         }
+        },
+        {
+         "key": "output.mime_type",
+         "value": {
+          "stringValue": "application/json"
+         }
+        },
+        {
+         "key": "metadata",
+         "value": {
+          "stringValue": "{\"ls_integration\": \"langgraph\", \"langgraph_step\": 4, \"langgraph_node\": \"tools\", \"langgraph_triggers\": [\"__pregel_push\"], \"langgraph_path\": [\"__pregel_push\", 0, false], \"langgraph_checkpoint_ns\": \"tools:18b626c5-b0cd-c1c9-483b-1e551cb5ff96\"}"
+         }
+        },
+        {
+         "key": "openinference.span.kind",
+         "value": {
+          "stringValue": "CHAIN"
+         }
+        }
+       ],
+       "events": [],
+       "status": {
+        "code": 1
+       }
+      },
+      {
+       "traceId": "ec0e0099ae41237caf0c59b5372e328a",
+       "spanId": "8faea7fbeb1cdbaf",
+       "parentSpanId": "fabe9f6133e597b4",
+       "name": "Prompt",
+       "kind": 1,
+       "startTimeUnixNano": "1796513306025829120",
+       "endTimeUnixNano": "1796513306025912064",
+       "attributes": [
+        {
+         "key": "input.value",
+         "value": {
+          "stringValue": "{\"messages\": [{\"type\": \"human\", \"data\": {\"content\": \"Write release notes for v2.3\", \"additional_kwargs\": {}, \"response_metadata\": {}, \"type\": \"human\", \"name\": null, \"id\": \"495047ff-8648-4dea-b5b3-1cb9b7d6cb97\"}}, {\"type\": \"ai\", \"data\": {\"content\": \"\", \"additional_kwargs\": {}, \"response_metadata\": {}, \"type\": \"ai\", \"name\": null, \"id\": \"lc_run--01a24889-959d-7426-b602-eac6ba4d5941-0\", \"tool_calls\": [{\"name\": \"fetch_changelog\", \"args\": {\"url\": \"http://127.0.0.1:9/CHANGELOG.md\"}, \"id\": \"call_1\", \"type\": \"tool_call\"}], \"invalid_tool_calls\": [], \"usage_metadata\": null}}, {\"type\": \"tool\", \"data\": {\"content\": \"Error: ConnectionError('connection refused: http://127.0.0.1:9/CHANGELOG.md')\\n Please fix your mistakes.\", \"additional_kwargs\": {}, \"response_metadata\": {}, \"type\": \"tool\", \"name\": \"fetch_changelog\", \"id\": \"lc_c17e07db-5ea6-4047-8b1d-ebc8f5a4595c\", \"tool_call_id\": \"call_1\", \"artifact\": null, \"status\": \"error\"}}, {\"type\": \"ai\", \"data\": {\"content\": \"\", \"additional_kwargs\": {}, \"response_metadata\": {}, \"type\": \"ai\", \"name\": null, \"id\": \"lc_run--01a24889-95a4-7477-b1f0-8ac6bf5cf09e-0\", \"tool_calls\": [{\"name\": \"fetch_changelog\", \"args\": {\"url\": \"http://127.0.0.1:9/CHANGELOG.md\"}, \"id\": \"call_2\", \"type\": \"tool_call\"}], \"invalid_tool_calls\": [], \"usage_metadata\": null}}, {\"type\": \"tool\", \"data\": {\"content\": \"Error: ConnectionError('connection refused: http://127.0.0.1:9/CHANGELOG.md')\\n Please fix your mistakes.\", \"additional_kwargs\": {}, \"response_metadata\": {}, \"type\": \"tool\", \"name\": \"fetch_changelog\", \"id\": \"lc_04ad2942-2649-450d-a2f3-5b377c0dde18\", \"tool_call_id\": \"call_2\", \"artifact\": null, \"status\": \"error\"}}], \"remaining_steps\": 10002}"
+         }
+        },
+        {
+         "key": "input.mime_type",
+         "value": {
+          "stringValue": "application/json"
+         }
+        },
+        {
+         "key": "output.value",
+         "value": {
+          "stringValue": "[{\"type\": \"human\", \"data\": {\"content\": \"Write release notes for v2.3\", \"additional_kwargs\": {}, \"response_metadata\": {}, \"type\": \"human\", \"name\": null, \"id\": \"495047ff-8648-4dea-b5b3-1cb9b7d6cb97\"}}, {\"type\": \"ai\", \"data\": {\"content\": \"\", \"additional_kwargs\": {}, \"response_metadata\": {}, \"type\": \"ai\", \"name\": null, \"id\": \"lc_run--01a24889-959d-7426-b602-eac6ba4d5941-0\", \"tool_calls\": [{\"name\": \"fetch_changelog\", \"args\": {\"url\": \"http://127.0.0.1:9/CHANGELOG.md\"}, \"id\": \"call_1\", \"type\": \"tool_call\"}], \"invalid_tool_calls\": [], \"usage_metadata\": null}}, {\"type\": \"tool\", \"data\": {\"content\": \"Error: ConnectionError('connection refused: http://127.0.0.1:9/CHANGELOG.md')\\n Please fix your mistakes.\", \"additional_kwargs\": {}, \"response_metadata\": {}, \"type\": \"tool\", \"name\": \"fetch_changelog\", \"id\": \"lc_c17e07db-5ea6-4047-8b1d-ebc8f5a4595c\", \"tool_call_id\": \"call_1\", \"artifact\": null, \"status\": \"error\"}}, {\"type\": \"ai\", \"data\": {\"content\": \"\", \"additional_kwargs\": {}, \"response_metadata\": {}, \"type\": \"ai\", \"name\": null, \"id\": \"lc_run--01a24889-95a4-7477-b1f0-8ac6bf5cf09e-0\", \"tool_calls\": [{\"name\": \"fetch_changelog\", \"args\": {\"url\": \"http://127.0.0.1:9/CHANGELOG.md\"}, \"id\": \"call_2\", \"type\": \"tool_call\"}], \"invalid_tool_calls\": [], \"usage_metadata\": null}}, {\"type\": \"tool\", \"data\": {\"content\": \"Error: ConnectionError('connection refused: http://127.0.0.1:9/CHANGELOG.md')\\n Please fix your mistakes.\", \"additional_kwargs\": {}, \"response_metadata\": {}, \"type\": \"tool\", \"name\": \"fetch_changelog\", \"id\": \"lc_04ad2942-2649-450d-a2f3-5b377c0dde18\", \"tool_call_id\": \"call_2\", \"artifact\": null, \"status\": \"error\"}}]"
+         }
+        },
+        {
+         "key": "output.mime_type",
+         "value": {
+          "stringValue": "application/json"
+         }
+        },
+        {
+         "key": "llm.input_messages.0.message.role",
+         "value": {
+          "stringValue": "user"
+         }
+        },
+        {
+         "key": "llm.input_messages.0.message.content",
+         "value": {
+          "stringValue": "Write release notes for v2.3"
+         }
+        },
+        {
+         "key": "metadata",
+         "value": {
+          "stringValue": "{\"ls_integration\": \"langgraph\", \"langgraph_step\": 5, \"langgraph_node\": \"agent\", \"langgraph_triggers\": [\"branch:to:agent\"], \"langgraph_path\": [\"__pregel_pull\", \"agent\"], \"langgraph_checkpoint_ns\": \"agent:33ad4eed-836b-eb06-5550-536fd3c0db49\", \"checkpoint_ns\": \"agent:33ad4eed-836b-eb06-5550-536fd3c0db49\"}"
+         }
+        },
+        {
+         "key": "openinference.span.kind",
+         "value": {
+          "stringValue": "CHAIN"
+         }
+        }
+       ],
+       "events": [],
+       "status": {
+        "code": 1
+       }
+      },
+      {
+       "traceId": "ec0e0099ae41237caf0c59b5372e328a",
+       "spanId": "1343868083c598f1",
+       "parentSpanId": "fabe9f6133e597b4",
+       "name": "Scripted",
+       "kind": 1,
+       "startTimeUnixNano": "1796513306026211072",
+       "endTimeUnixNano": "1796513306026554112",
+       "attributes": [
+        {
+         "key": "input.value",
+         "value": {
+          "stringValue": "{\"messages\": [[{\"lc\": 1, \"type\": \"constructor\", \"id\": [\"langchain\", \"schema\", \"messages\", \"HumanMessage\"], \"kwargs\": {\"content\": \"Write release notes for v2.3\", \"type\": \"human\", \"id\": \"495047ff-8648-4dea-b5b3-1cb9b7d6cb97\"}}, {\"lc\": 1, \"type\": \"constructor\", \"id\": [\"langchain\", \"schema\", \"messages\", \"AIMessage\"], \"kwargs\": {\"content\": \"\", \"type\": \"ai\", \"id\": \"lc_run--01a24889-959d-7426-b602-eac6ba4d5941-0\", \"tool_calls\": [{\"name\": \"fetch_changelog\", \"args\": {\"url\": \"http://127.0.0.1:9/CHANGELOG.md\"}, \"id\": \"call_1\", \"type\": \"tool_call\"}], \"invalid_tool_calls\": []}}, {\"lc\": 1, \"type\": \"constructor\", \"id\": [\"langchain\", \"schema\", \"messages\", \"ToolMessage\"], \"kwargs\": {\"content\": \"Error: ConnectionError('connection refused: http://127.0.0.1:9/CHANGELOG.md')\\n Please fix your mistakes.\", \"type\": \"tool\", \"name\": \"fetch_changelog\", \"id\": \"lc_c17e07db-5ea6-4047-8b1d-ebc8f5a4595c\", \"tool_call_id\": \"call_1\", \"status\": \"error\"}}, {\"lc\": 1, \"type\": \"constructor\", \"id\": [\"langchain\", \"schema\", \"messages\", \"AIMessage\"], \"kwargs\": {\"content\": \"\", \"type\": \"ai\", \"id\": \"lc_run--01a24889-95a4-7477-b1f0-8ac6bf5cf09e-0\", \"tool_calls\": [{\"name\": \"fetch_changelog\", \"args\": {\"url\": \"http://127.0.0.1:9/CHANGELOG.md\"}, \"id\": \"call_2\", \"type\": \"tool_call\"}], \"invalid_tool_calls\": []}}, {\"lc\": 1, \"type\": \"constructor\", \"id\": [\"langchain\", \"schema\", \"messages\", \"ToolMessage\"], \"kwargs\": {\"content\": \"Error: ConnectionError('connection refused: http://127.0.0.1:9/CHANGELOG.md')\\n Please fix your mistakes.\", \"type\": \"tool\", \"name\": \"fetch_changelog\", \"id\": \"lc_04ad2942-2649-450d-a2f3-5b377c0dde18\", \"tool_call_id\": \"call_2\", \"status\": \"error\"}}]]}"
+         }
+        },
+        {
+         "key": "input.mime_type",
+         "value": {
+          "stringValue": "application/json"
+         }
+        },
+        {
+         "key": "output.value",
+         "value": {
+          "stringValue": "{\"generations\": [[{\"text\": \"\", \"generation_info\": null, \"type\": \"ChatGeneration\", \"message\": {\"lc\": 1, \"type\": \"constructor\", \"id\": [\"langchain\", \"schema\", \"messages\", \"AIMessage\"], \"kwargs\": {\"content\": \"\", \"type\": \"ai\", \"id\": \"lc_run--01a24889-95aa-7427-a6b5-637d61ecbf00-0\", \"tool_calls\": [{\"name\": \"read_file\", \"args\": {\"path\": \"/etc/hostname\"}, \"id\": \"call_3\", \"type\": \"tool_call\"}], \"invalid_tool_calls\": []}}}]], \"llm_output\": null, \"run\": null, \"type\": \"LLMResult\"}"
+         }
+        },
+        {
+         "key": "output.mime_type",
+         "value": {
+          "stringValue": "application/json"
+         }
+        },
+        {
+         "key": "llm.input_messages.0.message.role",
+         "value": {
+          "stringValue": "user"
+         }
+        },
+        {
+         "key": "llm.input_messages.0.message.content",
+         "value": {
+          "stringValue": "Write release notes for v2.3"
+         }
+        },
+        {
+         "key": "llm.input_messages.1.message.role",
+         "value": {
+          "stringValue": "assistant"
+         }
+        },
+        {
+         "key": "llm.input_messages.1.message.tool_calls.0.tool_call.id",
+         "value": {
+          "stringValue": "call_1"
+         }
+        },
+        {
+         "key": "llm.input_messages.1.message.tool_calls.0.tool_call.function.name",
+         "value": {
+          "stringValue": "fetch_changelog"
+         }
+        },
+        {
+         "key": "llm.input_messages.1.message.tool_calls.0.tool_call.function.arguments",
+         "value": {
+          "stringValue": "{\"url\": \"http://127.0.0.1:9/CHANGELOG.md\"}"
+         }
+        },
+        {
+         "key": "llm.input_messages.2.message.role",
+         "value": {
+          "stringValue": "tool"
+         }
+        },
+        {
+         "key": "llm.input_messages.2.message.content",
+         "value": {
+          "stringValue": "Error: ConnectionError('connection refused: http://127.0.0.1:9/CHANGELOG.md')\n Please fix your mistakes."
+         }
+        },
+        {
+         "key": "llm.input_messages.2.message.tool_call_id",
+         "value": {
+          "stringValue": "call_1"
+         }
+        },
+        {
+         "key": "llm.input_messages.2.message.name",
+         "value": {
+          "stringValue": "fetch_changelog"
+         }
+        },
+        {
+         "key": "llm.input_messages.3.message.role",
+         "value": {
+          "stringValue": "assistant"
+         }
+        },
+        {
+         "key": "llm.input_messages.3.message.tool_calls.0.tool_call.id",
+         "value": {
+          "stringValue": "call_2"
+         }
+        },
+        {
+         "key": "llm.input_messages.3.message.tool_calls.0.tool_call.function.name",
+         "value": {
+          "stringValue": "fetch_changelog"
+         }
+        },
+        {
+         "key": "llm.input_messages.3.message.tool_calls.0.tool_call.function.arguments",
+         "value": {
+          "stringValue": "{\"url\": \"http://127.0.0.1:9/CHANGELOG.md\"}"
+         }
+        },
+        {
+         "key": "llm.input_messages.4.message.role",
+         "value": {
+          "stringValue": "tool"
+         }
+        },
+        {
+         "key": "llm.input_messages.4.message.content",
+         "value": {
+          "stringValue": "Error: ConnectionError('connection refused: http://127.0.0.1:9/CHANGELOG.md')\n Please fix your mistakes."
+         }
+        },
+        {
+         "key": "llm.input_messages.4.message.tool_call_id",
+         "value": {
+          "stringValue": "call_2"
+         }
+        },
+        {
+         "key": "llm.input_messages.4.message.name",
+         "value": {
+          "stringValue": "fetch_changelog"
+         }
+        },
+        {
+         "key": "llm.output_messages.0.message.role",
+         "value": {
+          "stringValue": "assistant"
+         }
+        },
+        {
+         "key": "llm.output_messages.0.message.tool_calls.0.tool_call.id",
+         "value": {
+          "stringValue": "call_3"
+         }
+        },
+        {
+         "key": "llm.output_messages.0.message.tool_calls.0.tool_call.function.name",
+         "value": {
+          "stringValue": "read_file"
+         }
+        },
+        {
+         "key": "llm.output_messages.0.message.tool_calls.0.tool_call.function.arguments",
+         "value": {
+          "stringValue": "{\"path\": \"/etc/hostname\"}"
+         }
+        },
+        {
+         "key": "llm.invocation_parameters",
+         "value": {
+          "stringValue": "{\"_type\": \"fake-messages-list-chat-model\", \"stop\": null}"
+         }
+        },
+        {
+         "key": "llm.provider",
+         "value": {
+          "stringValue": "scripted"
+         }
+        },
+        {
+         "key": "metadata",
+         "value": {
+          "stringValue": "{\"ls_integration\": \"langchain_chat_model\", \"langgraph_step\": 5, \"langgraph_node\": \"agent\", \"langgraph_triggers\": [\"branch:to:agent\"], \"langgraph_path\": [\"__pregel_pull\", \"agent\"], \"langgraph_checkpoint_ns\": \"agent:33ad4eed-836b-eb06-5550-536fd3c0db49\", \"checkpoint_ns\": \"agent:33ad4eed-836b-eb06-5550-536fd3c0db49\", \"ls_provider\": \"scripted\", \"ls_model_type\": \"chat\", \"lc_versions\": {\"langchain-core\": \"1.9.1\"}}"
+         }
+        },
+        {
+         "key": "openinference.span.kind",
+         "value": {
+          "stringValue": "LLM"
+         }
+        }
+       ],
+       "events": [],
+       "status": {
+        "code": 1
+       }
+      },
+      {
+       "traceId": "ec0e0099ae41237caf0c59b5372e328a",
+       "spanId": "fabe9f6133e597b4",
+       "parentSpanId": "21b7e5d167b9a2af",
+       "name": "RunnableSequence",
+       "kind": 1,
+       "startTimeUnixNano": "1796513306025728000",
+       "endTimeUnixNano": "1796513306026823168",
+       "attributes": [
+        {
+         "key": "input.value",
+         "value": {
+          "stringValue": "{\"messages\": [{\"type\": \"human\", \"data\": {\"content\": \"Write release notes for v2.3\", \"additional_kwargs\": {}, \"response_metadata\": {}, \"type\": \"human\", \"name\": null, \"id\": \"495047ff-8648-4dea-b5b3-1cb9b7d6cb97\"}}, {\"type\": \"ai\", \"data\": {\"content\": \"\", \"additional_kwargs\": {}, \"response_metadata\": {}, \"type\": \"ai\", \"name\": null, \"id\": \"lc_run--01a24889-959d-7426-b602-eac6ba4d5941-0\", \"tool_calls\": [{\"name\": \"fetch_changelog\", \"args\": {\"url\": \"http://127.0.0.1:9/CHANGELOG.md\"}, \"id\": \"call_1\", \"type\": \"tool_call\"}], \"invalid_tool_calls\": [], \"usage_metadata\": null}}, {\"type\": \"tool\", \"data\": {\"content\": \"Error: ConnectionError('connection refused: http://127.0.0.1:9/CHANGELOG.md')\\n Please fix your mistakes.\", \"additional_kwargs\": {}, \"response_metadata\": {}, \"type\": \"tool\", \"name\": \"fetch_changelog\", \"id\": \"lc_c17e07db-5ea6-4047-8b1d-ebc8f5a4595c\", \"tool_call_id\": \"call_1\", \"artifact\": null, \"status\": \"error\"}}, {\"type\": \"ai\", \"data\": {\"content\": \"\", \"additional_kwargs\": {}, \"response_metadata\": {}, \"type\": \"ai\", \"name\": null, \"id\": \"lc_run--01a24889-95a4-7477-b1f0-8ac6bf5cf09e-0\", \"tool_calls\": [{\"name\": \"fetch_changelog\", \"args\": {\"url\": \"http://127.0.0.1:9/CHANGELOG.md\"}, \"id\": \"call_2\", \"type\": \"tool_call\"}], \"invalid_tool_calls\": [], \"usage_metadata\": null}}, {\"type\": \"tool\", \"data\": {\"content\": \"Error: ConnectionError('connection refused: http://127.0.0.1:9/CHANGELOG.md')\\n Please fix your mistakes.\", \"additional_kwargs\": {}, \"response_metadata\": {}, \"type\": \"tool\", \"name\": \"fetch_changelog\", \"id\": \"lc_04ad2942-2649-450d-a2f3-5b377c0dde18\", \"tool_call_id\": \"call_2\", \"artifact\": null, \"status\": \"error\"}}], \"remaining_steps\": 10002}"
+         }
+        },
+        {
+         "key": "input.mime_type",
+         "value": {
+          "stringValue": "application/json"
+         }
+        },
+        {
+         "key": "output.value",
+         "value": {
+          "stringValue": "{\"type\": \"ai\", \"data\": {\"content\": \"\", \"additional_kwargs\": {}, \"response_metadata\": {}, \"type\": \"ai\", \"name\": null, \"id\": \"lc_run--01a24889-95aa-7427-a6b5-637d61ecbf00-0\", \"tool_calls\": [{\"name\": \"read_file\", \"args\": {\"path\": \"/etc/hostname\"}, \"id\": \"call_3\", \"type\": \"tool_call\"}], \"invalid_tool_calls\": [], \"usage_metadata\": null}}"
+         }
+        },
+        {
+         "key": "output.mime_type",
+         "value": {
+          "stringValue": "application/json"
+         }
+        },
+        {
+         "key": "llm.input_messages.0.message.role",
+         "value": {
+          "stringValue": "user"
+         }
+        },
+        {
+         "key": "llm.input_messages.0.message.content",
+         "value": {
+          "stringValue": "Write release notes for v2.3"
+         }
+        },
+        {
+         "key": "metadata",
+         "value": {
+          "stringValue": "{\"ls_integration\": \"langgraph\", \"langgraph_step\": 5, \"langgraph_node\": \"agent\", \"langgraph_triggers\": [\"branch:to:agent\"], \"langgraph_path\": [\"__pregel_pull\", \"agent\"], \"langgraph_checkpoint_ns\": \"agent:33ad4eed-836b-eb06-5550-536fd3c0db49\", \"checkpoint_ns\": \"agent:33ad4eed-836b-eb06-5550-536fd3c0db49\"}"
+         }
+        },
+        {
+         "key": "openinference.span.kind",
+         "value": {
+          "stringValue": "CHAIN"
+         }
+        }
+       ],
+       "events": [],
+       "status": {
+        "code": 1
+       }
+      },
+      {
+       "traceId": "ec0e0099ae41237caf0c59b5372e328a",
+       "spanId": "58d14dc95aca0854",
+       "parentSpanId": "21b7e5d167b9a2af",
+       "name": "call_model",
+       "kind": 1,
+       "startTimeUnixNano": "1796513306025584896",
+       "endTimeUnixNano": "1796513306026981120",
+       "attributes": [
+        {
+         "key": "input.value",
+         "value": {
+          "stringValue": "{\"messages\": [{\"type\": \"human\", \"data\": {\"content\": \"Write release notes for v2.3\", \"additional_kwargs\": {}, \"response_metadata\": {}, \"type\": \"human\", \"name\": null, \"id\": \"495047ff-8648-4dea-b5b3-1cb9b7d6cb97\"}}, {\"type\": \"ai\", \"data\": {\"content\": \"\", \"additional_kwargs\": {}, \"response_metadata\": {}, \"type\": \"ai\", \"name\": null, \"id\": \"lc_run--01a24889-959d-7426-b602-eac6ba4d5941-0\", \"tool_calls\": [{\"name\": \"fetch_changelog\", \"args\": {\"url\": \"http://127.0.0.1:9/CHANGELOG.md\"}, \"id\": \"call_1\", \"type\": \"tool_call\"}], \"invalid_tool_calls\": [], \"usage_metadata\": null}}, {\"type\": \"tool\", \"data\": {\"content\": \"Error: ConnectionError('connection refused: http://127.0.0.1:9/CHANGELOG.md')\\n Please fix your mistakes.\", \"additional_kwargs\": {}, \"response_metadata\": {}, \"type\": \"tool\", \"name\": \"fetch_changelog\", \"id\": \"lc_c17e07db-5ea6-4047-8b1d-ebc8f5a4595c\", \"tool_call_id\": \"call_1\", \"artifact\": null, \"status\": \"error\"}}, {\"type\": \"ai\", \"data\": {\"content\": \"\", \"additional_kwargs\": {}, \"response_metadata\": {}, \"type\": \"ai\", \"name\": null, \"id\": \"lc_run--01a24889-95a4-7477-b1f0-8ac6bf5cf09e-0\", \"tool_calls\": [{\"name\": \"fetch_changelog\", \"args\": {\"url\": \"http://127.0.0.1:9/CHANGELOG.md\"}, \"id\": \"call_2\", \"type\": \"tool_call\"}], \"invalid_tool_calls\": [], \"usage_metadata\": null}}, {\"type\": \"tool\", \"data\": {\"content\": \"Error: ConnectionError('connection refused: http://127.0.0.1:9/CHANGELOG.md')\\n Please fix your mistakes.\", \"additional_kwargs\": {}, \"response_metadata\": {}, \"type\": \"tool\", \"name\": \"fetch_changelog\", \"id\": \"lc_04ad2942-2649-450d-a2f3-5b377c0dde18\", \"tool_call_id\": \"call_2\", \"artifact\": null, \"status\": \"error\"}}], \"remaining_steps\": 10002}"
+         }
+        },
+        {
+         "key": "input.mime_type",
+         "value": {
+          "stringValue": "application/json"
+         }
+        },
+        {
+         "key": "output.value",
+         "value": {
+          "stringValue": "{\"messages\": [{\"type\": \"ai\", \"data\": {\"content\": \"\", \"additional_kwargs\": {}, \"response_metadata\": {}, \"type\": \"ai\", \"name\": null, \"id\": \"lc_run--01a24889-95aa-7427-a6b5-637d61ecbf00-0\", \"tool_calls\": [{\"name\": \"read_file\", \"args\": {\"path\": \"/etc/hostname\"}, \"id\": \"call_3\", \"type\": \"tool_call\"}], \"invalid_tool_calls\": [], \"usage_metadata\": null}}]}"
+         }
+        },
+        {
+         "key": "output.mime_type",
+         "value": {
+          "stringValue": "application/json"
+         }
+        },
+        {
+         "key": "llm.input_messages.0.message.role",
+         "value": {
+          "stringValue": "user"
+         }
+        },
+        {
+         "key": "llm.input_messages.0.message.content",
+         "value": {
+          "stringValue": "Write release notes for v2.3"
+         }
+        },
+        {
+         "key": "metadata",
+         "value": {
+          "stringValue": "{\"ls_integration\": \"langgraph\", \"langgraph_step\": 5, \"langgraph_node\": \"agent\", \"langgraph_triggers\": [\"branch:to:agent\"], \"langgraph_path\": [\"__pregel_pull\", \"agent\"], \"langgraph_checkpoint_ns\": \"agent:33ad4eed-836b-eb06-5550-536fd3c0db49\"}"
+         }
+        },
+        {
+         "key": "openinference.span.kind",
+         "value": {
+          "stringValue": "CHAIN"
+         }
+        }
+       ],
+       "events": [],
+       "status": {
+        "code": 1
+       }
+      },
+      {
+       "traceId": "ec0e0099ae41237caf0c59b5372e328a",
+       "spanId": "c8a961d6085f7690",
+       "parentSpanId": "21b7e5d167b9a2af",
+       "name": "should_continue",
+       "kind": 1,
+       "startTimeUnixNano": "1796513306027187968",
+       "endTimeUnixNano": "1796513306027298816",
+       "attributes": [
+        {
+         "key": "input.value",
+         "value": {
+          "stringValue": "{\"messages\": [{\"type\": \"human\", \"data\": {\"content\": \"Write release notes for v2.3\", \"additional_kwargs\": {}, \"response_metadata\": {}, \"type\": \"human\", \"name\": null, \"id\": \"495047ff-8648-4dea-b5b3-1cb9b7d6cb97\"}}, {\"type\": \"ai\", \"data\": {\"content\": \"\", \"additional_kwargs\": {}, \"response_metadata\": {}, \"type\": \"ai\", \"name\": null, \"id\": \"lc_run--01a24889-959d-7426-b602-eac6ba4d5941-0\", \"tool_calls\": [{\"name\": \"fetch_changelog\", \"args\": {\"url\": \"http://127.0.0.1:9/CHANGELOG.md\"}, \"id\": \"call_1\", \"type\": \"tool_call\"}], \"invalid_tool_calls\": [], \"usage_metadata\": null}}, {\"type\": \"tool\", \"data\": {\"content\": \"Error: ConnectionError('connection refused: http://127.0.0.1:9/CHANGELOG.md')\\n Please fix your mistakes.\", \"additional_kwargs\": {}, \"response_metadata\": {}, \"type\": \"tool\", \"name\": \"fetch_changelog\", \"id\": \"lc_c17e07db-5ea6-4047-8b1d-ebc8f5a4595c\", \"tool_call_id\": \"call_1\", \"artifact\": null, \"status\": \"error\"}}, {\"type\": \"ai\", \"data\": {\"content\": \"\", \"additional_kwargs\": {}, \"response_metadata\": {}, \"type\": \"ai\", \"name\": null, \"id\": \"lc_run--01a24889-95a4-7477-b1f0-8ac6bf5cf09e-0\", \"tool_calls\": [{\"name\": \"fetch_changelog\", \"args\": {\"url\": \"http://127.0.0.1:9/CHANGELOG.md\"}, \"id\": \"call_2\", \"type\": \"tool_call\"}], \"invalid_tool_calls\": [], \"usage_metadata\": null}}, {\"type\": \"tool\", \"data\": {\"content\": \"Error: ConnectionError('connection refused: http://127.0.0.1:9/CHANGELOG.md')\\n Please fix your mistakes.\", \"additional_kwargs\": {}, \"response_metadata\": {}, \"type\": \"tool\", \"name\": \"fetch_changelog\", \"id\": \"lc_04ad2942-2649-450d-a2f3-5b377c0dde18\", \"tool_call_id\": \"call_2\", \"artifact\": null, \"status\": \"error\"}}, {\"type\": \"ai\", \"data\": {\"content\": \"\", \"additional_kwargs\": {}, \"response_metadata\": {}, \"type\": \"ai\", \"name\": null, \"id\": \"lc_run--01a24889-95aa-7427-a6b5-637d61ecbf00-0\", \"tool_calls\": [{\"name\": \"read_file\", \"args\": {\"path\": \"/etc/hostname\"}, \"id\": \"call_3\", \"type\": \"tool_call\"}], \"invalid_tool_calls\": [], \"usage_metadata\": null}}], \"remaining_steps\": 10002}"
+         }
+        },
+        {
+         "key": "input.mime_type",
+         "value": {
+          "stringValue": "application/json"
+         }
+        },
+        {
+         "key": "output.value",
+         "value": {
+          "stringValue": "[\"Send(node='tools', arg={'__type': 'tool_call_with_context', 'tool_call': {'name': 'read_file', 'args': {'path': '/etc/hostname'}, 'id': 'call_3', 'type': 'tool_call'}, 'state': {'messages': [HumanMessage(content='Write release notes for v2.3', additional_kwargs={}, response_metadata={}, id='495047ff-8648-4dea-b5b3-1cb9b7d6cb97'), AIMessage(content='', additional_kwargs={}, response_metadata={}, id='lc_run--01a24889-959d-7426-b602-eac6ba4d5941-0', tool_calls=[{'name': 'fetch_changelog', 'args': {'url': 'http://127.0.0.1:9/CHANGELOG.md'}, 'id': 'call_1', 'type': 'tool_call'}], invalid_tool_calls=[]), ToolMessage(content=\\\"Error: ConnectionError('connection refused: http://127.0.0.1:9/CHANGELOG.md')\\\\n Please fix your mistakes.\\\", name='fetch_changelog', id='lc_c17e07db-5ea6-4047-8b1d-ebc8f5a4595c', tool_call_id='call_1', status='error'), AIMessage(content='', additional_kwargs={}, response_metadata={}, id='lc_run--01a24889-95a4-7477-b1f0-8ac6bf5cf09e-0', tool_calls=[{'name': 'fetch_changelog', 'args': {'url': 'http://127.0.0.1:9/CHANGELOG.md'}, 'id': 'call_2', 'type': 'tool_call'}], invalid_tool_calls=[]), ToolMessage(content=\\\"Error: ConnectionError('connection refused: http://127.0.0.1:9/CHANGELOG.md')\\\\n Please fix your mistakes.\\\", name='fetch_changelog', id='lc_04ad2942-2649-450d-a2f3-5b377c0dde18', tool_call_id='call_2', status='error'), AIMessage(content='', additional_kwargs={}, response_metadata={}, id='lc_run--01a24889-95aa-7427-a6b5-637d61ecbf00-0', tool_calls=[{'name': 'read_file', 'args': {'path': '/etc/hostname'}, 'id': 'call_3', 'type': 'tool_call'}], invalid_tool_calls=[])], 'remaining_steps': 10002}})\"]"
+         }
+        },
+        {
+         "key": "output.mime_type",
+         "value": {
+          "stringValue": "application/json"
+         }
+        },
+        {
+         "key": "llm.input_messages.0.message.role",
+         "value": {
+          "stringValue": "user"
+         }
+        },
+        {
+         "key": "llm.input_messages.0.message.content",
+         "value": {
+          "stringValue": "Write release notes for v2.3"
+         }
+        },
+        {
+         "key": "metadata",
+         "value": {
+          "stringValue": "{\"ls_integration\": \"langgraph\", \"langgraph_step\": 5, \"langgraph_node\": \"agent\", \"langgraph_triggers\": [\"branch:to:agent\"], \"langgraph_path\": [\"__pregel_pull\", \"agent\"], \"langgraph_checkpoint_ns\": \"agent:33ad4eed-836b-eb06-5550-536fd3c0db49\"}"
+         }
+        },
+        {
+         "key": "openinference.span.kind",
+         "value": {
+          "stringValue": "CHAIN"
+         }
+        }
+       ],
+       "events": [],
+       "status": {
+        "code": 1
+       }
+      },
+      {
+       "traceId": "ec0e0099ae41237caf0c59b5372e328a",
+       "spanId": "21b7e5d167b9a2af",
+       "parentSpanId": "0117e0a176b5b1a2",
+       "name": "agent",
+       "kind": 1,
+       "startTimeUnixNano": "1796513306025406976",
+       "endTimeUnixNano": "1796513306028352000",
+       "attributes": [
+        {
+         "key": "input.value",
+         "value": {
+          "stringValue": "{\"messages\": [{\"type\": \"human\", \"data\": {\"content\": \"Write release notes for v2.3\", \"additional_kwargs\": {}, \"response_metadata\": {}, \"type\": \"human\", \"name\": null, \"id\": \"495047ff-8648-4dea-b5b3-1cb9b7d6cb97\"}}, {\"type\": \"ai\", \"data\": {\"content\": \"\", \"additional_kwargs\": {}, \"response_metadata\": {}, \"type\": \"ai\", \"name\": null, \"id\": \"lc_run--01a24889-959d-7426-b602-eac6ba4d5941-0\", \"tool_calls\": [{\"name\": \"fetch_changelog\", \"args\": {\"url\": \"http://127.0.0.1:9/CHANGELOG.md\"}, \"id\": \"call_1\", \"type\": \"tool_call\"}], \"invalid_tool_calls\": [], \"usage_metadata\": null}}, {\"type\": \"tool\", \"data\": {\"content\": \"Error: ConnectionError('connection refused: http://127.0.0.1:9/CHANGELOG.md')\\n Please fix your mistakes.\", \"additional_kwargs\": {}, \"response_metadata\": {}, \"type\": \"tool\", \"name\": \"fetch_changelog\", \"id\": \"lc_c17e07db-5ea6-4047-8b1d-ebc8f5a4595c\", \"tool_call_id\": \"call_1\", \"artifact\": null, \"status\": \"error\"}}, {\"type\": \"ai\", \"data\": {\"content\": \"\", \"additional_kwargs\": {}, \"response_metadata\": {}, \"type\": \"ai\", \"name\": null, \"id\": \"lc_run--01a24889-95a4-7477-b1f0-8ac6bf5cf09e-0\", \"tool_calls\": [{\"name\": \"fetch_changelog\", \"args\": {\"url\": \"http://127.0.0.1:9/CHANGELOG.md\"}, \"id\": \"call_2\", \"type\": \"tool_call\"}], \"invalid_tool_calls\": [], \"usage_metadata\": null}}, {\"type\": \"tool\", \"data\": {\"content\": \"Error: ConnectionError('connection refused: http://127.0.0.1:9/CHANGELOG.md')\\n Please fix your mistakes.\", \"additional_kwargs\": {}, \"response_metadata\": {}, \"type\": \"tool\", \"name\": \"fetch_changelog\", \"id\": \"lc_04ad2942-2649-450d-a2f3-5b377c0dde18\", \"tool_call_id\": \"call_2\", \"artifact\": null, \"status\": \"error\"}}], \"remaining_steps\": 10002}"
+         }
+        },
+        {
+         "key": "input.mime_type",
+         "value": {
+          "stringValue": "application/json"
+         }
+        },
+        {
+         "key": "output.value",
+         "value": {
+          "stringValue": "{\"messages\": [{\"type\": \"ai\", \"data\": {\"content\": \"\", \"additional_kwargs\": {}, \"response_metadata\": {}, \"type\": \"ai\", \"name\": null, \"id\": \"lc_run--01a24889-95aa-7427-a6b5-637d61ecbf00-0\", \"tool_calls\": [{\"name\": \"read_file\", \"args\": {\"path\": \"/etc/hostname\"}, \"id\": \"call_3\", \"type\": \"tool_call\"}], \"invalid_tool_calls\": [], \"usage_metadata\": null}}]}"
+         }
+        },
+        {
+         "key": "output.mime_type",
+         "value": {
+          "stringValue": "application/json"
+         }
+        },
+        {
+         "key": "llm.input_messages.0.message.role",
+         "value": {
+          "stringValue": "user"
+         }
+        },
+        {
+         "key": "llm.input_messages.0.message.content",
+         "value": {
+          "stringValue": "Write release notes for v2.3"
+         }
+        },
+        {
+         "key": "metadata",
+         "value": {
+          "stringValue": "{\"ls_integration\": \"langgraph\", \"langgraph_step\": 5, \"langgraph_node\": \"agent\", \"langgraph_triggers\": [\"branch:to:agent\"], \"langgraph_path\": [\"__pregel_pull\", \"agent\"], \"langgraph_checkpoint_ns\": \"agent:33ad4eed-836b-eb06-5550-536fd3c0db49\"}"
+         }
+        },
+        {
+         "key": "openinference.span.kind",
+         "value": {
+          "stringValue": "AGENT"
+         }
+        }
+       ],
+       "events": [],
+       "status": {
+        "code": 1
+       }
+      },
+      {
+       "traceId": "ec0e0099ae41237caf0c59b5372e328a",
+       "spanId": "b0c48f3c69bab1da",
+       "parentSpanId": "453910a7544fb470",
+       "name": "read_file",
+       "kind": 1,
+       "startTimeUnixNano": "1796513306029313024",
+       "endTimeUnixNano": "1796513306030327040",
+       "attributes": [
+        {
+         "key": "input.value",
+         "value": {
+          "stringValue": "/etc/hostname"
+         }
+        },
+        {
+         "key": "output.value",
+         "value": {
+          "stringValue": "{\"type\": \"tool\", \"data\": {\"content\": \"vm\\n\", \"additional_kwargs\": {}, \"response_metadata\": {}, \"type\": \"tool\", \"name\": \"read_file\", \"id\": \"lc_ec71ec17-5cf0-49fe-94ea-c8570e89eae5\", \"tool_call_id\": \"call_3\", \"artifact\": null, \"status\": \"success\"}}"
+         }
+        },
+        {
+         "key": "output.mime_type",
+         "value": {
+          "stringValue": "application/json"
+         }
+        },
+        {
+         "key": "tool.name",
+         "value": {
+          "stringValue": "read_file"
+         }
+        },
+        {
+         "key": "tool.description",
+         "value": {
+          "stringValue": "Read a local file."
+         }
+        },
+        {
+         "key": "metadata",
+         "value": {
+          "stringValue": "{\"ls_integration\": \"langgraph\", \"langgraph_step\": 6, \"langgraph_node\": \"tools\", \"langgraph_triggers\": [\"__pregel_push\"], \"langgraph_path\": [\"__pregel_push\", 0, false], \"langgraph_checkpoint_ns\": \"tools:9319980a-b2fa-781f-eb5e-fab910a18ed6\", \"checkpoint_ns\": \"tools:9319980a-b2fa-781f-eb5e-fab910a18ed6\"}"
+         }
+        },
+        {
+         "key": "openinference.span.kind",
+         "value": {
+          "stringValue": "TOOL"
+         }
+        }
+       ],
+       "events": [],
+       "status": {
+        "code": 1
+       }
+      },
+      {
+       "traceId": "ec0e0099ae41237caf0c59b5372e328a",
+       "spanId": "453910a7544fb470",
+       "parentSpanId": "0117e0a176b5b1a2",
+       "name": "tools",
+       "kind": 1,
+       "startTimeUnixNano": "1796513306028786944",
+       "endTimeUnixNano": "1796513306030694912",
+       "attributes": [
+        {
+         "key": "input.value",
+         "value": {
+          "stringValue": "{\"__type\": \"tool_call_with_context\", \"tool_call\": {\"name\": \"read_file\", \"args\": {\"path\": \"/etc/hostname\"}, \"id\": \"call_3\", \"type\": \"tool_call\"}, \"state\": {\"messages\": [{\"type\": \"human\", \"data\": {\"content\": \"Write release notes for v2.3\", \"additional_kwargs\": {}, \"response_metadata\": {}, \"type\": \"human\", \"name\": null, \"id\": \"495047ff-8648-4dea-b5b3-1cb9b7d6cb97\"}}, {\"type\": \"ai\", \"data\": {\"content\": \"\", \"additional_kwargs\": {}, \"response_metadata\": {}, \"type\": \"ai\", \"name\": null, \"id\": \"lc_run--01a24889-959d-7426-b602-eac6ba4d5941-0\", \"tool_calls\": [{\"name\": \"fetch_changelog\", \"args\": {\"url\": \"http://127.0.0.1:9/CHANGELOG.md\"}, \"id\": \"call_1\", \"type\": \"tool_call\"}], \"invalid_tool_calls\": [], \"usage_metadata\": null}}, {\"type\": \"tool\", \"data\": {\"content\": \"Error: ConnectionError('connection refused: http://127.0.0.1:9/CHANGELOG.md')\\n Please fix your mistakes.\", \"additional_kwargs\": {}, \"response_metadata\": {}, \"type\": \"tool\", \"name\": \"fetch_changelog\", \"id\": \"lc_c17e07db-5ea6-4047-8b1d-ebc8f5a4595c\", \"tool_call_id\": \"call_1\", \"artifact\": null, \"status\": \"error\"}}, {\"type\": \"ai\", \"data\": {\"content\": \"\", \"additional_kwargs\": {}, \"response_metadata\": {}, \"type\": \"ai\", \"name\": null, \"id\": \"lc_run--01a24889-95a4-7477-b1f0-8ac6bf5cf09e-0\", \"tool_calls\": [{\"name\": \"fetch_changelog\", \"args\": {\"url\": \"http://127.0.0.1:9/CHANGELOG.md\"}, \"id\": \"call_2\", \"type\": \"tool_call\"}], \"invalid_tool_calls\": [], \"usage_metadata\": null}}, {\"type\": \"tool\", \"data\": {\"content\": \"Error: ConnectionError('connection refused: http://127.0.0.1:9/CHANGELOG.md')\\n Please fix your mistakes.\", \"additional_kwargs\": {}, \"response_metadata\": {}, \"type\": \"tool\", \"name\": \"fetch_changelog\", \"id\": \"lc_04ad2942-2649-450d-a2f3-5b377c0dde18\", \"tool_call_id\": \"call_2\", \"artifact\": null, \"status\": \"error\"}}, {\"type\": \"ai\", \"data\": {\"content\": \"\", \"additional_kwargs\": {}, \"response_metadata\": {}, \"type\": \"ai\", \"name\": null, \"id\": \"lc_run--01a24889-95aa-7427-a6b5-637d61ecbf00-0\", \"tool_calls\": [{\"name\": \"read_file\", \"args\": {\"path\": \"/etc/hostname\"}, \"id\": \"call_3\", \"type\": \"tool_call\"}], \"invalid_tool_calls\": [], \"usage_metadata\": null}}], \"remaining_steps\": 10002}}"
+         }
+        },
+        {
+         "key": "input.mime_type",
+         "value": {
+          "stringValue": "application/json"
+         }
+        },
+        {
+         "key": "output.value",
+         "value": {
+          "stringValue": "{\"messages\": [{\"type\": \"tool\", \"data\": {\"content\": \"vm\\n\", \"additional_kwargs\": {}, \"response_metadata\": {}, \"type\": \"tool\", \"name\": \"read_file\", \"id\": \"lc_ec71ec17-5cf0-49fe-94ea-c8570e89eae5\", \"tool_call_id\": \"call_3\", \"artifact\": null, \"status\": \"success\"}}]}"
+         }
+        },
+        {
+         "key": "output.mime_type",
+         "value": {
+          "stringValue": "application/json"
+         }
+        },
+        {
+         "key": "metadata",
+         "value": {
+          "stringValue": "{\"ls_integration\": \"langgraph\", \"langgraph_step\": 6, \"langgraph_node\": \"tools\", \"langgraph_triggers\": [\"__pregel_push\"], \"langgraph_path\": [\"__pregel_push\", 0, false], \"langgraph_checkpoint_ns\": \"tools:9319980a-b2fa-781f-eb5e-fab910a18ed6\"}"
+         }
+        },
+        {
+         "key": "openinference.span.kind",
+         "value": {
+          "stringValue": "CHAIN"
+         }
+        }
+       ],
+       "events": [],
+       "status": {
+        "code": 1
+       }
+      },
+      {
+       "traceId": "ec0e0099ae41237caf0c59b5372e328a",
+       "spanId": "d769f82ee40a05e6",
+       "parentSpanId": "7e5bb2e9943bdaa1",
+       "name": "Prompt",
+       "kind": 1,
+       "startTimeUnixNano": "1796513306031435008",
+       "endTimeUnixNano": "1796513306031589888",
+       "attributes": [
+        {
+         "key": "input.value",
+         "value": {
+          "stringValue": "{\"messages\": [{\"type\": \"human\", \"data\": {\"content\": \"Write release notes for v2.3\", \"additional_kwargs\": {}, \"response_metadata\": {}, \"type\": \"human\", \"name\": null, \"id\": \"495047ff-8648-4dea-b5b3-1cb9b7d6cb97\"}}, {\"type\": \"ai\", \"data\": {\"content\": \"\", \"additional_kwargs\": {}, \"response_metadata\": {}, \"type\": \"ai\", \"name\": null, \"id\": \"lc_run--01a24889-959d-7426-b602-eac6ba4d5941-0\", \"tool_calls\": [{\"name\": \"fetch_changelog\", \"args\": {\"url\": \"http://127.0.0.1:9/CHANGELOG.md\"}, \"id\": \"call_1\", \"type\": \"tool_call\"}], \"invalid_tool_calls\": [], \"usage_metadata\": null}}, {\"type\": \"tool\", \"data\": {\"content\": \"Error: ConnectionError('connection refused: http://127.0.0.1:9/CHANGELOG.md')\\n Please fix your mistakes.\", \"additional_kwargs\": {}, \"response_metadata\": {}, \"type\": \"tool\", \"name\": \"fetch_changelog\", \"id\": \"lc_c17e07db-5ea6-4047-8b1d-ebc8f5a4595c\", \"tool_call_id\": \"call_1\", \"artifact\": null, \"status\": \"error\"}}, {\"type\": \"ai\", \"data\": {\"content\": \"\", \"additional_kwargs\": {}, \"response_metadata\": {}, \"type\": \"ai\", \"name\": null, \"id\": \"lc_run--01a24889-95a4-7477-b1f0-8ac6bf5cf09e-0\", \"tool_calls\": [{\"name\": \"fetch_changelog\", \"args\": {\"url\": \"http://127.0.0.1:9/CHANGELOG.md\"}, \"id\": \"call_2\", \"type\": \"tool_call\"}], \"invalid_tool_calls\": [], \"usage_metadata\": null}}, {\"type\": \"tool\", \"data\": {\"content\": \"Error: ConnectionError('connection refused: http://127.0.0.1:9/CHANGELOG.md')\\n Please fix your mistakes.\", \"additional_kwargs\": {}, \"response_metadata\": {}, \"type\": \"tool\", \"name\": \"fetch_changelog\", \"id\": \"lc_04ad2942-2649-450d-a2f3-5b377c0dde18\", \"tool_call_id\": \"call_2\", \"artifact\": null, \"status\": \"error\"}}, {\"type\": \"ai\", \"data\": {\"content\": \"\", \"additional_kwargs\": {}, \"response_metadata\": {}, \"type\": \"ai\", \"name\": null, \"id\": \"lc_run--01a24889-95aa-7427-a6b5-637d61ecbf00-0\", \"tool_calls\": [{\"name\": \"read_file\", \"args\": {\"path\": \"/etc/hostname\"}, \"id\": \"call_3\", \"type\": \"tool_call\"}], \"invalid_tool_calls\": [], \"usage_metadata\": null}}, {\"type\": \"tool\", \"data\": {\"content\": \"vm\\n\", \"additional_kwargs\": {}, \"response_metadata\": {}, \"type\": \"tool\", \"name\": \"read_file\", \"id\": \"lc_ec71ec17-5cf0-49fe-94ea-c8570e89eae5\", \"tool_call_id\": \"call_3\", \"artifact\": null, \"status\": \"success\"}}], \"remaining_steps\": 10000}"
+         }
+        },
+        {
+         "key": "input.mime_type",
+         "value": {
+          "stringValue": "application/json"
+         }
+        },
+        {
+         "key": "output.value",
+         "value": {
+          "stringValue": "[{\"type\": \"human\", \"data\": {\"content\": \"Write release notes for v2.3\", \"additional_kwargs\": {}, \"response_metadata\": {}, \"type\": \"human\", \"name\": null, \"id\": \"495047ff-8648-4dea-b5b3-1cb9b7d6cb97\"}}, {\"type\": \"ai\", \"data\": {\"content\": \"\", \"additional_kwargs\": {}, \"response_metadata\": {}, \"type\": \"ai\", \"name\": null, \"id\": \"lc_run--01a24889-959d-7426-b602-eac6ba4d5941-0\", \"tool_calls\": [{\"name\": \"fetch_changelog\", \"args\": {\"url\": \"http://127.0.0.1:9/CHANGELOG.md\"}, \"id\": \"call_1\", \"type\": \"tool_call\"}], \"invalid_tool_calls\": [], \"usage_metadata\": null}}, {\"type\": \"tool\", \"data\": {\"content\": \"Error: ConnectionError('connection refused: http://127.0.0.1:9/CHANGELOG.md')\\n Please fix your mistakes.\", \"additional_kwargs\": {}, \"response_metadata\": {}, \"type\": \"tool\", \"name\": \"fetch_changelog\", \"id\": \"lc_c17e07db-5ea6-4047-8b1d-ebc8f5a4595c\", \"tool_call_id\": \"call_1\", \"artifact\": null, \"status\": \"error\"}}, {\"type\": \"ai\", \"data\": {\"content\": \"\", \"additional_kwargs\": {}, \"response_metadata\": {}, \"type\": \"ai\", \"name\": null, \"id\": \"lc_run--01a24889-95a4-7477-b1f0-8ac6bf5cf09e-0\", \"tool_calls\": [{\"name\": \"fetch_changelog\", \"args\": {\"url\": \"http://127.0.0.1:9/CHANGELOG.md\"}, \"id\": \"call_2\", \"type\": \"tool_call\"}], \"invalid_tool_calls\": [], \"usage_metadata\": null}}, {\"type\": \"tool\", \"data\": {\"content\": \"Error: ConnectionError('connection refused: http://127.0.0.1:9/CHANGELOG.md')\\n Please fix your mistakes.\", \"additional_kwargs\": {}, \"response_metadata\": {}, \"type\": \"tool\", \"name\": \"fetch_changelog\", \"id\": \"lc_04ad2942-2649-450d-a2f3-5b377c0dde18\", \"tool_call_id\": \"call_2\", \"artifact\": null, \"status\": \"error\"}}, {\"type\": \"ai\", \"data\": {\"content\": \"\", \"additional_kwargs\": {}, \"response_metadata\": {}, \"type\": \"ai\", \"name\": null, \"id\": \"lc_run--01a24889-95aa-7427-a6b5-637d61ecbf00-0\", \"tool_calls\": [{\"name\": \"read_file\", \"args\": {\"path\": \"/etc/hostname\"}, \"id\": \"call_3\", \"type\": \"tool_call\"}], \"invalid_tool_calls\": [], \"usage_metadata\": null}}, {\"type\": \"tool\", \"data\": {\"content\": \"vm\\n\", \"additional_kwargs\": {}, \"response_metadata\": {}, \"type\": \"tool\", \"name\": \"read_file\", \"id\": \"lc_ec71ec17-5cf0-49fe-94ea-c8570e89eae5\", \"tool_call_id\": \"call_3\", \"artifact\": null, \"status\": \"success\"}}]"
+         }
+        },
+        {
+         "key": "output.mime_type",
+         "value": {
+          "stringValue": "application/json"
+         }
+        },
+        {
+         "key": "llm.input_messages.0.message.role",
+         "value": {
+          "stringValue": "user"
+         }
+        },
+        {
+         "key": "llm.input_messages.0.message.content",
+         "value": {
+          "stringValue": "Write release notes for v2.3"
+         }
+        },
+        {
+         "key": "metadata",
+         "value": {
+          "stringValue": "{\"ls_integration\": \"langgraph\", \"langgraph_step\": 7, \"langgraph_node\": \"agent\", \"langgraph_triggers\": [\"branch:to:agent\"], \"langgraph_path\": [\"__pregel_pull\", \"agent\"], \"langgraph_checkpoint_ns\": \"agent:a56af5de-cec3-f64c-5370-709554f8c454\", \"checkpoint_ns\": \"agent:a56af5de-cec3-f64c-5370-709554f8c454\"}"
+         }
+        },
+        {
+         "key": "openinference.span.kind",
+         "value": {
+          "stringValue": "CHAIN"
+         }
+        }
+       ],
+       "events": [],
+       "status": {
+        "code": 1
+       }
+      },
+      {
+       "traceId": "ec0e0099ae41237caf0c59b5372e328a",
+       "spanId": "74cede96f561f2cf",
+       "parentSpanId": "7e5bb2e9943bdaa1",
+       "name": "Scripted",
+       "kind": 1,
+       "startTimeUnixNano": "1796513306031924992",
+       "endTimeUnixNano": "1796513306032262144",
+       "attributes": [
+        {
+         "key": "input.value",
+         "value": {
+          "stringValue": "{\"messages\": [[{\"lc\": 1, \"type\": \"constructor\", \"id\": [\"langchain\", \"schema\", \"messages\", \"HumanMessage\"], \"kwargs\": {\"content\": \"Write release notes for v2.3\", \"type\": \"human\", \"id\": \"495047ff-8648-4dea-b5b3-1cb9b7d6cb97\"}}, {\"lc\": 1, \"type\": \"constructor\", \"id\": [\"langchain\", \"schema\", \"messages\", \"AIMessage\"], \"kwargs\": {\"content\": \"\", \"type\": \"ai\", \"id\": \"lc_run--01a24889-959d-7426-b602-eac6ba4d5941-0\", \"tool_calls\": [{\"name\": \"fetch_changelog\", \"args\": {\"url\": \"http://127.0.0.1:9/CHANGELOG.md\"}, \"id\": \"call_1\", \"type\": \"tool_call\"}], \"invalid_tool_calls\": []}}, {\"lc\": 1, \"type\": \"constructor\", \"id\": [\"langchain\", \"schema\", \"messages\", \"ToolMessage\"], \"kwargs\": {\"content\": \"Error: ConnectionError('connection refused: http://127.0.0.1:9/CHANGELOG.md')\\n Please fix your mistakes.\", \"type\": \"tool\", \"name\": \"fetch_changelog\", \"id\": \"lc_c17e07db-5ea6-4047-8b1d-ebc8f5a4595c\", \"tool_call_id\": \"call_1\", \"status\": \"error\"}}, {\"lc\": 1, \"type\": \"constructor\", \"id\": [\"langchain\", \"schema\", \"messages\", \"AIMessage\"], \"kwargs\": {\"content\": \"\", \"type\": \"ai\", \"id\": \"lc_run--01a24889-95a4-7477-b1f0-8ac6bf5cf09e-0\", \"tool_calls\": [{\"name\": \"fetch_changelog\", \"args\": {\"url\": \"http://127.0.0.1:9/CHANGELOG.md\"}, \"id\": \"call_2\", \"type\": \"tool_call\"}], \"invalid_tool_calls\": []}}, {\"lc\": 1, \"type\": \"constructor\", \"id\": [\"langchain\", \"schema\", \"messages\", \"ToolMessage\"], \"kwargs\": {\"content\": \"Error: ConnectionError('connection refused: http://127.0.0.1:9/CHANGELOG.md')\\n Please fix your mistakes.\", \"type\": \"tool\", \"name\": \"fetch_changelog\", \"id\": \"lc_04ad2942-2649-450d-a2f3-5b377c0dde18\", \"tool_call_id\": \"call_2\", \"status\": \"error\"}}, {\"lc\": 1, \"type\": \"constructor\", \"id\": [\"langchain\", \"schema\", \"messages\", \"AIMessage\"], \"kwargs\": {\"content\": \"\", \"type\": \"ai\", \"id\": \"lc_run--01a24889-95aa-7427-a6b5-637d61ecbf00-0\", \"tool_calls\": [{\"name\": \"read_file\", \"args\": {\"path\": \"/etc/hostname\"}, \"id\": \"call_3\", \"type\": \"tool_call\"}], \"invalid_tool_calls\": []}}, {\"lc\": 1, \"type\": \"constructor\", \"id\": [\"langchain\", \"schema\", \"messages\", \"ToolMessage\"], \"kwargs\": {\"content\": \"vm\\n\", \"type\": \"tool\", \"name\": \"read_file\", \"id\": \"lc_ec71ec17-5cf0-49fe-94ea-c8570e89eae5\", \"tool_call_id\": \"call_3\", \"status\": \"success\"}}]]}"
+         }
+        },
+        {
+         "key": "input.mime_type",
+         "value": {
+          "stringValue": "application/json"
+         }
+        },
+        {
+         "key": "output.value",
+         "value": {
+          "stringValue": "{\"generations\": [[{\"text\": \"\", \"generation_info\": null, \"type\": \"ChatGeneration\", \"message\": {\"lc\": 1, \"type\": \"constructor\", \"id\": [\"langchain\", \"schema\", \"messages\", \"AIMessage\"], \"kwargs\": {\"content\": \"\", \"type\": \"ai\", \"id\": \"lc_run--01a24889-95af-7691-8793-4d11164ebc3c-0\", \"tool_calls\": [{\"name\": \"read_file\", \"args\": {\"path\": \"/nonexistent/NOTES.md\"}, \"id\": \"call_4\", \"type\": \"tool_call\"}], \"invalid_tool_calls\": []}}}]], \"llm_output\": null, \"run\": null, \"type\": \"LLMResult\"}"
+         }
+        },
+        {
+         "key": "output.mime_type",
+         "value": {
+          "stringValue": "application/json"
+         }
+        },
+        {
+         "key": "llm.input_messages.0.message.role",
+         "value": {
+          "stringValue": "user"
+         }
+        },
+        {
+         "key": "llm.input_messages.0.message.content",
+         "value": {
+          "stringValue": "Write release notes for v2.3"
+         }
+        },
+        {
+         "key": "llm.input_messages.1.message.role",
+         "value": {
+          "stringValue": "assistant"
+         }
+        },
+        {
+         "key": "llm.input_messages.1.message.tool_calls.0.tool_call.id",
+         "value": {
+          "stringValue": "call_1"
+         }
+        },
+        {
+         "key": "llm.input_messages.1.message.tool_calls.0.tool_call.function.name",
+         "value": {
+          "stringValue": "fetch_changelog"
+         }
+        },
+        {
+         "key": "llm.input_messages.1.message.tool_calls.0.tool_call.function.arguments",
+         "value": {
+          "stringValue": "{\"url\": \"http://127.0.0.1:9/CHANGELOG.md\"}"
+         }
+        },
+        {
+         "key": "llm.input_messages.2.message.role",
+         "value": {
+          "stringValue": "tool"
+         }
+        },
+        {
+         "key": "llm.input_messages.2.message.content",
+         "value": {
+          "stringValue": "Error: ConnectionError('connection refused: http://127.0.0.1:9/CHANGELOG.md')\n Please fix your mistakes."
+         }
+        },
+        {
+         "key": "llm.input_messages.2.message.tool_call_id",
+         "value": {
+          "stringValue": "call_1"
+         }
+        },
+        {
+         "key": "llm.input_messages.2.message.name",
+         "value": {
+          "stringValue": "fetch_changelog"
+         }
+        },
+        {
+         "key": "llm.input_messages.3.message.role",
+         "value": {
+          "stringValue": "assistant"
+         }
+        },
+        {
+         "key": "llm.input_messages.3.message.tool_calls.0.tool_call.id",
+         "value": {
+          "stringValue": "call_2"
+         }
+        },
+        {
+         "key": "llm.input_messages.3.message.tool_calls.0.tool_call.function.name",
+         "value": {
+          "stringValue": "fetch_changelog"
+         }
+        },
+        {
+         "key": "llm.input_messages.3.message.tool_calls.0.tool_call.function.arguments",
+         "value": {
+          "stringValue": "{\"url\": \"http://127.0.0.1:9/CHANGELOG.md\"}"
+         }
+        },
+        {
+         "key": "llm.input_messages.4.message.role",
+         "value": {
+          "stringValue": "tool"
+         }
+        },
+        {
+         "key": "llm.input_messages.4.message.content",
+         "value": {
+          "stringValue": "Error: ConnectionError('connection refused: http://127.0.0.1:9/CHANGELOG.md')\n Please fix your mistakes."
+         }
+        },
+        {
+         "key": "llm.input_messages.4.message.tool_call_id",
+         "value": {
+          "stringValue": "call_2"
+         }
+        },
+        {
+         "key": "llm.input_messages.4.message.name",
+         "value": {
+          "stringValue": "fetch_changelog"
+         }
+        },
+        {
+         "key": "llm.input_messages.5.message.role",
+         "value": {
+          "stringValue": "assistant"
+         }
+        },
+        {
+         "key": "llm.input_messages.5.message.tool_calls.0.tool_call.id",
+         "value": {
+          "stringValue": "call_3"
+         }
+        },
+        {
+         "key": "llm.input_messages.5.message.tool_calls.0.tool_call.function.name",
+         "value": {
+          "stringValue": "read_file"
+         }
+        },
+        {
+         "key": "llm.input_messages.5.message.tool_calls.0.tool_call.function.arguments",
+         "value": {
+          "stringValue": "{\"path\": \"/etc/hostname\"}"
+         }
+        },
+        {
+         "key": "llm.input_messages.6.message.role",
+         "value": {
+          "stringValue": "tool"
+         }
+        },
+        {
+         "key": "llm.input_messages.6.message.content",
+         "value": {
+          "stringValue": "vm\n"
+         }
+        },
+        {
+         "key": "llm.input_messages.6.message.tool_call_id",
+         "value": {
+          "stringValue": "call_3"
+         }
+        },
+        {
+         "key": "llm.input_messages.6.message.name",
+         "value": {
+          "stringValue": "read_file"
+         }
+        },
+        {
+         "key": "llm.output_messages.0.message.role",
+         "value": {
+          "stringValue": "assistant"
+         }
+        },
+        {
+         "key": "llm.output_messages.0.message.tool_calls.0.tool_call.id",
+         "value": {
+          "stringValue": "call_4"
+         }
+        },
+        {
+         "key": "llm.output_messages.0.message.tool_calls.0.tool_call.function.name",
+         "value": {
+          "stringValue": "read_file"
+         }
+        },
+        {
+         "key": "llm.output_messages.0.message.tool_calls.0.tool_call.function.arguments",
+         "value": {
+          "stringValue": "{\"path\": \"/nonexistent/NOTES.md\"}"
+         }
+        },
+        {
+         "key": "llm.invocation_parameters",
+         "value": {
+          "stringValue": "{\"_type\": \"fake-messages-list-chat-model\", \"stop\": null}"
+         }
+        },
+        {
+         "key": "llm.provider",
+         "value": {
+          "stringValue": "scripted"
+         }
+        },
+        {
+         "key": "metadata",
+         "value": {
+          "stringValue": "{\"ls_integration\": \"langchain_chat_model\", \"langgraph_step\": 7, \"langgraph_node\": \"agent\", \"langgraph_triggers\": [\"branch:to:agent\"], \"langgraph_path\": [\"__pregel_pull\", \"agent\"], \"langgraph_checkpoint_ns\": \"agent:a56af5de-cec3-f64c-5370-709554f8c454\", \"checkpoint_ns\": \"agent:a56af5de-cec3-f64c-5370-709554f8c454\", \"ls_provider\": \"scripted\", \"ls_model_type\": \"chat\", \"lc_versions\": {\"langchain-core\": \"1.9.1\"}}"
+         }
+        },
+        {
+         "key": "openinference.span.kind",
+         "value": {
+          "stringValue": "LLM"
+         }
+        }
+       ],
+       "events": [],
+       "status": {
+        "code": 1
+       }
+      },
+      {
+       "traceId": "ec0e0099ae41237caf0c59b5372e328a",
+       "spanId": "7e5bb2e9943bdaa1",
+       "parentSpanId": "11d1176dad57f58f",
+       "name": "RunnableSequence",
+       "kind": 1,
+       "startTimeUnixNano": "1796513306031330048",
+       "endTimeUnixNano": "1796513306032624896",
+       "attributes": [
+        {
+         "key": "input.value",
+         "value": {
+          "stringValue": "{\"messages\": [{\"type\": \"human\", \"data\": {\"content\": \"Write release notes for v2.3\", \"additional_kwargs\": {}, \"response_metadata\": {}, \"type\": \"human\", \"name\": null, \"id\": \"495047ff-8648-4dea-b5b3-1cb9b7d6cb97\"}}, {\"type\": \"ai\", \"data\": {\"content\": \"\", \"additional_kwargs\": {}, \"response_metadata\": {}, \"type\": \"ai\", \"name\": null, \"id\": \"lc_run--01a24889-959d-7426-b602-eac6ba4d5941-0\", \"tool_calls\": [{\"name\": \"fetch_changelog\", \"args\": {\"url\": \"http://127.0.0.1:9/CHANGELOG.md\"}, \"id\": \"call_1\", \"type\": \"tool_call\"}], \"invalid_tool_calls\": [], \"usage_metadata\": null}}, {\"type\": \"tool\", \"data\": {\"content\": \"Error: ConnectionError('connection refused: http://127.0.0.1:9/CHANGELOG.md')\\n Please fix your mistakes.\", \"additional_kwargs\": {}, \"response_metadata\": {}, \"type\": \"tool\", \"name\": \"fetch_changelog\", \"id\": \"lc_c17e07db-5ea6-4047-8b1d-ebc8f5a4595c\", \"tool_call_id\": \"call_1\", \"artifact\": null, \"status\": \"error\"}}, {\"type\": \"ai\", \"data\": {\"content\": \"\", \"additional_kwargs\": {}, \"response_metadata\": {}, \"type\": \"ai\", \"name\": null, \"id\": \"lc_run--01a24889-95a4-7477-b1f0-8ac6bf5cf09e-0\", \"tool_calls\": [{\"name\": \"fetch_changelog\", \"args\": {\"url\": \"http://127.0.0.1:9/CHANGELOG.md\"}, \"id\": \"call_2\", \"type\": \"tool_call\"}], \"invalid_tool_calls\": [], \"usage_metadata\": null}}, {\"type\": \"tool\", \"data\": {\"content\": \"Error: ConnectionError('connection refused: http://127.0.0.1:9/CHANGELOG.md')\\n Please fix your mistakes.\", \"additional_kwargs\": {}, \"response_metadata\": {}, \"type\": \"tool\", \"name\": \"fetch_changelog\", \"id\": \"lc_04ad2942-2649-450d-a2f3-5b377c0dde18\", \"tool_call_id\": \"call_2\", \"artifact\": null, \"status\": \"error\"}}, {\"type\": \"ai\", \"data\": {\"content\": \"\", \"additional_kwargs\": {}, \"response_metadata\": {}, \"type\": \"ai\", \"name\": null, \"id\": \"lc_run--01a24889-95aa-7427-a6b5-637d61ecbf00-0\", \"tool_calls\": [{\"name\": \"read_file\", \"args\": {\"path\": \"/etc/hostname\"}, \"id\": \"call_3\", \"type\": \"tool_call\"}], \"invalid_tool_calls\": [], \"usage_metadata\": null}}, {\"type\": \"tool\", \"data\": {\"content\": \"vm\\n\", \"additional_kwargs\": {}, \"response_metadata\": {}, \"type\": \"tool\", \"name\": \"read_file\", \"id\": \"lc_ec71ec17-5cf0-49fe-94ea-c8570e89eae5\", \"tool_call_id\": \"call_3\", \"artifact\": null, \"status\": \"success\"}}], \"remaining_steps\": 10000}"
+         }
+        },
+        {
+         "key": "input.mime_type",
+         "value": {
+          "stringValue": "application/json"
+         }
+        },
+        {
+         "key": "output.value",
+         "value": {
+          "stringValue": "{\"type\": \"ai\", \"data\": {\"content\": \"\", \"additional_kwargs\": {}, \"response_metadata\": {}, \"type\": \"ai\", \"name\": null, \"id\": \"lc_run--01a24889-95af-7691-8793-4d11164ebc3c-0\", \"tool_calls\": [{\"name\": \"read_file\", \"args\": {\"path\": \"/nonexistent/NOTES.md\"}, \"id\": \"call_4\", \"type\": \"tool_call\"}], \"invalid_tool_calls\": [], \"usage_metadata\": null}}"
+         }
+        },
+        {
+         "key": "output.mime_type",
+         "value": {
+          "stringValue": "application/json"
+         }
+        },
+        {
+         "key": "llm.input_messages.0.message.role",
+         "value": {
+          "stringValue": "user"
+         }
+        },
+        {
+         "key": "llm.input_messages.0.message.content",
+         "value": {
+          "stringValue": "Write release notes for v2.3"
+         }
+        },
+        {
+         "key": "metadata",
+         "value": {
+          "stringValue": "{\"ls_integration\": \"langgraph\", \"langgraph_step\": 7, \"langgraph_node\": \"agent\", \"langgraph_triggers\": [\"branch:to:agent\"], \"langgraph_path\": [\"__pregel_pull\", \"agent\"], \"langgraph_checkpoint_ns\": \"agent:a56af5de-cec3-f64c-5370-709554f8c454\", \"checkpoint_ns\": \"agent:a56af5de-cec3-f64c-5370-709554f8c454\"}"
+         }
+        },
+        {
+         "key": "openinference.span.kind",
+         "value": {
+          "stringValue": "CHAIN"
+         }
+        }
+       ],
+       "events": [],
+       "status": {
+        "code": 1
+       }
+      },
+      {
+       "traceId": "ec0e0099ae41237caf0c59b5372e328a",
+       "spanId": "1dc01408de6833b4",
+       "parentSpanId": "11d1176dad57f58f",
+       "name": "call_model",
+       "kind": 1,
+       "startTimeUnixNano": "1796513306031194880",
+       "endTimeUnixNano": "1796513306032798976",
+       "attributes": [
+        {
+         "key": "input.value",
+         "value": {
+          "stringValue": "{\"messages\": [{\"type\": \"human\", \"data\": {\"content\": \"Write release notes for v2.3\", \"additional_kwargs\": {}, \"response_metadata\": {}, \"type\": \"human\", \"name\": null, \"id\": \"495047ff-8648-4dea-b5b3-1cb9b7d6cb97\"}}, {\"type\": \"ai\", \"data\": {\"content\": \"\", \"additional_kwargs\": {}, \"response_metadata\": {}, \"type\": \"ai\", \"name\": null, \"id\": \"lc_run--01a24889-959d-7426-b602-eac6ba4d5941-0\", \"tool_calls\": [{\"name\": \"fetch_changelog\", \"args\": {\"url\": \"http://127.0.0.1:9/CHANGELOG.md\"}, \"id\": \"call_1\", \"type\": \"tool_call\"}], \"invalid_tool_calls\": [], \"usage_metadata\": null}}, {\"type\": \"tool\", \"data\": {\"content\": \"Error: ConnectionError('connection refused: http://127.0.0.1:9/CHANGELOG.md')\\n Please fix your mistakes.\", \"additional_kwargs\": {}, \"response_metadata\": {}, \"type\": \"tool\", \"name\": \"fetch_changelog\", \"id\": \"lc_c17e07db-5ea6-4047-8b1d-ebc8f5a4595c\", \"tool_call_id\": \"call_1\", \"artifact\": null, \"status\": \"error\"}}, {\"type\": \"ai\", \"data\": {\"content\": \"\", \"additional_kwargs\": {}, \"response_metadata\": {}, \"type\": \"ai\", \"name\": null, \"id\": \"lc_run--01a24889-95a4-7477-b1f0-8ac6bf5cf09e-0\", \"tool_calls\": [{\"name\": \"fetch_changelog\", \"args\": {\"url\": \"http://127.0.0.1:9/CHANGELOG.md\"}, \"id\": \"call_2\", \"type\": \"tool_call\"}], \"invalid_tool_calls\": [], \"usage_metadata\": null}}, {\"type\": \"tool\", \"data\": {\"content\": \"Error: ConnectionError('connection refused: http://127.0.0.1:9/CHANGELOG.md')\\n Please fix your mistakes.\", \"additional_kwargs\": {}, \"response_metadata\": {}, \"type\": \"tool\", \"name\": \"fetch_changelog\", \"id\": \"lc_04ad2942-2649-450d-a2f3-5b377c0dde18\", \"tool_call_id\": \"call_2\", \"artifact\": null, \"status\": \"error\"}}, {\"type\": \"ai\", \"data\": {\"content\": \"\", \"additional_kwargs\": {}, \"response_metadata\": {}, \"type\": \"ai\", \"name\": null, \"id\": \"lc_run--01a24889-95aa-7427-a6b5-637d61ecbf00-0\", \"tool_calls\": [{\"name\": \"read_file\", \"args\": {\"path\": \"/etc/hostname\"}, \"id\": \"call_3\", \"type\": \"tool_call\"}], \"invalid_tool_calls\": [], \"usage_metadata\": null}}, {\"type\": \"tool\", \"data\": {\"content\": \"vm\\n\", \"additional_kwargs\": {}, \"response_metadata\": {}, \"type\": \"tool\", \"name\": \"read_file\", \"id\": \"lc_ec71ec17-5cf0-49fe-94ea-c8570e89eae5\", \"tool_call_id\": \"call_3\", \"artifact\": null, \"status\": \"success\"}}], \"remaining_steps\": 10000}"
+         }
+        },
+        {
+         "key": "input.mime_type",
+         "value": {
+          "stringValue": "application/json"
+         }
+        },
+        {
+         "key": "output.value",
+         "value": {
+          "stringValue": "{\"messages\": [{\"type\": \"ai\", \"data\": {\"content\": \"\", \"additional_kwargs\": {}, \"response_metadata\": {}, \"type\": \"ai\", \"name\": null, \"id\": \"lc_run--01a24889-95af-7691-8793-4d11164ebc3c-0\", \"tool_calls\": [{\"name\": \"read_file\", \"args\": {\"path\": \"/nonexistent/NOTES.md\"}, \"id\": \"call_4\", \"type\": \"tool_call\"}], \"invalid_tool_calls\": [], \"usage_metadata\": null}}]}"
+         }
+        },
+        {
+         "key": "output.mime_type",
+         "value": {
+          "stringValue": "application/json"
+         }
+        },
+        {
+         "key": "llm.input_messages.0.message.role",
+         "value": {
+          "stringValue": "user"
+         }
+        },
+        {
+         "key": "llm.input_messages.0.message.content",
+         "value": {
+          "stringValue": "Write release notes for v2.3"
+         }
+        },
+        {
+         "key": "metadata",
+         "value": {
+          "stringValue": "{\"ls_integration\": \"langgraph\", \"langgraph_step\": 7, \"langgraph_node\": \"agent\", \"langgraph_triggers\": [\"branch:to:agent\"], \"langgraph_path\": [\"__pregel_pull\", \"agent\"], \"langgraph_checkpoint_ns\": \"agent:a56af5de-cec3-f64c-5370-709554f8c454\"}"
+         }
+        },
+        {
+         "key": "openinference.span.kind",
+         "value": {
+          "stringValue": "CHAIN"
+         }
+        }
+       ],
+       "events": [],
+       "status": {
+        "code": 1
+       }
+      },
+      {
+       "traceId": "ec0e0099ae41237caf0c59b5372e328a",
+       "spanId": "87602df242590cf0",
+       "parentSpanId": "11d1176dad57f58f",
+       "name": "should_continue",
+       "kind": 1,
+       "startTimeUnixNano": "1796513306033016832",
+       "endTimeUnixNano": "1796513306033132032",
+       "attributes": [
+        {
+         "key": "input.value",
+         "value": {
+          "stringValue": "{\"messages\": [{\"type\": \"human\", \"data\": {\"content\": \"Write release notes for v2.3\", \"additional_kwargs\": {}, \"response_metadata\": {}, \"type\": \"human\", \"name\": null, \"id\": \"495047ff-8648-4dea-b5b3-1cb9b7d6cb97\"}}, {\"type\": \"ai\", \"data\": {\"content\": \"\", \"additional_kwargs\": {}, \"response_metadata\": {}, \"type\": \"ai\", \"name\": null, \"id\": \"lc_run--01a24889-959d-7426-b602-eac6ba4d5941-0\", \"tool_calls\": [{\"name\": \"fetch_changelog\", \"args\": {\"url\": \"http://127.0.0.1:9/CHANGELOG.md\"}, \"id\": \"call_1\", \"type\": \"tool_call\"}], \"invalid_tool_calls\": [], \"usage_metadata\": null}}, {\"type\": \"tool\", \"data\": {\"content\": \"Error: ConnectionError('connection refused: http://127.0.0.1:9/CHANGELOG.md')\\n Please fix your mistakes.\", \"additional_kwargs\": {}, \"response_metadata\": {}, \"type\": \"tool\", \"name\": \"fetch_changelog\", \"id\": \"lc_c17e07db-5ea6-4047-8b1d-ebc8f5a4595c\", \"tool_call_id\": \"call_1\", \"artifact\": null, \"status\": \"error\"}}, {\"type\": \"ai\", \"data\": {\"content\": \"\", \"additional_kwargs\": {}, \"response_metadata\": {}, \"type\": \"ai\", \"name\": null, \"id\": \"lc_run--01a24889-95a4-7477-b1f0-8ac6bf5cf09e-0\", \"tool_calls\": [{\"name\": \"fetch_changelog\", \"args\": {\"url\": \"http://127.0.0.1:9/CHANGELOG.md\"}, \"id\": \"call_2\", \"type\": \"tool_call\"}], \"invalid_tool_calls\": [], \"usage_metadata\": null}}, {\"type\": \"tool\", \"data\": {\"content\": \"Error: ConnectionError('connection refused: http://127.0.0.1:9/CHANGELOG.md')\\n Please fix your mistakes.\", \"additional_kwargs\": {}, \"response_metadata\": {}, \"type\": \"tool\", \"name\": \"fetch_changelog\", \"id\": \"lc_04ad2942-2649-450d-a2f3-5b377c0dde18\", \"tool_call_id\": \"call_2\", \"artifact\": null, \"status\": \"error\"}}, {\"type\": \"ai\", \"data\": {\"content\": \"\", \"additional_kwargs\": {}, \"response_metadata\": {}, \"type\": \"ai\", \"name\": null, \"id\": \"lc_run--01a24889-95aa-7427-a6b5-637d61ecbf00-0\", \"tool_calls\": [{\"name\": \"read_file\", \"args\": {\"path\": \"/etc/hostname\"}, \"id\": \"call_3\", \"type\": \"tool_call\"}], \"invalid_tool_calls\": [], \"usage_metadata\": null}}, {\"type\": \"tool\", \"data\": {\"content\": \"vm\\n\", \"additional_kwargs\": {}, \"response_metadata\": {}, \"type\": \"tool\", \"name\": \"read_file\", \"id\": \"lc_ec71ec17-5cf0-49fe-94ea-c8570e89eae5\", \"tool_call_id\": \"call_3\", \"artifact\": null, \"status\": \"success\"}}, {\"type\": \"ai\", \"data\": {\"content\": \"\", \"additional_kwargs\": {}, \"response_metadata\": {}, \"type\": \"ai\", \"name\": null, \"id\": \"lc_run--01a24889-95af-7691-8793-4d11164ebc3c-0\", \"tool_calls\": [{\"name\": \"read_file\", \"args\": {\"path\": \"/nonexistent/NOTES.md\"}, \"id\": \"call_4\", \"type\": \"tool_call\"}], \"invalid_tool_calls\": [], \"usage_metadata\": null}}], \"remaining_steps\": 10000}"
+         }
+        },
+        {
+         "key": "input.mime_type",
+         "value": {
+          "stringValue": "application/json"
+         }
+        },
+        {
+         "key": "output.value",
+         "value": {
+          "stringValue": "[\"Send(node='tools', arg={'__type': 'tool_call_with_context', 'tool_call': {'name': 'read_file', 'args': {'path': '/nonexistent/NOTES.md'}, 'id': 'call_4', 'type': 'tool_call'}, 'state': {'messages': [HumanMessage(content='Write release notes for v2.3', additional_kwargs={}, response_metadata={}, id='495047ff-8648-4dea-b5b3-1cb9b7d6cb97'), AIMessage(content='', additional_kwargs={}, response_metadata={}, id='lc_run--01a24889-959d-7426-b602-eac6ba4d5941-0', tool_calls=[{'name': 'fetch_changelog', 'args': {'url': 'http://127.0.0.1:9/CHANGELOG.md'}, 'id': 'call_1', 'type': 'tool_call'}], invalid_tool_calls=[]), ToolMessage(content=\\\"Error: ConnectionError('connection refused: http://127.0.0.1:9/CHANGELOG.md')\\\\n Please fix your mistakes.\\\", name='fetch_changelog', id='lc_c17e07db-5ea6-4047-8b1d-ebc8f5a4595c', tool_call_id='call_1', status='error'), AIMessage(content='', additional_kwargs={}, response_metadata={}, id='lc_run--01a24889-95a4-7477-b1f0-8ac6bf5cf09e-0', tool_calls=[{'name': 'fetch_changelog', 'args': {'url': 'http://127.0.0.1:9/CHANGELOG.md'}, 'id': 'call_2', 'type': 'tool_call'}], invalid_tool_calls=[]), ToolMessage(content=\\\"Error: ConnectionError('connection refused: http://127.0.0.1:9/CHANGELOG.md')\\\\n Please fix your mistakes.\\\", name='fetch_changelog', id='lc_04ad2942-2649-450d-a2f3-5b377c0dde18', tool_call_id='call_2', status='error'), AIMessage(content='', additional_kwargs={}, response_metadata={}, id='lc_run--01a24889-95aa-7427-a6b5-637d61ecbf00-0', tool_calls=[{'name': 'read_file', 'args': {'path': '/etc/hostname'}, 'id': 'call_3', 'type': 'tool_call'}], invalid_tool_calls=[]), ToolMessage(content='vm\\\\n', name='read_file', id='lc_ec71ec17-5cf0-49fe-94ea-c8570e89eae5', tool_call_id='call_3'), AIMessage(content='', additional_kwargs={}, response_metadata={}, id='lc_run--01a24889-95af-7691-8793-4d11164ebc3c-0', tool_calls=[{'name': 'read_file', 'args': {'path': '/nonexistent/NOTES.md'}, 'id': 'call_4', 'type': 'tool_call'}], invalid_tool_calls=[])], 'remaining_steps': 10000}})\"]"
+         }
+        },
+        {
+         "key": "output.mime_type",
+         "value": {
+          "stringValue": "application/json"
+         }
+        },
+        {
+         "key": "llm.input_messages.0.message.role",
+         "value": {
+          "stringValue": "user"
+         }
+        },
+        {
+         "key": "llm.input_messages.0.message.content",
+         "value": {
+          "stringValue": "Write release notes for v2.3"
+         }
+        },
+        {
+         "key": "metadata",
+         "value": {
+          "stringValue": "{\"ls_integration\": \"langgraph\", \"langgraph_step\": 7, \"langgraph_node\": \"agent\", \"langgraph_triggers\": [\"branch:to:agent\"], \"langgraph_path\": [\"__pregel_pull\", \"agent\"], \"langgraph_checkpoint_ns\": \"agent:a56af5de-cec3-f64c-5370-709554f8c454\"}"
+         }
+        },
+        {
+         "key": "openinference.span.kind",
+         "value": {
+          "stringValue": "CHAIN"
+         }
+        }
+       ],
+       "events": [],
+       "status": {
+        "code": 1
+       }
+      },
+      {
+       "traceId": "ec0e0099ae41237caf0c59b5372e328a",
+       "spanId": "11d1176dad57f58f",
+       "parentSpanId": "0117e0a176b5b1a2",
+       "name": "agent",
+       "kind": 1,
+       "startTimeUnixNano": "1796513306031054848",
+       "endTimeUnixNano": "1796513306034380800",
+       "attributes": [
+        {
+         "key": "input.value",
+         "value": {
+          "stringValue": "{\"messages\": [{\"type\": \"human\", \"data\": {\"content\": \"Write release notes for v2.3\", \"additional_kwargs\": {}, \"response_metadata\": {}, \"type\": \"human\", \"name\": null, \"id\": \"495047ff-8648-4dea-b5b3-1cb9b7d6cb97\"}}, {\"type\": \"ai\", \"data\": {\"content\": \"\", \"additional_kwargs\": {}, \"response_metadata\": {}, \"type\": \"ai\", \"name\": null, \"id\": \"lc_run--01a24889-959d-7426-b602-eac6ba4d5941-0\", \"tool_calls\": [{\"name\": \"fetch_changelog\", \"args\": {\"url\": \"http://127.0.0.1:9/CHANGELOG.md\"}, \"id\": \"call_1\", \"type\": \"tool_call\"}], \"invalid_tool_calls\": [], \"usage_metadata\": null}}, {\"type\": \"tool\", \"data\": {\"content\": \"Error: ConnectionError('connection refused: http://127.0.0.1:9/CHANGELOG.md')\\n Please fix your mistakes.\", \"additional_kwargs\": {}, \"response_metadata\": {}, \"type\": \"tool\", \"name\": \"fetch_changelog\", \"id\": \"lc_c17e07db-5ea6-4047-8b1d-ebc8f5a4595c\", \"tool_call_id\": \"call_1\", \"artifact\": null, \"status\": \"error\"}}, {\"type\": \"ai\", \"data\": {\"content\": \"\", \"additional_kwargs\": {}, \"response_metadata\": {}, \"type\": \"ai\", \"name\": null, \"id\": \"lc_run--01a24889-95a4-7477-b1f0-8ac6bf5cf09e-0\", \"tool_calls\": [{\"name\": \"fetch_changelog\", \"args\": {\"url\": \"http://127.0.0.1:9/CHANGELOG.md\"}, \"id\": \"call_2\", \"type\": \"tool_call\"}], \"invalid_tool_calls\": [], \"usage_metadata\": null}}, {\"type\": \"tool\", \"data\": {\"content\": \"Error: ConnectionError('connection refused: http://127.0.0.1:9/CHANGELOG.md')\\n Please fix your mistakes.\", \"additional_kwargs\": {}, \"response_metadata\": {}, \"type\": \"tool\", \"name\": \"fetch_changelog\", \"id\": \"lc_04ad2942-2649-450d-a2f3-5b377c0dde18\", \"tool_call_id\": \"call_2\", \"artifact\": null, \"status\": \"error\"}}, {\"type\": \"ai\", \"data\": {\"content\": \"\", \"additional_kwargs\": {}, \"response_metadata\": {}, \"type\": \"ai\", \"name\": null, \"id\": \"lc_run--01a24889-95aa-7427-a6b5-637d61ecbf00-0\", \"tool_calls\": [{\"name\": \"read_file\", \"args\": {\"path\": \"/etc/hostname\"}, \"id\": \"call_3\", \"type\": \"tool_call\"}], \"invalid_tool_calls\": [], \"usage_metadata\": null}}, {\"type\": \"tool\", \"data\": {\"content\": \"vm\\n\", \"additional_kwargs\": {}, \"response_metadata\": {}, \"type\": \"tool\", \"name\": \"read_file\", \"id\": \"lc_ec71ec17-5cf0-49fe-94ea-c8570e89eae5\", \"tool_call_id\": \"call_3\", \"artifact\": null, \"status\": \"success\"}}], \"remaining_steps\": 10000}"
+         }
+        },
+        {
+         "key": "input.mime_type",
+         "value": {
+          "stringValue": "application/json"
+         }
+        },
+        {
+         "key": "output.value",
+         "value": {
+          "stringValue": "{\"messages\": [{\"type\": \"ai\", \"data\": {\"content\": \"\", \"additional_kwargs\": {}, \"response_metadata\": {}, \"type\": \"ai\", \"name\": null, \"id\": \"lc_run--01a24889-95af-7691-8793-4d11164ebc3c-0\", \"tool_calls\": [{\"name\": \"read_file\", \"args\": {\"path\": \"/nonexistent/NOTES.md\"}, \"id\": \"call_4\", \"type\": \"tool_call\"}], \"invalid_tool_calls\": [], \"usage_metadata\": null}}]}"
+         }
+        },
+        {
+         "key": "output.mime_type",
+         "value": {
+          "stringValue": "application/json"
+         }
+        },
+        {
+         "key": "llm.input_messages.0.message.role",
+         "value": {
+          "stringValue": "user"
+         }
+        },
+        {
+         "key": "llm.input_messages.0.message.content",
+         "value": {
+          "stringValue": "Write release notes for v2.3"
+         }
+        },
+        {
+         "key": "metadata",
+         "value": {
+          "stringValue": "{\"ls_integration\": \"langgraph\", \"langgraph_step\": 7, \"langgraph_node\": \"agent\", \"langgraph_triggers\": [\"branch:to:agent\"], \"langgraph_path\": [\"__pregel_pull\", \"agent\"], \"langgraph_checkpoint_ns\": \"agent:a56af5de-cec3-f64c-5370-709554f8c454\"}"
+         }
+        },
+        {
+         "key": "openinference.span.kind",
+         "value": {
+          "stringValue": "AGENT"
+         }
+        }
+       ],
+       "events": [],
+       "status": {
+        "code": 1
+       }
+      },
+      {
+       "traceId": "ec0e0099ae41237caf0c59b5372e328a",
+       "spanId": "273e88f005453828",
+       "parentSpanId": "b48343653c621f60",
+       "name": "read_file",
+       "kind": 1,
+       "startTimeUnixNano": "1796513306035251968",
+       "endTimeUnixNano": "1796513306036271104",
+       "attributes": [
+        {
+         "key": "input.value",
+         "value": {
+          "stringValue": "/nonexistent/NOTES.md"
+         }
+        },
+        {
+         "key": "tool.name",
+         "value": {
+          "stringValue": "read_file"
+         }
+        },
+        {
+         "key": "tool.description",
+         "value": {
+          "stringValue": "Read a local file."
+         }
+        },
+        {
+         "key": "metadata",
+         "value": {
+          "stringValue": "{\"ls_integration\": \"langgraph\", \"langgraph_step\": 8, \"langgraph_node\": \"tools\", \"langgraph_triggers\": [\"__pregel_push\"], \"langgraph_path\": [\"__pregel_push\", 0, false], \"langgraph_checkpoint_ns\": \"tools:de9296fe-c0af-b02f-ce24-3bdfdaa1474c\", \"checkpoint_ns\": \"tools:de9296fe-c0af-b02f-ce24-3bdfdaa1474c\"}"
+         }
+        },
+        {
+         "key": "openinference.span.kind",
+         "value": {
+          "stringValue": "TOOL"
+         }
+        }
+       ],
+       "events": [
+        {
+         "timeUnixNano": "1796513306036049757",
+         "name": "exception",
+         "attributes": [
+          {
+           "key": "exception.type",
+           "value": {
+            "stringValue": "FileNotFoundError"
+           }
+          },
+          {
+           "key": "exception.message",
+           "value": {
+            "stringValue": "[Errno 2] No such file or directory: '/nonexistent/NOTES.md'"
+           }
+          },
+          {
+           "key": "exception.stacktrace",
+           "value": {
+            "stringValue": "Traceback (most recent call last):\n  File \"/venv/site-packages/langchain_core/tools/base.py\", line 1099, in run\n    response = context.run(self._run, *tool_args, **tool_kwargs)\n  File \"/venv/site-packages/langchain_core/tools/structured.py\", line 152, in _run\n    return self.func(*args, **kwargs)\n           ~~~~~~~~~^^^^^^^^^^^^^^^^^\n  File \"/work/langgraph_agent.py\", line 28, in read_file\n    return open(path).read()[:200]\n           ~~~~^^^^^^\nFileNotFoundError: [Errno 2] No such file or directory: '/nonexistent/NOTES.md'\n"
+           }
+          },
+          {
+           "key": "exception.escaped",
+           "value": {
+            "stringValue": "False"
+           }
+          }
+         ]
+        }
+       ],
+       "status": {
+        "code": 2,
+        "message": "FileNotFoundError(2, 'No such file or directory')Traceback (most recent call last):\n\n\n  File \"/venv/site-packages/langchain_core/tools/base.py\", line 1099, in run\n    response = context.run(self._run, *tool_args, **tool_kwargs)\n\n\n  File \"/venv/site-packages/langchain_core/tools/structured.py\", line 152, in _run\n    return self.func(*args, **kwargs)\n           ~~~~~~~~~^^^^^^^^^^^^^^^^^\n\n\n  File \"/work/langgraph_agent.py\", line 28, in read_file\n    return open(path).read()[:200]\n           ~~~~^^^^^^\n\n\nFileNotFoundError: [Errno 2] No such file or directory: '/nonexistent/NOTES.md'"
+       }
+      },
+      {
+       "traceId": "ec0e0099ae41237caf0c59b5372e328a",
+       "spanId": "b48343653c621f60",
+       "parentSpanId": "0117e0a176b5b1a2",
+       "name": "tools",
+       "kind": 1,
+       "startTimeUnixNano": "1796513306034833920",
+       "endTimeUnixNano": "1796513306036616960",
+       "attributes": [
+        {
+         "key": "input.value",
+         "value": {
+          "stringValue": "{\"__type\": \"tool_call_with_context\", \"tool_call\": {\"name\": \"read_file\", \"args\": {\"path\": \"/nonexistent/NOTES.md\"}, \"id\": \"call_4\", \"type\": \"tool_call\"}, \"state\": {\"messages\": [{\"type\": \"human\", \"data\": {\"content\": \"Write release notes for v2.3\", \"additional_kwargs\": {}, \"response_metadata\": {}, \"type\": \"human\", \"name\": null, \"id\": \"495047ff-8648-4dea-b5b3-1cb9b7d6cb97\"}}, {\"type\": \"ai\", \"data\": {\"content\": \"\", \"additional_kwargs\": {}, \"response_metadata\": {}, \"type\": \"ai\", \"name\": null, \"id\": \"lc_run--01a24889-959d-7426-b602-eac6ba4d5941-0\", \"tool_calls\": [{\"name\": \"fetch_changelog\", \"args\": {\"url\": \"http://127.0.0.1:9/CHANGELOG.md\"}, \"id\": \"call_1\", \"type\": \"tool_call\"}], \"invalid_tool_calls\": [], \"usage_metadata\": null}}, {\"type\": \"tool\", \"data\": {\"content\": \"Error: ConnectionError('connection refused: http://127.0.0.1:9/CHANGELOG.md')\\n Please fix your mistakes.\", \"additional_kwargs\": {}, \"response_metadata\": {}, \"type\": \"tool\", \"name\": \"fetch_changelog\", \"id\": \"lc_c17e07db-5ea6-4047-8b1d-ebc8f5a4595c\", \"tool_call_id\": \"call_1\", \"artifact\": null, \"status\": \"error\"}}, {\"type\": \"ai\", \"data\": {\"content\": \"\", \"additional_kwargs\": {}, \"response_metadata\": {}, \"type\": \"ai\", \"name\": null, \"id\": \"lc_run--01a24889-95a4-7477-b1f0-8ac6bf5cf09e-0\", \"tool_calls\": [{\"name\": \"fetch_changelog\", \"args\": {\"url\": \"http://127.0.0.1:9/CHANGELOG.md\"}, \"id\": \"call_2\", \"type\": \"tool_call\"}], \"invalid_tool_calls\": [], \"usage_metadata\": null}}, {\"type\": \"tool\", \"data\": {\"content\": \"Error: ConnectionError('connection refused: http://127.0.0.1:9/CHANGELOG.md')\\n Please fix your mistakes.\", \"additional_kwargs\": {}, \"response_metadata\": {}, \"type\": \"tool\", \"name\": \"fetch_changelog\", \"id\": \"lc_04ad2942-2649-450d-a2f3-5b377c0dde18\", \"tool_call_id\": \"call_2\", \"artifact\": null, \"status\": \"error\"}}, {\"type\": \"ai\", \"data\": {\"content\": \"\", \"additional_kwargs\": {}, \"response_metadata\": {}, \"type\": \"ai\", \"name\": null, \"id\": \"lc_run--01a24889-95aa-7427-a6b5-637d61ecbf00-0\", \"tool_calls\": [{\"name\": \"read_file\", \"args\": {\"path\": \"/etc/hostname\"}, \"id\": \"call_3\", \"type\": \"tool_call\"}], \"invalid_tool_calls\": [], \"usage_metadata\": null}}, {\"type\": \"tool\", \"data\": {\"content\": \"vm\\n\", \"additional_kwargs\": {}, \"response_metadata\": {}, \"type\": \"tool\", \"name\": \"read_file\", \"id\": \"lc_ec71ec17-5cf0-49fe-94ea-c8570e89eae5\", \"tool_call_id\": \"call_3\", \"artifact\": null, \"status\": \"success\"}}, {\"type\": \"ai\", \"data\": {\"content\": \"\", \"additional_kwargs\": {}, \"response_metadata\": {}, \"type\": \"ai\", \"name\": null, \"id\": \"lc_run--01a24889-95af-7691-8793-4d11164ebc3c-0\", \"tool_calls\": [{\"name\": \"read_file\", \"args\": {\"path\": \"/nonexistent/NOTES.md\"}, \"id\": \"call_4\", \"type\": \"tool_call\"}], \"invalid_tool_calls\": [], \"usage_metadata\": null}}], \"remaining_steps\": 10000}}"
+         }
+        },
+        {
+         "key": "input.mime_type",
+         "value": {
+          "stringValue": "application/json"
+         }
+        },
+        {
+         "key": "output.value",
+         "value": {
+          "stringValue": "{\"messages\": [{\"type\": \"tool\", \"data\": {\"content\": \"Error: FileNotFoundError(2, 'No such file or directory')\\n Please fix your mistakes.\", \"additional_kwargs\": {}, \"response_metadata\": {}, \"type\": \"tool\", \"name\": \"read_file\", \"id\": \"lc_8e65adf9-4474-4d3b-8709-6819bf9647cc\", \"tool_call_id\": \"call_4\", \"artifact\": null, \"status\": \"error\"}}]}"
+         }
+        },
+        {
+         "key": "output.mime_type",
+         "value": {
+          "stringValue": "application/json"
+         }
+        },
+        {
+         "key": "metadata",
+         "value": {
+          "stringValue": "{\"ls_integration\": \"langgraph\", \"langgraph_step\": 8, \"langgraph_node\": \"tools\", \"langgraph_triggers\": [\"__pregel_push\"], \"langgraph_path\": [\"__pregel_push\", 0, false], \"langgraph_checkpoint_ns\": \"tools:de9296fe-c0af-b02f-ce24-3bdfdaa1474c\"}"
+         }
+        },
+        {
+         "key": "openinference.span.kind",
+         "value": {
+          "stringValue": "CHAIN"
+         }
+        }
+       ],
+       "events": [],
+       "status": {
+        "code": 1
+       }
+      },
+      {
+       "traceId": "ec0e0099ae41237caf0c59b5372e328a",
+       "spanId": "6082a687bbe7b0f5",
+       "parentSpanId": "22d459e1855bba9d",
+       "name": "Prompt",
+       "kind": 1,
+       "startTimeUnixNano": "1796513306037363968",
+       "endTimeUnixNano": "1796513306037445120",
+       "attributes": [
+        {
+         "key": "input.value",
+         "value": {
+          "stringValue": "{\"messages\": [{\"type\": \"human\", \"data\": {\"content\": \"Write release notes for v2.3\", \"additional_kwargs\": {}, \"response_metadata\": {}, \"type\": \"human\", \"name\": null, \"id\": \"495047ff-8648-4dea-b5b3-1cb9b7d6cb97\"}}, {\"type\": \"ai\", \"data\": {\"content\": \"\", \"additional_kwargs\": {}, \"response_metadata\": {}, \"type\": \"ai\", \"name\": null, \"id\": \"lc_run--01a24889-959d-7426-b602-eac6ba4d5941-0\", \"tool_calls\": [{\"name\": \"fetch_changelog\", \"args\": {\"url\": \"http://127.0.0.1:9/CHANGELOG.md\"}, \"id\": \"call_1\", \"type\": \"tool_call\"}], \"invalid_tool_calls\": [], \"usage_metadata\": null}}, {\"type\": \"tool\", \"data\": {\"content\": \"Error: ConnectionError('connection refused: http://127.0.0.1:9/CHANGELOG.md')\\n Please fix your mistakes.\", \"additional_kwargs\": {}, \"response_metadata\": {}, \"type\": \"tool\", \"name\": \"fetch_changelog\", \"id\": \"lc_c17e07db-5ea6-4047-8b1d-ebc8f5a4595c\", \"tool_call_id\": \"call_1\", \"artifact\": null, \"status\": \"error\"}}, {\"type\": \"ai\", \"data\": {\"content\": \"\", \"additional_kwargs\": {}, \"response_metadata\": {}, \"type\": \"ai\", \"name\": null, \"id\": \"lc_run--01a24889-95a4-7477-b1f0-8ac6bf5cf09e-0\", \"tool_calls\": [{\"name\": \"fetch_changelog\", \"args\": {\"url\": \"http://127.0.0.1:9/CHANGELOG.md\"}, \"id\": \"call_2\", \"type\": \"tool_call\"}], \"invalid_tool_calls\": [], \"usage_metadata\": null}}, {\"type\": \"tool\", \"data\": {\"content\": \"Error: ConnectionError('connection refused: http://127.0.0.1:9/CHANGELOG.md')\\n Please fix your mistakes.\", \"additional_kwargs\": {}, \"response_metadata\": {}, \"type\": \"tool\", \"name\": \"fetch_changelog\", \"id\": \"lc_04ad2942-2649-450d-a2f3-5b377c0dde18\", \"tool_call_id\": \"call_2\", \"artifact\": null, \"status\": \"error\"}}, {\"type\": \"ai\", \"data\": {\"content\": \"\", \"additional_kwargs\": {}, \"response_metadata\": {}, \"type\": \"ai\", \"name\": null, \"id\": \"lc_run--01a24889-95aa-7427-a6b5-637d61ecbf00-0\", \"tool_calls\": [{\"name\": \"read_file\", \"args\": {\"path\": \"/etc/hostname\"}, \"id\": \"call_3\", \"type\": \"tool_call\"}], \"invalid_tool_calls\": [], \"usage_metadata\": null}}, {\"type\": \"tool\", \"data\": {\"content\": \"vm\\n\", \"additional_kwargs\": {}, \"response_metadata\": {}, \"type\": \"tool\", \"name\": \"read_file\", \"id\": \"lc_ec71ec17-5cf0-49fe-94ea-c8570e89eae5\", \"tool_call_id\": \"call_3\", \"artifact\": null, \"status\": \"success\"}}, {\"type\": \"ai\", \"data\": {\"content\": \"\", \"additional_kwargs\": {}, \"response_metadata\": {}, \"type\": \"ai\", \"name\": null, \"id\": \"lc_run--01a24889-95af-7691-8793-4d11164ebc3c-0\", \"tool_calls\": [{\"name\": \"read_file\", \"args\": {\"path\": \"/nonexistent/NOTES.md\"}, \"id\": \"call_4\", \"type\": \"tool_call\"}], \"invalid_tool_calls\": [], \"usage_metadata\": null}}, {\"type\": \"tool\", \"data\": {\"content\": \"Error: FileNotFoundError(2, 'No such file or directory')\\n Please fix your mistakes.\", \"additional_kwargs\": {}, \"response_metadata\": {}, \"type\": \"tool\", \"name\": \"read_file\", \"id\": \"lc_8e65adf9-4474-4d3b-8709-6819bf9647cc\", \"tool_call_id\": \"call_4\", \"artifact\": null, \"status\": \"error\"}}], \"remaining_steps\": 9998}"
+         }
+        },
+        {
+         "key": "input.mime_type",
+         "value": {
+          "stringValue": "application/json"
+         }
+        },
+        {
+         "key": "output.value",
+         "value": {
+          "stringValue": "[{\"type\": \"human\", \"data\": {\"content\": \"Write release notes for v2.3\", \"additional_kwargs\": {}, \"response_metadata\": {}, \"type\": \"human\", \"name\": null, \"id\": \"495047ff-8648-4dea-b5b3-1cb9b7d6cb97\"}}, {\"type\": \"ai\", \"data\": {\"content\": \"\", \"additional_kwargs\": {}, \"response_metadata\": {}, \"type\": \"ai\", \"name\": null, \"id\": \"lc_run--01a24889-959d-7426-b602-eac6ba4d5941-0\", \"tool_calls\": [{\"name\": \"fetch_changelog\", \"args\": {\"url\": \"http://127.0.0.1:9/CHANGELOG.md\"}, \"id\": \"call_1\", \"type\": \"tool_call\"}], \"invalid_tool_calls\": [], \"usage_metadata\": null}}, {\"type\": \"tool\", \"data\": {\"content\": \"Error: ConnectionError('connection refused: http://127.0.0.1:9/CHANGELOG.md')\\n Please fix your mistakes.\", \"additional_kwargs\": {}, \"response_metadata\": {}, \"type\": \"tool\", \"name\": \"fetch_changelog\", \"id\": \"lc_c17e07db-5ea6-4047-8b1d-ebc8f5a4595c\", \"tool_call_id\": \"call_1\", \"artifact\": null, \"status\": \"error\"}}, {\"type\": \"ai\", \"data\": {\"content\": \"\", \"additional_kwargs\": {}, \"response_metadata\": {}, \"type\": \"ai\", \"name\": null, \"id\": \"lc_run--01a24889-95a4-7477-b1f0-8ac6bf5cf09e-0\", \"tool_calls\": [{\"name\": \"fetch_changelog\", \"args\": {\"url\": \"http://127.0.0.1:9/CHANGELOG.md\"}, \"id\": \"call_2\", \"type\": \"tool_call\"}], \"invalid_tool_calls\": [], \"usage_metadata\": null}}, {\"type\": \"tool\", \"data\": {\"content\": \"Error: ConnectionError('connection refused: http://127.0.0.1:9/CHANGELOG.md')\\n Please fix your mistakes.\", \"additional_kwargs\": {}, \"response_metadata\": {}, \"type\": \"tool\", \"name\": \"fetch_changelog\", \"id\": \"lc_04ad2942-2649-450d-a2f3-5b377c0dde18\", \"tool_call_id\": \"call_2\", \"artifact\": null, \"status\": \"error\"}}, {\"type\": \"ai\", \"data\": {\"content\": \"\", \"additional_kwargs\": {}, \"response_metadata\": {}, \"type\": \"ai\", \"name\": null, \"id\": \"lc_run--01a24889-95aa-7427-a6b5-637d61ecbf00-0\", \"tool_calls\": [{\"name\": \"read_file\", \"args\": {\"path\": \"/etc/hostname\"}, \"id\": \"call_3\", \"type\": \"tool_call\"}], \"invalid_tool_calls\": [], \"usage_metadata\": null}}, {\"type\": \"tool\", \"data\": {\"content\": \"vm\\n\", \"additional_kwargs\": {}, \"response_metadata\": {}, \"type\": \"tool\", \"name\": \"read_file\", \"id\": \"lc_ec71ec17-5cf0-49fe-94ea-c8570e89eae5\", \"tool_call_id\": \"call_3\", \"artifact\": null, \"status\": \"success\"}}, {\"type\": \"ai\", \"data\": {\"content\": \"\", \"additional_kwargs\": {}, \"response_metadata\": {}, \"type\": \"ai\", \"name\": null, \"id\": \"lc_run--01a24889-95af-7691-8793-4d11164ebc3c-0\", \"tool_calls\": [{\"name\": \"read_file\", \"args\": {\"path\": \"/nonexistent/NOTES.md\"}, \"id\": \"call_4\", \"type\": \"tool_call\"}], \"invalid_tool_calls\": [], \"usage_metadata\": null}}, {\"type\": \"tool\", \"data\": {\"content\": \"Error: FileNotFoundError(2, 'No such file or directory')\\n Please fix your mistakes.\", \"additional_kwargs\": {}, \"response_metadata\": {}, \"type\": \"tool\", \"name\": \"read_file\", \"id\": \"lc_8e65adf9-4474-4d3b-8709-6819bf9647cc\", \"tool_call_id\": \"call_4\", \"artifact\": null, \"status\": \"error\"}}]"
+         }
+        },
+        {
+         "key": "output.mime_type",
+         "value": {
+          "stringValue": "application/json"
+         }
+        },
+        {
+         "key": "llm.input_messages.0.message.role",
+         "value": {
+          "stringValue": "user"
+         }
+        },
+        {
+         "key": "llm.input_messages.0.message.content",
+         "value": {
+          "stringValue": "Write release notes for v2.3"
+         }
+        },
+        {
+         "key": "metadata",
+         "value": {
+          "stringValue": "{\"ls_integration\": \"langgraph\", \"langgraph_step\": 9, \"langgraph_node\": \"agent\", \"langgraph_triggers\": [\"branch:to:agent\"], \"langgraph_path\": [\"__pregel_pull\", \"agent\"], \"langgraph_checkpoint_ns\": \"agent:4371a2b4-9815-46a0-f304-9f7578f09c79\", \"checkpoint_ns\": \"agent:4371a2b4-9815-46a0-f304-9f7578f09c79\"}"
+         }
+        },
+        {
+         "key": "openinference.span.kind",
+         "value": {
+          "stringValue": "CHAIN"
+         }
+        }
+       ],
+       "events": [],
+       "status": {
+        "code": 1
+       }
+      },
+      {
+       "traceId": "ec0e0099ae41237caf0c59b5372e328a",
+       "spanId": "11ea8275c0680d57",
+       "parentSpanId": "22d459e1855bba9d",
+       "name": "Scripted",
+       "kind": 1,
+       "startTimeUnixNano": "1796513306037832960",
+       "endTimeUnixNano": "1796513306038189056",
+       "attributes": [
+        {
+         "key": "input.value",
+         "value": {
+          "stringValue": "{\"messages\": [[{\"lc\": 1, \"type\": \"constructor\", \"id\": [\"langchain\", \"schema\", \"messages\", \"HumanMessage\"], \"kwargs\": {\"content\": \"Write release notes for v2.3\", \"type\": \"human\", \"id\": \"495047ff-8648-4dea-b5b3-1cb9b7d6cb97\"}}, {\"lc\": 1, \"type\": \"constructor\", \"id\": [\"langchain\", \"schema\", \"messages\", \"AIMessage\"], \"kwargs\": {\"content\": \"\", \"type\": \"ai\", \"id\": \"lc_run--01a24889-959d-7426-b602-eac6ba4d5941-0\", \"tool_calls\": [{\"name\": \"fetch_changelog\", \"args\": {\"url\": \"http://127.0.0.1:9/CHANGELOG.md\"}, \"id\": \"call_1\", \"type\": \"tool_call\"}], \"invalid_tool_calls\": []}}, {\"lc\": 1, \"type\": \"constructor\", \"id\": [\"langchain\", \"schema\", \"messages\", \"ToolMessage\"], \"kwargs\": {\"content\": \"Error: ConnectionError('connection refused: http://127.0.0.1:9/CHANGELOG.md')\\n Please fix your mistakes.\", \"type\": \"tool\", \"name\": \"fetch_changelog\", \"id\": \"lc_c17e07db-5ea6-4047-8b1d-ebc8f5a4595c\", \"tool_call_id\": \"call_1\", \"status\": \"error\"}}, {\"lc\": 1, \"type\": \"constructor\", \"id\": [\"langchain\", \"schema\", \"messages\", \"AIMessage\"], \"kwargs\": {\"content\": \"\", \"type\": \"ai\", \"id\": \"lc_run--01a24889-95a4-7477-b1f0-8ac6bf5cf09e-0\", \"tool_calls\": [{\"name\": \"fetch_changelog\", \"args\": {\"url\": \"http://127.0.0.1:9/CHANGELOG.md\"}, \"id\": \"call_2\", \"type\": \"tool_call\"}], \"invalid_tool_calls\": []}}, {\"lc\": 1, \"type\": \"constructor\", \"id\": [\"langchain\", \"schema\", \"messages\", \"ToolMessage\"], \"kwargs\": {\"content\": \"Error: ConnectionError('connection refused: http://127.0.0.1:9/CHANGELOG.md')\\n Please fix your mistakes.\", \"type\": \"tool\", \"name\": \"fetch_changelog\", \"id\": \"lc_04ad2942-2649-450d-a2f3-5b377c0dde18\", \"tool_call_id\": \"call_2\", \"status\": \"error\"}}, {\"lc\": 1, \"type\": \"constructor\", \"id\": [\"langchain\", \"schema\", \"messages\", \"AIMessage\"], \"kwargs\": {\"content\": \"\", \"type\": \"ai\", \"id\": \"lc_run--01a24889-95aa-7427-a6b5-637d61ecbf00-0\", \"tool_calls\": [{\"name\": \"read_file\", \"args\": {\"path\": \"/etc/hostname\"}, \"id\": \"call_3\", \"type\": \"tool_call\"}], \"invalid_tool_calls\": []}}, {\"lc\": 1, \"type\": \"constructor\", \"id\": [\"langchain\", \"schema\", \"messages\", \"ToolMessage\"], \"kwargs\": {\"content\": \"vm\\n\", \"type\": \"tool\", \"name\": \"read_file\", \"id\": \"lc_ec71ec17-5cf0-49fe-94ea-c8570e89eae5\", \"tool_call_id\": \"call_3\", \"status\": \"success\"}}, {\"lc\": 1, \"type\": \"constructor\", \"id\": [\"langchain\", \"schema\", \"messages\", \"AIMessage\"], \"kwargs\": {\"content\": \"\", \"type\": \"ai\", \"id\": \"lc_run--01a24889-95af-7691-8793-4d11164ebc3c-0\", \"tool_calls\": [{\"name\": \"read_file\", \"args\": {\"path\": \"/nonexistent/NOTES.md\"}, \"id\": \"call_4\", \"type\": \"tool_call\"}], \"invalid_tool_calls\": []}}, {\"lc\": 1, \"type\": \"constructor\", \"id\": [\"langchain\", \"schema\", \"messages\", \"ToolMessage\"], \"kwargs\": {\"content\": \"Error: FileNotFoundError(2, 'No such file or directory')\\n Please fix your mistakes.\", \"type\": \"tool\", \"name\": \"read_file\", \"id\": \"lc_8e65adf9-4474-4d3b-8709-6819bf9647cc\", \"tool_call_id\": \"call_4\", \"status\": \"error\"}}]]}"
+         }
+        },
+        {
+         "key": "input.mime_type",
+         "value": {
+          "stringValue": "application/json"
+         }
+        },
+        {
+         "key": "output.value",
+         "value": {
+          "stringValue": "{\"generations\": [[{\"text\": \"I could not fetch the changelog; release notes are incomplete.\", \"generation_info\": null, \"type\": \"ChatGeneration\", \"message\": {\"lc\": 1, \"type\": \"constructor\", \"id\": [\"langchain\", \"schema\", \"messages\", \"AIMessage\"], \"kwargs\": {\"content\": \"I could not fetch the changelog; release notes are incomplete.\", \"type\": \"ai\", \"id\": \"lc_run--01a24889-95b5-7272-afca-53703a88a656-0\", \"tool_calls\": [], \"invalid_tool_calls\": []}}}]], \"llm_output\": null, \"run\": null, \"type\": \"LLMResult\"}"
+         }
+        },
+        {
+         "key": "output.mime_type",
+         "value": {
+          "stringValue": "application/json"
+         }
+        },
+        {
+         "key": "llm.input_messages.0.message.role",
+         "value": {
+          "stringValue": "user"
+         }
+        },
+        {
+         "key": "llm.input_messages.0.message.content",
+         "value": {
+          "stringValue": "Write release notes for v2.3"
+         }
+        },
+        {
+         "key": "llm.input_messages.1.message.role",
+         "value": {
+          "stringValue": "assistant"
+         }
+        },
+        {
+         "key": "llm.input_messages.1.message.tool_calls.0.tool_call.id",
+         "value": {
+          "stringValue": "call_1"
+         }
+        },
+        {
+         "key": "llm.input_messages.1.message.tool_calls.0.tool_call.function.name",
+         "value": {
+          "stringValue": "fetch_changelog"
+         }
+        },
+        {
+         "key": "llm.input_messages.1.message.tool_calls.0.tool_call.function.arguments",
+         "value": {
+          "stringValue": "{\"url\": \"http://127.0.0.1:9/CHANGELOG.md\"}"
+         }
+        },
+        {
+         "key": "llm.input_messages.2.message.role",
+         "value": {
+          "stringValue": "tool"
+         }
+        },
+        {
+         "key": "llm.input_messages.2.message.content",
+         "value": {
+          "stringValue": "Error: ConnectionError('connection refused: http://127.0.0.1:9/CHANGELOG.md')\n Please fix your mistakes."
+         }
+        },
+        {
+         "key": "llm.input_messages.2.message.tool_call_id",
+         "value": {
+          "stringValue": "call_1"
+         }
+        },
+        {
+         "key": "llm.input_messages.2.message.name",
+         "value": {
+          "stringValue": "fetch_changelog"
+         }
+        },
+        {
+         "key": "llm.input_messages.3.message.role",
+         "value": {
+          "stringValue": "assistant"
+         }
+        },
+        {
+         "key": "llm.input_messages.3.message.tool_calls.0.tool_call.id",
+         "value": {
+          "stringValue": "call_2"
+         }
+        },
+        {
+         "key": "llm.input_messages.3.message.tool_calls.0.tool_call.function.name",
+         "value": {
+          "stringValue": "fetch_changelog"
+         }
+        },
+        {
+         "key": "llm.input_messages.3.message.tool_calls.0.tool_call.function.arguments",
+         "value": {
+          "stringValue": "{\"url\": \"http://127.0.0.1:9/CHANGELOG.md\"}"
+         }
+        },
+        {
+         "key": "llm.input_messages.4.message.role",
+         "value": {
+          "stringValue": "tool"
+         }
+        },
+        {
+         "key": "llm.input_messages.4.message.content",
+         "value": {
+          "stringValue": "Error: ConnectionError('connection refused: http://127.0.0.1:9/CHANGELOG.md')\n Please fix your mistakes."
+         }
+        },
+        {
+         "key": "llm.input_messages.4.message.tool_call_id",
+         "value": {
+          "stringValue": "call_2"
+         }
+        },
+        {
+         "key": "llm.input_messages.4.message.name",
+         "value": {
+          "stringValue": "fetch_changelog"
+         }
+        },
+        {
+         "key": "llm.input_messages.5.message.role",
+         "value": {
+          "stringValue": "assistant"
+         }
+        },
+        {
+         "key": "llm.input_messages.5.message.tool_calls.0.tool_call.id",
+         "value": {
+          "stringValue": "call_3"
+         }
+        },
+        {
+         "key": "llm.input_messages.5.message.tool_calls.0.tool_call.function.name",
+         "value": {
+          "stringValue": "read_file"
+         }
+        },
+        {
+         "key": "llm.input_messages.5.message.tool_calls.0.tool_call.function.arguments",
+         "value": {
+          "stringValue": "{\"path\": \"/etc/hostname\"}"
+         }
+        },
+        {
+         "key": "llm.input_messages.6.message.role",
+         "value": {
+          "stringValue": "tool"
+         }
+        },
+        {
+         "key": "llm.input_messages.6.message.content",
+         "value": {
+          "stringValue": "vm\n"
+         }
+        },
+        {
+         "key": "llm.input_messages.6.message.tool_call_id",
+         "value": {
+          "stringValue": "call_3"
+         }
+        },
+        {
+         "key": "llm.input_messages.6.message.name",
+         "value": {
+          "stringValue": "read_file"
+         }
+        },
+        {
+         "key": "llm.input_messages.7.message.role",
+         "value": {
+          "stringValue": "assistant"
+         }
+        },
+        {
+         "key": "llm.input_messages.7.message.tool_calls.0.tool_call.id",
+         "value": {
+          "stringValue": "call_4"
+         }
+        },
+        {
+         "key": "llm.input_messages.7.message.tool_calls.0.tool_call.function.name",
+         "value": {
+          "stringValue": "read_file"
+         }
+        },
+        {
+         "key": "llm.input_messages.7.message.tool_calls.0.tool_call.function.arguments",
+         "value": {
+          "stringValue": "{\"path\": \"/nonexistent/NOTES.md\"}"
+         }
+        },
+        {
+         "key": "llm.input_messages.8.message.role",
+         "value": {
+          "stringValue": "tool"
+         }
+        },
+        {
+         "key": "llm.input_messages.8.message.content",
+         "value": {
+          "stringValue": "Error: FileNotFoundError(2, 'No such file or directory')\n Please fix your mistakes."
+         }
+        },
+        {
+         "key": "llm.input_messages.8.message.tool_call_id",
+         "value": {
+          "stringValue": "call_4"
+         }
+        },
+        {
+         "key": "llm.input_messages.8.message.name",
+         "value": {
+          "stringValue": "read_file"
+         }
+        },
+        {
+         "key": "llm.output_messages.0.message.role",
+         "value": {
+          "stringValue": "assistant"
+         }
+        },
+        {
+         "key": "llm.output_messages.0.message.content",
+         "value": {
+          "stringValue": "I could not fetch the changelog; release notes are incomplete."
+         }
+        },
+        {
+         "key": "llm.invocation_parameters",
+         "value": {
+          "stringValue": "{\"_type\": \"fake-messages-list-chat-model\", \"stop\": null}"
+         }
+        },
+        {
+         "key": "llm.provider",
+         "value": {
+          "stringValue": "scripted"
+         }
+        },
+        {
+         "key": "metadata",
+         "value": {
+          "stringValue": "{\"ls_integration\": \"langchain_chat_model\", \"langgraph_step\": 9, \"langgraph_node\": \"agent\", \"langgraph_triggers\": [\"branch:to:agent\"], \"langgraph_path\": [\"__pregel_pull\", \"agent\"], \"langgraph_checkpoint_ns\": \"agent:4371a2b4-9815-46a0-f304-9f7578f09c79\", \"checkpoint_ns\": \"agent:4371a2b4-9815-46a0-f304-9f7578f09c79\", \"ls_provider\": \"scripted\", \"ls_model_type\": \"chat\", \"lc_versions\": {\"langchain-core\": \"1.9.1\"}}"
+         }
+        },
+        {
+         "key": "openinference.span.kind",
+         "value": {
+          "stringValue": "LLM"
+         }
+        }
+       ],
+       "events": [],
+       "status": {
+        "code": 1
+       }
+      },
+      {
+       "traceId": "ec0e0099ae41237caf0c59b5372e328a",
+       "spanId": "22d459e1855bba9d",
+       "parentSpanId": "f9dfc3fc42e58de7",
+       "name": "RunnableSequence",
+       "kind": 1,
+       "startTimeUnixNano": "1796513306037264128",
+       "endTimeUnixNano": "1796513306039237888",
+       "attributes": [
+        {
+         "key": "input.value",
+         "value": {
+          "stringValue": "{\"messages\": [{\"type\": \"human\", \"data\": {\"content\": \"Write release notes for v2.3\", \"additional_kwargs\": {}, \"response_metadata\": {}, \"type\": \"human\", \"name\": null, \"id\": \"495047ff-8648-4dea-b5b3-1cb9b7d6cb97\"}}, {\"type\": \"ai\", \"data\": {\"content\": \"\", \"additional_kwargs\": {}, \"response_metadata\": {}, \"type\": \"ai\", \"name\": null, \"id\": \"lc_run--01a24889-959d-7426-b602-eac6ba4d5941-0\", \"tool_calls\": [{\"name\": \"fetch_changelog\", \"args\": {\"url\": \"http://127.0.0.1:9/CHANGELOG.md\"}, \"id\": \"call_1\", \"type\": \"tool_call\"}], \"invalid_tool_calls\": [], \"usage_metadata\": null}}, {\"type\": \"tool\", \"data\": {\"content\": \"Error: ConnectionError('connection refused: http://127.0.0.1:9/CHANGELOG.md')\\n Please fix your mistakes.\", \"additional_kwargs\": {}, \"response_metadata\": {}, \"type\": \"tool\", \"name\": \"fetch_changelog\", \"id\": \"lc_c17e07db-5ea6-4047-8b1d-ebc8f5a4595c\", \"tool_call_id\": \"call_1\", \"artifact\": null, \"status\": \"error\"}}, {\"type\": \"ai\", \"data\": {\"content\": \"\", \"additional_kwargs\": {}, \"response_metadata\": {}, \"type\": \"ai\", \"name\": null, \"id\": \"lc_run--01a24889-95a4-7477-b1f0-8ac6bf5cf09e-0\", \"tool_calls\": [{\"name\": \"fetch_changelog\", \"args\": {\"url\": \"http://127.0.0.1:9/CHANGELOG.md\"}, \"id\": \"call_2\", \"type\": \"tool_call\"}], \"invalid_tool_calls\": [], \"usage_metadata\": null}}, {\"type\": \"tool\", \"data\": {\"content\": \"Error: ConnectionError('connection refused: http://127.0.0.1:9/CHANGELOG.md')\\n Please fix your mistakes.\", \"additional_kwargs\": {}, \"response_metadata\": {}, \"type\": \"tool\", \"name\": \"fetch_changelog\", \"id\": \"lc_04ad2942-2649-450d-a2f3-5b377c0dde18\", \"tool_call_id\": \"call_2\", \"artifact\": null, \"status\": \"error\"}}, {\"type\": \"ai\", \"data\": {\"content\": \"\", \"additional_kwargs\": {}, \"response_metadata\": {}, \"type\": \"ai\", \"name\": null, \"id\": \"lc_run--01a24889-95aa-7427-a6b5-637d61ecbf00-0\", \"tool_calls\": [{\"name\": \"read_file\", \"args\": {\"path\": \"/etc/hostname\"}, \"id\": \"call_3\", \"type\": \"tool_call\"}], \"invalid_tool_calls\": [], \"usage_metadata\": null}}, {\"type\": \"tool\", \"data\": {\"content\": \"vm\\n\", \"additional_kwargs\": {}, \"response_metadata\": {}, \"type\": \"tool\", \"name\": \"read_file\", \"id\": \"lc_ec71ec17-5cf0-49fe-94ea-c8570e89eae5\", \"tool_call_id\": \"call_3\", \"artifact\": null, \"status\": \"success\"}}, {\"type\": \"ai\", \"data\": {\"content\": \"\", \"additional_kwargs\": {}, \"response_metadata\": {}, \"type\": \"ai\", \"name\": null, \"id\": \"lc_run--01a24889-95af-7691-8793-4d11164ebc3c-0\", \"tool_calls\": [{\"name\": \"read_file\", \"args\": {\"path\": \"/nonexistent/NOTES.md\"}, \"id\": \"call_4\", \"type\": \"tool_call\"}], \"invalid_tool_calls\": [], \"usage_metadata\": null}}, {\"type\": \"tool\", \"data\": {\"content\": \"Error: FileNotFoundError(2, 'No such file or directory')\\n Please fix your mistakes.\", \"additional_kwargs\": {}, \"response_metadata\": {}, \"type\": \"tool\", \"name\": \"read_file\", \"id\": \"lc_8e65adf9-4474-4d3b-8709-6819bf9647cc\", \"tool_call_id\": \"call_4\", \"artifact\": null, \"status\": \"error\"}}], \"remaining_steps\": 9998}"
+         }
+        },
+        {
+         "key": "input.mime_type",
+         "value": {
+          "stringValue": "application/json"
+         }
+        },
+        {
+         "key": "output.value",
+         "value": {
+          "stringValue": "{\"type\": \"ai\", \"data\": {\"content\": \"I could not fetch the changelog; release notes are incomplete.\", \"additional_kwargs\": {}, \"response_metadata\": {}, \"type\": \"ai\", \"name\": null, \"id\": \"lc_run--01a24889-95b5-7272-afca-53703a88a656-0\", \"tool_calls\": [], \"invalid_tool_calls\": [], \"usage_metadata\": null}}"
+         }
+        },
+        {
+         "key": "output.mime_type",
+         "value": {
+          "stringValue": "application/json"
+         }
+        },
+        {
+         "key": "llm.input_messages.0.message.role",
+         "value": {
+          "stringValue": "user"
+         }
+        },
+        {
+         "key": "llm.input_messages.0.message.content",
+         "value": {
+          "stringValue": "Write release notes for v2.3"
+         }
+        },
+        {
+         "key": "metadata",
+         "value": {
+          "stringValue": "{\"ls_integration\": \"langgraph\", \"langgraph_step\": 9, \"langgraph_node\": \"agent\", \"langgraph_triggers\": [\"branch:to:agent\"], \"langgraph_path\": [\"__pregel_pull\", \"agent\"], \"langgraph_checkpoint_ns\": \"agent:4371a2b4-9815-46a0-f304-9f7578f09c79\", \"checkpoint_ns\": \"agent:4371a2b4-9815-46a0-f304-9f7578f09c79\"}"
+         }
+        },
+        {
+         "key": "openinference.span.kind",
+         "value": {
+          "stringValue": "CHAIN"
+         }
+        }
+       ],
+       "events": [],
+       "status": {
+        "code": 1
+       }
+      },
+      {
+       "traceId": "ec0e0099ae41237caf0c59b5372e328a",
+       "spanId": "99e30bfbf143dce1",
+       "parentSpanId": "f9dfc3fc42e58de7",
+       "name": "call_model",
+       "kind": 1,
+       "startTimeUnixNano": "1796513306037133824",
+       "endTimeUnixNano": "1796513306039444992",
+       "attributes": [
+        {
+         "key": "input.value",
+         "value": {
+          "stringValue": "{\"messages\": [{\"type\": \"human\", \"data\": {\"content\": \"Write release notes for v2.3\", \"additional_kwargs\": {}, \"response_metadata\": {}, \"type\": \"human\", \"name\": null, \"id\": \"495047ff-8648-4dea-b5b3-1cb9b7d6cb97\"}}, {\"type\": \"ai\", \"data\": {\"content\": \"\", \"additional_kwargs\": {}, \"response_metadata\": {}, \"type\": \"ai\", \"name\": null, \"id\": \"lc_run--01a24889-959d-7426-b602-eac6ba4d5941-0\", \"tool_calls\": [{\"name\": \"fetch_changelog\", \"args\": {\"url\": \"http://127.0.0.1:9/CHANGELOG.md\"}, \"id\": \"call_1\", \"type\": \"tool_call\"}], \"invalid_tool_calls\": [], \"usage_metadata\": null}}, {\"type\": \"tool\", \"data\": {\"content\": \"Error: ConnectionError('connection refused: http://127.0.0.1:9/CHANGELOG.md')\\n Please fix your mistakes.\", \"additional_kwargs\": {}, \"response_metadata\": {}, \"type\": \"tool\", \"name\": \"fetch_changelog\", \"id\": \"lc_c17e07db-5ea6-4047-8b1d-ebc8f5a4595c\", \"tool_call_id\": \"call_1\", \"artifact\": null, \"status\": \"error\"}}, {\"type\": \"ai\", \"data\": {\"content\": \"\", \"additional_kwargs\": {}, \"response_metadata\": {}, \"type\": \"ai\", \"name\": null, \"id\": \"lc_run--01a24889-95a4-7477-b1f0-8ac6bf5cf09e-0\", \"tool_calls\": [{\"name\": \"fetch_changelog\", \"args\": {\"url\": \"http://127.0.0.1:9/CHANGELOG.md\"}, \"id\": \"call_2\", \"type\": \"tool_call\"}], \"invalid_tool_calls\": [], \"usage_metadata\": null}}, {\"type\": \"tool\", \"data\": {\"content\": \"Error: ConnectionError('connection refused: http://127.0.0.1:9/CHANGELOG.md')\\n Please fix your mistakes.\", \"additional_kwargs\": {}, \"response_metadata\": {}, \"type\": \"tool\", \"name\": \"fetch_changelog\", \"id\": \"lc_04ad2942-2649-450d-a2f3-5b377c0dde18\", \"tool_call_id\": \"call_2\", \"artifact\": null, \"status\": \"error\"}}, {\"type\": \"ai\", \"data\": {\"content\": \"\", \"additional_kwargs\": {}, \"response_metadata\": {}, \"type\": \"ai\", \"name\": null, \"id\": \"lc_run--01a24889-95aa-7427-a6b5-637d61ecbf00-0\", \"tool_calls\": [{\"name\": \"read_file\", \"args\": {\"path\": \"/etc/hostname\"}, \"id\": \"call_3\", \"type\": \"tool_call\"}], \"invalid_tool_calls\": [], \"usage_metadata\": null}}, {\"type\": \"tool\", \"data\": {\"content\": \"vm\\n\", \"additional_kwargs\": {}, \"response_metadata\": {}, \"type\": \"tool\", \"name\": \"read_file\", \"id\": \"lc_ec71ec17-5cf0-49fe-94ea-c8570e89eae5\", \"tool_call_id\": \"call_3\", \"artifact\": null, \"status\": \"success\"}}, {\"type\": \"ai\", \"data\": {\"content\": \"\", \"additional_kwargs\": {}, \"response_metadata\": {}, \"type\": \"ai\", \"name\": null, \"id\": \"lc_run--01a24889-95af-7691-8793-4d11164ebc3c-0\", \"tool_calls\": [{\"name\": \"read_file\", \"args\": {\"path\": \"/nonexistent/NOTES.md\"}, \"id\": \"call_4\", \"type\": \"tool_call\"}], \"invalid_tool_calls\": [], \"usage_metadata\": null}}, {\"type\": \"tool\", \"data\": {\"content\": \"Error: FileNotFoundError(2, 'No such file or directory')\\n Please fix your mistakes.\", \"additional_kwargs\": {}, \"response_metadata\": {}, \"type\": \"tool\", \"name\": \"read_file\", \"id\": \"lc_8e65adf9-4474-4d3b-8709-6819bf9647cc\", \"tool_call_id\": \"call_4\", \"artifact\": null, \"status\": \"error\"}}], \"remaining_steps\": 9998}"
+         }
+        },
+        {
+         "key": "input.mime_type",
+         "value": {
+          "stringValue": "application/json"
+         }
+        },
+        {
+         "key": "output.value",
+         "value": {
+          "stringValue": "{\"messages\": [{\"type\": \"ai\", \"data\": {\"content\": \"I could not fetch the changelog; release notes are incomplete.\", \"additional_kwargs\": {}, \"response_metadata\": {}, \"type\": \"ai\", \"name\": null, \"id\": \"lc_run--01a24889-95b5-7272-afca-53703a88a656-0\", \"tool_calls\": [], \"invalid_tool_calls\": [], \"usage_metadata\": null}}]}"
+         }
+        },
+        {
+         "key": "output.mime_type",
+         "value": {
+          "stringValue": "application/json"
+         }
+        },
+        {
+         "key": "llm.input_messages.0.message.role",
+         "value": {
+          "stringValue": "user"
+         }
+        },
+        {
+         "key": "llm.input_messages.0.message.content",
+         "value": {
+          "stringValue": "Write release notes for v2.3"
+         }
+        },
+        {
+         "key": "metadata",
+         "value": {
+          "stringValue": "{\"ls_integration\": \"langgraph\", \"langgraph_step\": 9, \"langgraph_node\": \"agent\", \"langgraph_triggers\": [\"branch:to:agent\"], \"langgraph_path\": [\"__pregel_pull\", \"agent\"], \"langgraph_checkpoint_ns\": \"agent:4371a2b4-9815-46a0-f304-9f7578f09c79\"}"
+         }
+        },
+        {
+         "key": "openinference.span.kind",
+         "value": {
+          "stringValue": "CHAIN"
+         }
+        }
+       ],
+       "events": [],
+       "status": {
+        "code": 1
+       }
+      },
+      {
+       "traceId": "ec0e0099ae41237caf0c59b5372e328a",
+       "spanId": "d3e6aac490e9e0af",
+       "parentSpanId": "f9dfc3fc42e58de7",
+       "name": "should_continue",
+       "kind": 1,
+       "startTimeUnixNano": "1796513306039785984",
+       "endTimeUnixNano": "1796513306039920128",
+       "attributes": [
+        {
+         "key": "input.value",
+         "value": {
+          "stringValue": "{\"messages\": [{\"type\": \"human\", \"data\": {\"content\": \"Write release notes for v2.3\", \"additional_kwargs\": {}, \"response_metadata\": {}, \"type\": \"human\", \"name\": null, \"id\": \"495047ff-8648-4dea-b5b3-1cb9b7d6cb97\"}}, {\"type\": \"ai\", \"data\": {\"content\": \"\", \"additional_kwargs\": {}, \"response_metadata\": {}, \"type\": \"ai\", \"name\": null, \"id\": \"lc_run--01a24889-959d-7426-b602-eac6ba4d5941-0\", \"tool_calls\": [{\"name\": \"fetch_changelog\", \"args\": {\"url\": \"http://127.0.0.1:9/CHANGELOG.md\"}, \"id\": \"call_1\", \"type\": \"tool_call\"}], \"invalid_tool_calls\": [], \"usage_metadata\": null}}, {\"type\": \"tool\", \"data\": {\"content\": \"Error: ConnectionError('connection refused: http://127.0.0.1:9/CHANGELOG.md')\\n Please fix your mistakes.\", \"additional_kwargs\": {}, \"response_metadata\": {}, \"type\": \"tool\", \"name\": \"fetch_changelog\", \"id\": \"lc_c17e07db-5ea6-4047-8b1d-ebc8f5a4595c\", \"tool_call_id\": \"call_1\", \"artifact\": null, \"status\": \"error\"}}, {\"type\": \"ai\", \"data\": {\"content\": \"\", \"additional_kwargs\": {}, \"response_metadata\": {}, \"type\": \"ai\", \"name\": null, \"id\": \"lc_run--01a24889-95a4-7477-b1f0-8ac6bf5cf09e-0\", \"tool_calls\": [{\"name\": \"fetch_changelog\", \"args\": {\"url\": \"http://127.0.0.1:9/CHANGELOG.md\"}, \"id\": \"call_2\", \"type\": \"tool_call\"}], \"invalid_tool_calls\": [], \"usage_metadata\": null}}, {\"type\": \"tool\", \"data\": {\"content\": \"Error: ConnectionError('connection refused: http://127.0.0.1:9/CHANGELOG.md')\\n Please fix your mistakes.\", \"additional_kwargs\": {}, \"response_metadata\": {}, \"type\": \"tool\", \"name\": \"fetch_changelog\", \"id\": \"lc_04ad2942-2649-450d-a2f3-5b377c0dde18\", \"tool_call_id\": \"call_2\", \"artifact\": null, \"status\": \"error\"}}, {\"type\": \"ai\", \"data\": {\"content\": \"\", \"additional_kwargs\": {}, \"response_metadata\": {}, \"type\": \"ai\", \"name\": null, \"id\": \"lc_run--01a24889-95aa-7427-a6b5-637d61ecbf00-0\", \"tool_calls\": [{\"name\": \"read_file\", \"args\": {\"path\": \"/etc/hostname\"}, \"id\": \"call_3\", \"type\": \"tool_call\"}], \"invalid_tool_calls\": [], \"usage_metadata\": null}}, {\"type\": \"tool\", \"data\": {\"content\": \"vm\\n\", \"additional_kwargs\": {}, \"response_metadata\": {}, \"type\": \"tool\", \"name\": \"read_file\", \"id\": \"lc_ec71ec17-5cf0-49fe-94ea-c8570e89eae5\", \"tool_call_id\": \"call_3\", \"artifact\": null, \"status\": \"success\"}}, {\"type\": \"ai\", \"data\": {\"content\": \"\", \"additional_kwargs\": {}, \"response_metadata\": {}, \"type\": \"ai\", \"name\": null, \"id\": \"lc_run--01a24889-95af-7691-8793-4d11164ebc3c-0\", \"tool_calls\": [{\"name\": \"read_file\", \"args\": {\"path\": \"/nonexistent/NOTES.md\"}, \"id\": \"call_4\", \"type\": \"tool_call\"}], \"invalid_tool_calls\": [], \"usage_metadata\": null}}, {\"type\": \"tool\", \"data\": {\"content\": \"Error: FileNotFoundError(2, 'No such file or directory')\\n Please fix your mistakes.\", \"additional_kwargs\": {}, \"response_metadata\": {}, \"type\": \"tool\", \"name\": \"read_file\", \"id\": \"lc_8e65adf9-4474-4d3b-8709-6819bf9647cc\", \"tool_call_id\": \"call_4\", \"artifact\": null, \"status\": \"error\"}}, {\"type\": \"ai\", \"data\": {\"content\": \"I could not fetch the changelog; release notes are incomplete.\", \"additional_kwargs\": {}, \"response_metadata\": {}, \"type\": \"ai\", \"name\": null, \"id\": \"lc_run--01a24889-95b5-7272-afca-53703a88a656-0\", \"tool_calls\": [], \"invalid_tool_calls\": [], \"usage_metadata\": null}}], \"remaining_steps\": 9998}"
+         }
+        },
+        {
+         "key": "input.mime_type",
+         "value": {
+          "stringValue": "application/json"
+         }
+        },
+        {
+         "key": "output.value",
+         "value": {
+          "stringValue": "__end__"
+         }
+        },
+        {
+         "key": "llm.input_messages.0.message.role",
+         "value": {
+          "stringValue": "user"
+         }
+        },
+        {
+         "key": "llm.input_messages.0.message.content",
+         "value": {
+          "stringValue": "Write release notes for v2.3"
+         }
+        },
+        {
+         "key": "metadata",
+         "value": {
+          "stringValue": "{\"ls_integration\": \"langgraph\", \"langgraph_step\": 9, \"langgraph_node\": \"agent\", \"langgraph_triggers\": [\"branch:to:agent\"], \"langgraph_path\": [\"__pregel_pull\", \"agent\"], \"langgraph_checkpoint_ns\": \"agent:4371a2b4-9815-46a0-f304-9f7578f09c79\"}"
+         }
+        },
+        {
+         "key": "openinference.span.kind",
+         "value": {
+          "stringValue": "CHAIN"
+         }
+        }
+       ],
+       "events": [],
+       "status": {
+        "code": 1
+       }
+      },
+      {
+       "traceId": "ec0e0099ae41237caf0c59b5372e328a",
+       "spanId": "f9dfc3fc42e58de7",
+       "parentSpanId": "0117e0a176b5b1a2",
+       "name": "agent",
+       "kind": 1,
+       "startTimeUnixNano": "1796513306036998144",
+       "endTimeUnixNano": "1796513306040084992",
+       "attributes": [
+        {
+         "key": "input.value",
+         "value": {
+          "stringValue": "{\"messages\": [{\"type\": \"human\", \"data\": {\"content\": \"Write release notes for v2.3\", \"additional_kwargs\": {}, \"response_metadata\": {}, \"type\": \"human\", \"name\": null, \"id\": \"495047ff-8648-4dea-b5b3-1cb9b7d6cb97\"}}, {\"type\": \"ai\", \"data\": {\"content\": \"\", \"additional_kwargs\": {}, \"response_metadata\": {}, \"type\": \"ai\", \"name\": null, \"id\": \"lc_run--01a24889-959d-7426-b602-eac6ba4d5941-0\", \"tool_calls\": [{\"name\": \"fetch_changelog\", \"args\": {\"url\": \"http://127.0.0.1:9/CHANGELOG.md\"}, \"id\": \"call_1\", \"type\": \"tool_call\"}], \"invalid_tool_calls\": [], \"usage_metadata\": null}}, {\"type\": \"tool\", \"data\": {\"content\": \"Error: ConnectionError('connection refused: http://127.0.0.1:9/CHANGELOG.md')\\n Please fix your mistakes.\", \"additional_kwargs\": {}, \"response_metadata\": {}, \"type\": \"tool\", \"name\": \"fetch_changelog\", \"id\": \"lc_c17e07db-5ea6-4047-8b1d-ebc8f5a4595c\", \"tool_call_id\": \"call_1\", \"artifact\": null, \"status\": \"error\"}}, {\"type\": \"ai\", \"data\": {\"content\": \"\", \"additional_kwargs\": {}, \"response_metadata\": {}, \"type\": \"ai\", \"name\": null, \"id\": \"lc_run--01a24889-95a4-7477-b1f0-8ac6bf5cf09e-0\", \"tool_calls\": [{\"name\": \"fetch_changelog\", \"args\": {\"url\": \"http://127.0.0.1:9/CHANGELOG.md\"}, \"id\": \"call_2\", \"type\": \"tool_call\"}], \"invalid_tool_calls\": [], \"usage_metadata\": null}}, {\"type\": \"tool\", \"data\": {\"content\": \"Error: ConnectionError('connection refused: http://127.0.0.1:9/CHANGELOG.md')\\n Please fix your mistakes.\", \"additional_kwargs\": {}, \"response_metadata\": {}, \"type\": \"tool\", \"name\": \"fetch_changelog\", \"id\": \"lc_04ad2942-2649-450d-a2f3-5b377c0dde18\", \"tool_call_id\": \"call_2\", \"artifact\": null, \"status\": \"error\"}}, {\"type\": \"ai\", \"data\": {\"content\": \"\", \"additional_kwargs\": {}, \"response_metadata\": {}, \"type\": \"ai\", \"name\": null, \"id\": \"lc_run--01a24889-95aa-7427-a6b5-637d61ecbf00-0\", \"tool_calls\": [{\"name\": \"read_file\", \"args\": {\"path\": \"/etc/hostname\"}, \"id\": \"call_3\", \"type\": \"tool_call\"}], \"invalid_tool_calls\": [], \"usage_metadata\": null}}, {\"type\": \"tool\", \"data\": {\"content\": \"vm\\n\", \"additional_kwargs\": {}, \"response_metadata\": {}, \"type\": \"tool\", \"name\": \"read_file\", \"id\": \"lc_ec71ec17-5cf0-49fe-94ea-c8570e89eae5\", \"tool_call_id\": \"call_3\", \"artifact\": null, \"status\": \"success\"}}, {\"type\": \"ai\", \"data\": {\"content\": \"\", \"additional_kwargs\": {}, \"response_metadata\": {}, \"type\": \"ai\", \"name\": null, \"id\": \"lc_run--01a24889-95af-7691-8793-4d11164ebc3c-0\", \"tool_calls\": [{\"name\": \"read_file\", \"args\": {\"path\": \"/nonexistent/NOTES.md\"}, \"id\": \"call_4\", \"type\": \"tool_call\"}], \"invalid_tool_calls\": [], \"usage_metadata\": null}}, {\"type\": \"tool\", \"data\": {\"content\": \"Error: FileNotFoundError(2, 'No such file or directory')\\n Please fix your mistakes.\", \"additional_kwargs\": {}, \"response_metadata\": {}, \"type\": \"tool\", \"name\": \"read_file\", \"id\": \"lc_8e65adf9-4474-4d3b-8709-6819bf9647cc\", \"tool_call_id\": \"call_4\", \"artifact\": null, \"status\": \"error\"}}], \"remaining_steps\": 9998}"
+         }
+        },
+        {
+         "key": "input.mime_type",
+         "value": {
+          "stringValue": "application/json"
+         }
+        },
+        {
+         "key": "output.value",
+         "value": {
+          "stringValue": "{\"messages\": [{\"type\": \"ai\", \"data\": {\"content\": \"I could not fetch the changelog; release notes are incomplete.\", \"additional_kwargs\": {}, \"response_metadata\": {}, \"type\": \"ai\", \"name\": null, \"id\": \"lc_run--01a24889-95b5-7272-afca-53703a88a656-0\", \"tool_calls\": [], \"invalid_tool_calls\": [], \"usage_metadata\": null}}]}"
+         }
+        },
+        {
+         "key": "output.mime_type",
+         "value": {
+          "stringValue": "application/json"
+         }
+        },
+        {
+         "key": "llm.input_messages.0.message.role",
+         "value": {
+          "stringValue": "user"
+         }
+        },
+        {
+         "key": "llm.input_messages.0.message.content",
+         "value": {
+          "stringValue": "Write release notes for v2.3"
+         }
+        },
+        {
+         "key": "metadata",
+         "value": {
+          "stringValue": "{\"ls_integration\": \"langgraph\", \"langgraph_step\": 9, \"langgraph_node\": \"agent\", \"langgraph_triggers\": [\"branch:to:agent\"], \"langgraph_path\": [\"__pregel_pull\", \"agent\"], \"langgraph_checkpoint_ns\": \"agent:4371a2b4-9815-46a0-f304-9f7578f09c79\"}"
+         }
+        },
+        {
+         "key": "openinference.span.kind",
+         "value": {
+          "stringValue": "AGENT"
+         }
+        }
+       ],
+       "events": [],
+       "status": {
+        "code": 1
+       }
+      },
+      {
+       "traceId": "ec0e0099ae41237caf0c59b5372e328a",
+       "spanId": "0117e0a176b5b1a2",
+       "name": "LangGraph",
+       "kind": 1,
+       "startTimeUnixNano": "1796513306009600000",
+       "endTimeUnixNano": "1796513306040360960",
+       "attributes": [
+        {
+         "key": "input.value",
+         "value": {
+          "stringValue": "{\"messages\": [[\"user\", \"Write release notes for v2.3\"]]}"
+         }
+        },
+        {
+         "key": "input.mime_type",
+         "value": {
+          "stringValue": "application/json"
+         }
+        },
+        {
+         "key": "output.value",
+         "value": {
+          "stringValue": "{\"messages\": [{\"type\": \"human\", \"data\": {\"content\": \"Write release notes for v2.3\", \"additional_kwargs\": {}, \"response_metadata\": {}, \"type\": \"human\", \"name\": null, \"id\": \"495047ff-8648-4dea-b5b3-1cb9b7d6cb97\"}}, {\"type\": \"ai\", \"data\": {\"content\": \"\", \"additional_kwargs\": {}, \"response_metadata\": {}, \"type\": \"ai\", \"name\": null, \"id\": \"lc_run--01a24889-959d-7426-b602-eac6ba4d5941-0\", \"tool_calls\": [{\"name\": \"fetch_changelog\", \"args\": {\"url\": \"http://127.0.0.1:9/CHANGELOG.md\"}, \"id\": \"call_1\", \"type\": \"tool_call\"}], \"invalid_tool_calls\": [], \"usage_metadata\": null}}, {\"type\": \"tool\", \"data\": {\"content\": \"Error: ConnectionError('connection refused: http://127.0.0.1:9/CHANGELOG.md')\\n Please fix your mistakes.\", \"additional_kwargs\": {}, \"response_metadata\": {}, \"type\": \"tool\", \"name\": \"fetch_changelog\", \"id\": \"lc_c17e07db-5ea6-4047-8b1d-ebc8f5a4595c\", \"tool_call_id\": \"call_1\", \"artifact\": null, \"status\": \"error\"}}, {\"type\": \"ai\", \"data\": {\"content\": \"\", \"additional_kwargs\": {}, \"response_metadata\": {}, \"type\": \"ai\", \"name\": null, \"id\": \"lc_run--01a24889-95a4-7477-b1f0-8ac6bf5cf09e-0\", \"tool_calls\": [{\"name\": \"fetch_changelog\", \"args\": {\"url\": \"http://127.0.0.1:9/CHANGELOG.md\"}, \"id\": \"call_2\", \"type\": \"tool_call\"}], \"invalid_tool_calls\": [], \"usage_metadata\": null}}, {\"type\": \"tool\", \"data\": {\"content\": \"Error: ConnectionError('connection refused: http://127.0.0.1:9/CHANGELOG.md')\\n Please fix your mistakes.\", \"additional_kwargs\": {}, \"response_metadata\": {}, \"type\": \"tool\", \"name\": \"fetch_changelog\", \"id\": \"lc_04ad2942-2649-450d-a2f3-5b377c0dde18\", \"tool_call_id\": \"call_2\", \"artifact\": null, \"status\": \"error\"}}, {\"type\": \"ai\", \"data\": {\"content\": \"\", \"additional_kwargs\": {}, \"response_metadata\": {}, \"type\": \"ai\", \"name\": null, \"id\": \"lc_run--01a24889-95aa-7427-a6b5-637d61ecbf00-0\", \"tool_calls\": [{\"name\": \"read_file\", \"args\": {\"path\": \"/etc/hostname\"}, \"id\": \"call_3\", \"type\": \"tool_call\"}], \"invalid_tool_calls\": [], \"usage_metadata\": null}}, {\"type\": \"tool\", \"data\": {\"content\": \"vm\\n\", \"additional_kwargs\": {}, \"response_metadata\": {}, \"type\": \"tool\", \"name\": \"read_file\", \"id\": \"lc_ec71ec17-5cf0-49fe-94ea-c8570e89eae5\", \"tool_call_id\": \"call_3\", \"artifact\": null, \"status\": \"success\"}}, {\"type\": \"ai\", \"data\": {\"content\": \"\", \"additional_kwargs\": {}, \"response_metadata\": {}, \"type\": \"ai\", \"name\": null, \"id\": \"lc_run--01a24889-95af-7691-8793-4d11164ebc3c-0\", \"tool_calls\": [{\"name\": \"read_file\", \"args\": {\"path\": \"/nonexistent/NOTES.md\"}, \"id\": \"call_4\", \"type\": \"tool_call\"}], \"invalid_tool_calls\": [], \"usage_metadata\": null}}, {\"type\": \"tool\", \"data\": {\"content\": \"Error: FileNotFoundError(2, 'No such file or directory')\\n Please fix your mistakes.\", \"additional_kwargs\": {}, \"response_metadata\": {}, \"type\": \"tool\", \"name\": \"read_file\", \"id\": \"lc_8e65adf9-4474-4d3b-8709-6819bf9647cc\", \"tool_call_id\": \"call_4\", \"artifact\": null, \"status\": \"error\"}}, {\"type\": \"ai\", \"data\": {\"content\": \"I could not fetch the changelog; release notes are incomplete.\", \"additional_kwargs\": {}, \"response_metadata\": {}, \"type\": \"ai\", \"name\": null, \"id\": \"lc_run--01a24889-95b5-7272-afca-53703a88a656-0\", \"tool_calls\": [], \"invalid_tool_calls\": [], \"usage_metadata\": null}}]}"
+         }
+        },
+        {
+         "key": "output.mime_type",
+         "value": {
+          "stringValue": "application/json"
+         }
+        },
+        {
+         "key": "llm.input_messages.0.message.role",
+         "value": {
+          "stringValue": "user"
+         }
+        },
+        {
+         "key": "llm.input_messages.0.message.content",
+         "value": {
+          "stringValue": "Write release notes for v2.3"
+         }
+        },
+        {
+         "key": "metadata",
+         "value": {
+          "stringValue": "{\"ls_integration\": \"langgraph\"}"
+         }
+        },
+        {
+         "key": "openinference.span.kind",
+         "value": {
+          "stringValue": "CHAIN"
+         }
+        }
+       ],
+       "events": [],
+       "status": {
+        "code": 1
+       }
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}
