@@ -29,7 +29,7 @@ macOS and Linux:
 
 ```bash
 mkdir trip-planner && cd trip-planner
-BASE=https://raw.githubusercontent.com/SolaceHQ/solace/sdk-v0.1.0rc1/sdk/python/examples/trip_planner
+BASE=https://raw.githubusercontent.com/SolaceHQ/solace/sdk-v0.1.0rc2/sdk/python/examples/trip_planner
 for f in agent.py requirements.txt .env.example; do curl -fsSLO "$BASE/$f"; done
 ```
 
@@ -37,7 +37,7 @@ Windows PowerShell:
 
 ```powershell
 mkdir trip-planner; cd trip-planner
-$base = "https://raw.githubusercontent.com/SolaceHQ/solace/sdk-v0.1.0rc1/sdk/python/examples/trip_planner"
+$base = "https://raw.githubusercontent.com/SolaceHQ/solace/sdk-v0.1.0rc2/sdk/python/examples/trip_planner"
 foreach ($f in "agent.py", "requirements.txt", ".env.example") { Invoke-WebRequest "$base/$f" -OutFile $f }
 ```
 

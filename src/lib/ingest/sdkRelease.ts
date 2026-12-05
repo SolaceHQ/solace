@@ -7,7 +7,7 @@
  * owner approves and creates it. Until then the install command and the download URLs below do not
  * resolve: that is deliberate, because nothing is published before the tag exists.
  */
-export const SDK_VERSION = "0.1.0rc1";
+export const SDK_VERSION = "0.1.0rc2";
 export const SDK_TAG = `sdk-v${SDK_VERSION}`;
 export const SDK_REPO = "SolaceHQ/solace";
 

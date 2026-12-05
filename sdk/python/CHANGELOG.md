@@ -2,7 +2,10 @@
 
 Unpublished. Versions follow [PEP 440](https://peps.python.org/pep-0440/).
 
-## Unreleased
+## 0.1.0rc2
+
+Not tagged yet: the proposed tag is `sdk-v0.1.0rc2`. `0.1.0rc1` is the SDK of commit `9997e1f`, which
+was shared as an install reference; this version supersedes it.
 
 Hardening for the first controlled production beta.
 

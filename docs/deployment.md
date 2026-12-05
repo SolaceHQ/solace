@@ -40,8 +40,8 @@ A later non-production deployment of `9997e1f` (`dpl_GtNKMRYJoDLZW9owupmABCHE1gJ
 ### What the next deployment changes
 
 The release branch adds, relative to the deployed `9997e1f`, only one visible application change: the
-SDK page's **Quickstart** shows the tagged install command, the PowerShell variables and a link to the
-tutorial (`src/app/app/sdk/page.tsx`, values from `src/lib/ingest/sdkRelease.ts`). The page is shown
+SDK page's **Quickstart** shows the tagged install command (`sdk-v0.1.0rc2`), the PowerShell variables
+and a link to the tutorial (`src/app/app/sdk/page.tsx`, values from `src/lib/ingest/sdkRelease.ts`). The page is shown
 only when ingestion is enabled. Everything else is the Python SDK, its tests, documentation and
 release tooling, which are not part of the web deployment's behaviour. No schema change, no new
 variable. Deploying it still needs the owner's approval.

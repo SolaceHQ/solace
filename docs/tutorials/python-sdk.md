@@ -29,7 +29,7 @@ The SDK is an **experimental, invite-only beta**:
 | Item | Status |
 | --- | --- |
 | `pip install solace-sdk` from PyPI | **Not available.** Install from GitHub ([step 3](#3-install-the-sdk)). |
-| SDK release tag `sdk-v0.1.0rc1` | **Proposed, not created yet.** The install and download commands below need it. |
+| SDK release tag `sdk-v0.1.0rc2` | **Proposed, not created yet.** The install and download commands below need it. |
 | Ingestion keys | **Invite-only.** The SDK page offers keys only for workspaces admitted to the beta, on a deployment where SDK ingestion is enabled. |
 | SDK ingestion on the public site (www.solace.fast) | **Not enabled yet.** Sending events there returns `404 INGEST_DISABLED`. |
 | Framework integrations (LangChain and others) | **None.** The SDK works with any Python code; you add the calls yourself. |
@@ -60,7 +60,7 @@ macOS and Linux:
 
 ```bash
 mkdir trip-planner && cd trip-planner
-BASE=https://raw.githubusercontent.com/SolaceHQ/solace/sdk-v0.1.0rc1/sdk/python/examples/trip_planner
+BASE=https://raw.githubusercontent.com/SolaceHQ/solace/sdk-v0.1.0rc2/sdk/python/examples/trip_planner
 for f in agent.py requirements.txt .env.example; do curl -fsSLO "$BASE/$f"; done
 ```
 
@@ -68,7 +68,7 @@ Windows PowerShell:
 
 ```powershell
 mkdir trip-planner; cd trip-planner
-$base = "https://raw.githubusercontent.com/SolaceHQ/solace/sdk-v0.1.0rc1/sdk/python/examples/trip_planner"
+$base = "https://raw.githubusercontent.com/SolaceHQ/solace/sdk-v0.1.0rc2/sdk/python/examples/trip_planner"
 foreach ($f in "agent.py", "requirements.txt", ".env.example") { Invoke-WebRequest "$base/$f" -OutFile $f }
 ```
 
@@ -100,14 +100,14 @@ pip install -r requirements.txt
 python -c "import solace_sdk; print(solace_sdk.__version__)"
 ```
 
-The last command prints `0.1.0rc1`. If PowerShell refuses to run `Activate.ps1` ("running scripts is
+The last command prints `0.1.0rc2`. If PowerShell refuses to run `Activate.ps1` ("running scripts is
 disabled on this system"), allow it for this window only with
 `Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass`, then activate again.
 
 To add the SDK to an existing project instead, run the same command in any shell:
 
 ```bash
-pip install "solace-sdk @ git+https://github.com/SolaceHQ/solace.git@sdk-v0.1.0rc1#subdirectory=sdk/python"
+pip install "solace-sdk @ git+https://github.com/SolaceHQ/solace.git@sdk-v0.1.0rc2#subdirectory=sdk/python"
 ```
 
 ## 4. Get access and an ingestion key
@@ -366,7 +366,7 @@ the [SDK README](../../sdk/python/README.md#limits-provisional).
 | The run appears with no inputs or outputs | Capture is off by default. Pass `capture={"inputs", "outputs", "errors"}` to `init`. |
 | A retry is not linked to the failed call | The retry used different arguments and the call has no `target`. See [step 6](#6-how-the-agent-is-instrumented). |
 | `pip` fails with `Cannot find command 'git'` or similar | Git is not installed or not on your `PATH`. Install it, open a new terminal and try again. |
-| `pip` fails with `pathspec 'sdk-v0.1.0rc1' did not match any file(s) known to git` | The release tag does not exist yet (see [What is not publicly available yet](#what-is-not-publicly-available-yet)). |
+| `pip` fails with `pathspec 'sdk-v0.1.0rc2' did not match any file(s) known to git` | The release tag does not exist yet (see [What is not publicly available yet](#what-is-not-publicly-available-yet)). |
 | `python3: command not found` (Windows) | Use `python` or `py` on Windows. |
 | PowerShell: "running scripts is disabled on this system" | Run `Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass` in that window, then activate again. |
 | You lost access to the workspace after clearing cookies | Use your recovery code in **Attach this browser** (`/app/recover`). Without one, the workspace cannot be recovered: start a new one and ask for it to be admitted. |

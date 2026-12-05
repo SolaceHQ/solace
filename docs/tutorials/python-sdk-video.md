@@ -41,7 +41,7 @@ VO:
 > a settings template. Windows users: every command is in the written guide, in PowerShell."
 
 ```bash
-BASE=https://raw.githubusercontent.com/SolaceHQ/solace/sdk-v0.1.0rc1/sdk/python/examples/trip_planner
+BASE=https://raw.githubusercontent.com/SolaceHQ/solace/sdk-v0.1.0rc2/sdk/python/examples/trip_planner
 for f in agent.py requirements.txt .env.example; do curl -fsSLO "$BASE/$f"; done
 ```
 
@@ -57,7 +57,7 @@ pip install -r requirements.txt
 python -c "import solace_sdk; print(solace_sdk.__version__)"
 ```
 
-`[SCREEN]` The output `0.1.0rc1`.
+`[SCREEN]` The output `0.1.0rc2`.
 
 `[ON-SCREEN TEXT]` Not on PyPI yet · Python 3.9+ · Git required · standard library only
 

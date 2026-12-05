@@ -62,7 +62,7 @@ The estimate assumes about 150 spoken words per minute plus the pauses noted in 
 
 ## Before publishing
 
-- Check that the tag (`sdk-v0.1.0rc1`), the version (`0.1.0rc1`), the outputs on screen and the
+- Check that the tag (`sdk-v0.1.0rc2`), the version (`0.1.0rc2`), the outputs on screen and the
   availability statements are still true. `src/lib/ingest/sdkRelease.ts` is the single source for the
   tag and the install command.
 - Run `npm run check`: `e2e/tutorial.spec.ts` runs the tutorial's agent against a local Solace build

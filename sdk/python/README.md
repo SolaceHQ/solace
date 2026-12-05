@@ -1,6 +1,6 @@
 # Solace SDK for Python
 
-**Version 0.1.0rc1 · experimental · invite-only beta.** Not published to PyPI. The package carries
+**Version 0.1.0rc2 · experimental · invite-only beta.** Not published to PyPI. The package carries
 the `Private :: Do Not Upload` classifier, so PyPI refuses an accidental upload. Licensed under
 [Apache-2.0](LICENSE) (this SDK only; see [Licence](#licence)).
 
@@ -32,12 +32,12 @@ need **Python 3.9+** and **Git** on your `PATH` (pip uses Git to fetch the tag).
 same in a Unix shell and in Windows PowerShell:
 
 ```bash
-pip install "solace-sdk @ git+https://github.com/SolaceHQ/solace.git@sdk-v0.1.0rc1#subdirectory=sdk/python"
+pip install "solace-sdk @ git+https://github.com/SolaceHQ/solace.git@sdk-v0.1.0rc2#subdirectory=sdk/python"
 ```
 
-Check it: `python -c "import solace_sdk; print(solace_sdk.__version__)"` prints `0.1.0rc1`.
+Check it: `python -c "import solace_sdk; print(solace_sdk.__version__)"` prints `0.1.0rc2`.
 
-> The `sdk-v0.1.0rc1` tag is proposed and not created yet
+> The `sdk-v0.1.0rc2` tag is proposed and not created yet
 > ([docs/proposals/sdk-release-tag.md](../../docs/proposals/sdk-release-tag.md)). Until it exists, this
 > command fails with "did not match any file(s) known to git"; install from a checkout instead.
 
