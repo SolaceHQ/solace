@@ -33,6 +33,7 @@ The SDK is an **experimental, invite-only beta**:
 | Ingestion keys | **Invite-only.** The SDK page offers keys only for workspaces admitted to the beta, on a deployment where SDK ingestion is enabled. |
 | SDK ingestion on the public site (www.solace.fast) | **Not enabled yet.** Sending events there returns `404 INGEST_DISABLED`. |
 | Framework integrations (LangChain and others) | **None.** The SDK works with any Python code; you add the calls yourself. |
+| Windows and macOS | **Not yet tested on those platforms.** This guide was run on Linux. The PowerShell and macOS commands follow each platform's documented behaviour; if one fails for you, see [Troubleshooting](#troubleshooting) and tell the Solace team. |
 
 Without a key you can still do steps 1 to 3, 6 and 7: the SDK disables itself, says so, and your
 agent runs normally (see [Troubleshooting](#troubleshooting)).

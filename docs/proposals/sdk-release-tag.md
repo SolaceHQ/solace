@@ -45,8 +45,11 @@ So the first tag is `sdk-v0.1.0rc2`, and `0.1.0rc1` stays the name of what `9997
 3. The SDK's own tests pass on Python 3.9 to 3.14 (`cd sdk/python && pytest`).
 4. ~~The owner has decided the SDK's licence.~~ Done: Apache-2.0, `sdk/python/` only
    ([legal-licence-privacy-terms.md](legal-licence-privacy-terms.md)).
-5. Someone has run the tutorial once on Windows (PowerShell) and once on macOS. The PowerShell
-   commands could not be executed in the environment where the tutorial was written.
+5. ~~Someone has run the tutorial once on Windows (PowerShell) and once on macOS.~~ **Waived by the
+   owner on 2026-12-05.** 0.1.0rc2 is released without a Windows or macOS run: the tutorial and the
+   example were executed on Linux only (bash). The Windows PowerShell and macOS commands are written
+   to the platforms' documented behaviour but have not been run on those platforms. The tutorial and
+   the CHANGELOG say so.
 
 ## Creating it (for the owner; not done)
 

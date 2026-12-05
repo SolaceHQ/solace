@@ -7,6 +7,9 @@ Unpublished. Versions follow [PEP 440](https://peps.python.org/pep-0440/).
 Not tagged yet: the proposed tag is `sdk-v0.1.0rc2`. `0.1.0rc1` is the SDK of commit `9997e1f`, which
 was shared as an install reference; this version supersedes it.
 
+**Tested on Linux only.** The SDK's tests run on Python 3.9 to 3.14 on Linux, and the tutorial was run
+on Linux (bash). The Windows PowerShell and macOS instructions have not been run on those platforms.
+
 Hardening for the first controlled production beta.
 
 - **Licensed under Apache-2.0** (`sdk/python/LICENSE`; `License-Expression: Apache-2.0` in the package
