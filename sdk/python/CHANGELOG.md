@@ -12,6 +12,12 @@ Hardening for the first controlled production beta.
   parent's queue and locks: it could deadlock on a lock a parent thread held at the time of the fork,
   and it never sent its own events. Runs started before the fork stay the parent's: the child does not
   record their events or end them (one warning).
+- **Behaviour change: an opener installed with `urllib.request.install_opener()` no longer applies to the
+  SDK** (0.1.0rc1 sent through `urlopen()`, so it used one). The SDK now uses its own connections so a
+  fork can wait for or stop a request in progress. Proxies, proxy credentials and extra CA certificates
+  are configured with `HTTPS_PROXY` / `NO_PROXY` / `SSL_CERT_FILE` / `SSL_CERT_DIR` (README, **Network
+  settings**); a custom `SSLContext`, client certificates and custom handlers are not supported. A global
+  opener can no longer turn off certificate verification for the SDK or print its key.
 - **Retries:** `408` and `425` are retried; backoff is capped exponential with full jitter (at most 30 s
   per wait; `Retry-After` honoured up to 60 s); `max_retries` defaults to 5 (was 3).
 - **Shutdown no longer waits out a retry.** `close()`/`shutdown()` cut a retry wait short, and count a

@@ -310,10 +310,35 @@ how much was removed.
   flushes for up to 5 seconds; what is still queued then is dropped as `shutdown` and logged. A batch
   waiting for a retry is abandoned at once, and one whose request is still in flight gets half a second
   more; both are then counted as `shutdown` (the process can no longer confirm their delivery).
-- **Network settings:** the SDK sends over HTTPS with certificate verification, using Python's standard
-  settings: proxies from `HTTPS_PROXY` / `NO_PROXY`, and certificates from the system store or
-  `SSL_CERT_FILE` / `SSL_CERT_DIR`. It uses its own connections (so that a fork can stop a request; see
-  **Processes**), so an opener installed with `urllib.request.install_opener()` does not apply to it.
+- **Network settings:** see below.
+
+### Network settings
+
+The SDK sends over HTTPS, always with certificate verification, and reads its network settings from
+the environment, where Python's standard library reads them:
+
+| Need | Setting |
+| --- | --- |
+| HTTPS proxy | `HTTPS_PROXY=http://proxy.example:3128` |
+| Proxy that requires a password (Basic) | `HTTPS_PROXY=http://user:password@proxy.example:3128` (URL-encode special characters) |
+| Hosts that bypass the proxy | `NO_PROXY=…` |
+| Company or private certificate authority | `SSL_CERT_FILE=/path/ca-bundle.pem` or `SSL_CERT_DIR=/path/certs` |
+
+The variables are read when the SDK first sends, so set them before then (in the environment, or with
+`os.environ` early in your program).
+
+**`urllib.request.install_opener()` does not apply to the SDK.** The SDK builds its own opener and
+connections, because the fork guard (see **Processes**) must be able to stop a request in progress. An
+opener installed process-wide, by your code or by a library you use, keeps working for every other
+`urllib` request but is not used for Solace. This is deliberate: it also means such an opener cannot turn
+off certificate verification for the SDK, route its requests through a proxy you did not choose for it,
+or print its key (for example a `debuglevel` handler). What this rules out:
+
+- proxies or proxy credentials configured only in code: use `HTTPS_PROXY` instead;
+- a custom `ssl.SSLContext` (extra CA certificates): use `SSL_CERT_FILE` / `SSL_CERT_DIR` instead;
+- client certificates (mutual TLS), Digest or NTLM proxy authentication, and custom handlers, headers or
+  cookies: not supported. Solace's ingestion endpoint does not need any of them; tell us if your network
+  does.
 
 ### When Solace refuses
 
@@ -405,6 +430,8 @@ The beta's limits are provisional and may change. Details: [docs/ingestion.md](.
   parent link.
 - **No offline buffering.** Events live in memory; if the process is killed, queued events are lost (the
   missing sequence numbers show in the report).
+- **No custom TLS or proxy configuration in code** (client certificates, a custom `SSLContext`, an
+  installed `urllib` opener). Use the environment variables in **Network settings**.
 - **No other languages.** Python only.
 - **Not on PyPI**, and the beta is invite-only.
 
