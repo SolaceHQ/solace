@@ -3,22 +3,52 @@
 Deploying needs the project owner's explicit approval (see `CLAUDE.md`). This page records the
 configuration; the release procedure is in [release.md](release.md).
 
-## Current state (2026-12-03)
+## Current state (verified 2026-12-05)
 
-- Vercel project **solace-new** (team `oxgideon`, Hobby plan). The old `solace` project is separate
-  and is not to be touched.
-- No Git repository is connected: every deployment so far was uploaded with the Vercel CLI.
-- Production (`https://solace.fast`) serves commit `381a8c9`, deployed with the owner's approval on
-  2026-12-02. It is the rollback target for the next release.
-- Production environment variables are set by the owner in the Vercel dashboard.
+Checked read-only through the Vercel API and with a request to Production; nothing was changed.
+
+- Vercel project **solace-new** (team `oxgideon`, Hobby plan, region `iad1`). The old `solace` project
+  is separate and is not to be touched.
+- Deployments are made with the Vercel CLI; each records its commit as metadata. No Git integration
+  builds automatically: the branch pushes of 2026-12-04 and 2026-12-05 created no deployments.
+  Confirm in the dashboard (Settings, **Git**) before the first merge into the default branch, and
+  connect Git only as described in [release.md](release.md).
+- **Production (`https://www.solace.fast`, `https://solace.fast`) serves commit `9997e1f`**, deployment
+  `dpl_EaWsGb8rBdgoYQB1VqVu4eXHXyT5`, created 2026-12-04 15:53 UTC. It contains the SDK ingestion code
+  and the Python SDK 0.1.0rc1 server side, with ingestion **off**: `POST /api/v1/ingest` answers
+  `404 INGEST_DISABLED` (checked 2026-12-05).
+- Rollback target: the previous production deployment, `5024d26` (`dpl_FUqU39FRQaWbUXC4yRYRoWZLk7kU`).
+- Production environment variables are set by the owner in the Vercel dashboard. On 2026-12-05
+  Production had exactly two (names checked, values not read): `DATABASE_URL` and
+  `SOLACE_SECRET_KEY`. No `SOLACE_INGEST_*` variable and no explicit `SOLACE_CLIENT_IP_HEADER` (on
+  Vercel the code uses `x-vercel-forwarded-for` when it is unset). Preview has
+  `SOLACE_INGEST_ENABLED=0` and `SOLACE_INGEST_WORKSPACES=none` from the tutorial test of 2026-12-04.
+
+### Production deployment history
+
+| Created (UTC) | Commit | Deployment | Notes |
+| --- | --- | --- | --- |
+| 2026-12-04 15:53 | `9997e1f` | `dpl_EaWsGb8rBdgoYQB1VqVu4eXHXyT5` | **Current.** SDK ingestion hardening, beta limits, recovery and transfer; ingestion off. |
+| 2026-12-04 10:33 | `5024d26` | `dpl_FUqU39FRQaWbUXC4yRYRoWZLk7kU` | Homepage contract address and footer links, built on `381a8c9`. Rollback candidate. |
+| 2026-12-03 10:17 | `381a8c9` (inferred) | `dpl_Bv8ySzweBq7gfKNWc6kRWK8C32b1` | No commit metadata in Vercel; `5024d26` records that it was built on the production commit `381a8c9`. |
+| 2026-12-02 23:37 | not recorded | `dpl_8pjnbhN2RkbFxjwqFZp9AcmbGV3D` | No commit metadata. |
+| 2026-12-01 00:31 | not recorded | `dpl_2heEJrMQrqKnQEssWUfaBmosSmkc` | First deployment of the project; no commit metadata. |
+
+A later non-production deployment of `9997e1f` (`dpl_GtNKMRYJoDLZW9owupmABCHE1gJD`, 2026-12-04
+21:22 UTC, no target) is not serving Production.
 
 ### What the next deployment changes
 
-Not deployed. Needs the owner's approval. Details: [ingestion.md](ingestion.md#quotas-and-retention)
-(SDK beta, quotas, retention) and [ingestion.md](ingestion.md#workspace-recovery-and-transfer)
-(recovery).
+The release branch adds, relative to the deployed `9997e1f`, only one visible application change: the
+SDK page's **Quickstart** shows the tagged install command, the PowerShell variables and a link to the
+tutorial (`src/app/app/sdk/page.tsx`, values from `src/lib/ingest/sdkRelease.ts`). The page is shown
+only when ingestion is enabled. Everything else is the Python SDK, its tests, documentation and
+release tooling, which are not part of the web deployment's behaviour. No schema change, no new
+variable. Deploying it still needs the owner's approval.
 
-**No environment variable needs to be added, changed or removed.** Every new setting has a safe
+## What the `9997e1f` deployment changed (relative to `381a8c9`; deployed 2026-12-04)
+
+**No environment variable needed to be added, changed or removed.** Every new setting has a safe
 default, and ingestion stays off without `SOLACE_INGEST_ENABLED`.
 
 **Schema (applied automatically at startup).** The changes are additive, idempotent, and tested

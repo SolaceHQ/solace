@@ -24,9 +24,9 @@ development branch too. Not created yet.
 
 After pushing, it confirms that `origin/main` is at the commit.
 
-Branch protection for `main` (no force push, no deletion) is worth enabling where the GitHub plan
-allows it. On GitHub Free, protected branches and rulesets are not available for private
-repositories; check the account's plan before relying on it.
+Branch protection for `main` (no force push, no deletion) is worth enabling. The repository is
+public (checked 2026-12-05), so branch protection and rulesets are available on GitHub Free; the same
+applies to a tag ruleset for `sdk-v*`.
 
 ## Connecting Git to solace-new (one time, not done yet)
 
@@ -36,7 +36,7 @@ build production.
 
 1. The owner approves the first release commit `R`. No pushes to the development branch until step 4.
 2. Vercel dashboard, solace-new, **Settings**, **Git**: connect `SolaceHQ/solace`. The Vercel GitHub
-   app needs access to this private repository.
+   app needs access to the repository.
 3. Immediately set the production branch to `main` (Settings, **Environments**, **Production**,
    Branch Tracking). Check it reads `main` before going on.
 4. Create `main` at `R`: `scripts/release-main.sh R --create-main` (dry run), then the same with
@@ -49,6 +49,13 @@ preview database), and a release is `scripts/release-main.sh <commit> --push`.
 Alternative without Git (one-off): a CLI production build of a clean checkout of `R`
 (`vercel deploy --prod` from a fresh clone, so no untracked files are uploaded). Do not promote an
 existing preview deployment: it was built with Preview variables.
+
+## Python SDK releases
+
+An SDK release is a git tag (`sdk-v<version>`) on the default branch, not a deployment. The procedure,
+its preconditions and `scripts/check-sdk-release.sh` are in
+[proposals/sdk-release-tag.md](proposals/sdk-release-tag.md). A tag needs the owner's approval like a
+deployment does.
 
 ## Release checklist
 
@@ -70,9 +77,9 @@ existing preview deployment: it was built with Preview variables.
 - [ ] The new deployment's build log shows `Detected Next.js version` and
       `Running onBuildComplete from Vercel`, and lists the routes. The deployment reports
       framework `nextjs` and commit `R`.
-- [ ] `solace-new-jet.vercel.app` now points to the new deployment.
+- [ ] `www.solace.fast` and `solace.fast` now point to the new deployment.
 
-### After the release (on `https://solace-new-jet.vercel.app`)
+### After the release (on `https://www.solace.fast`)
 
 - [ ] `/`, `/pricing`, `/app`, `/app/connect`, `/app/investigations/example`, `/chain` and `/docs` load (200).
 - [ ] `/api/v1/health` and `/api/v1/network` answer with JSON. An old URL such as `/login` redirects to `/app`.
@@ -103,9 +110,10 @@ existing preview deployment: it was built with Preview variables.
   may allow rolling back only to the immediately previous production deployment. After a rollback,
   Vercel stops assigning new production builds to the domain until one is promoted, so fix forward
   on the development branch, release the fix, and confirm the domain points to it.
-- **First release:** the current production deployment (`0c421a7`, no routes, 404) is not worth
-  rolling back to. If the first release fails, fix forward. Removing the production variables does
-  not help: the build would still be live.
+- **Rollback target:** the production deployment before the release, as recorded in
+  [deployment.md](deployment.md#production-deployment-history) (today `9997e1f`,
+  `dpl_EaWsGb8rBdgoYQB1VqVu4eXHXyT5`; before it `5024d26`). Removing production variables is not a
+  rollback: the build would still be live.
 - **Database:** schema changes are additive (`CREATE ... IF NOT EXISTS`), so a code rollback needs no
   database rollback. Neon's point-in-time restore (within the free plan's history window) is the
   last resort for data.

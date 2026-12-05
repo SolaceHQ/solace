@@ -28,6 +28,20 @@ Everything that refers to the tag reads it from one place, `src/lib/ingest/sdkRe
 `src/lib/ingest/sdkRelease.test.ts` fails if the SDK version, `requirements.txt`, the SDK README,
 the tutorial, the example's README or the SDK page disagree with it.
 
+## Version: recommend `0.1.0rc2` (owner's decision; not applied)
+
+The SDK files still say `0.1.0rc1`. Commit `9997e1f` was shared as an install reference and is the
+commit Production serves, and its SDK also reports `0.1.0rc1`. Since then the SDK's behaviour changed
+(the fork guard, the IDNA import, its own connections so `install_opener()` no longer applies, two new
+`stats()` keys, the `FORK_DURING_REQUEST` code) and it gained a licence. Tagging that code
+`sdk-v0.1.0rc1` would give two different packages the same version: `solace_sdk.__version__`, the
+`sdk_version` Solace records with every event, and bug reports could not tell them apart, and pip
+can treat an environment that already has `0.1.0rc1` as up to date. A new version number avoids all
+of that and costs one commit. If approved, the tag becomes `sdk-v0.1.0rc2`: change `__version__` in
+`sdk/python/src/solace_sdk/_version.py` and `SDK_VERSION` in `src/lib/ingest/sdkRelease.ts`, rename the
+CHANGELOG's **Unreleased** heading to `0.1.0rc2`, and update the version in the documents that
+`sdkRelease.test.ts` checks (it fails until they all agree).
+
 ## Preconditions
 
 1. This branch is reviewed and merged into the default branch.
