@@ -359,3 +359,228 @@ def test_fork_during_the_senders_first_request_leaves_a_working_child(server):
     runs = runs_by_name(server)
     assert len(runs["parent"]) == 2 and len(runs["child"]) == 2
     assert process_of(server, "child") != process_of(server, "parent")
+
+
+# ---------------------------------------------------------------- the fork guard: a fork never splits a request
+# A request runs inside the standard library, OpenSSL and the resolver, which take locks of their own. A child
+# forked while the parent's sender held one inherits it held by a thread it does not have: with gunicorn
+# --preload, the worker's own first ssl.create_default_context() then blocked forever. These tests stand a
+# Python lock in for the library's (held for the length of the sender's hostname lookup) so the race is
+# certain rather than a matter of timing.
+
+LIBRARY_LOCK = """
+import socket
+LIB = threading.Lock()  # stands in for a lock a C library holds during the request (OpenSSL's, in the real deadlock)
+inside = threading.Event()
+_real_getaddrinfo = socket.getaddrinfo
+def _held_lookup(*a, **k):
+    if threading.current_thread() is threading.main_thread():
+        return _real_getaddrinfo(*a, **k)
+    with LIB:
+        inside.set()
+        time.sleep(LOOKUP_SECONDS)
+        return _real_getaddrinfo(*a, **k)
+socket.getaddrinfo = _held_lookup
+"""
+
+
+def stall(seconds):
+    def r(body):
+        time.sleep(seconds)
+        return accept_all(body)
+    return r
+
+
+def test_a_fork_waits_for_the_request_in_progress_instead_of_splitting_it(server):
+    out = run_script(server, "LOOKUP_SECONDS = 0.3\n" + LIBRARY_LOCK + textwrap.dedent("""
+        c = solace.init(KEY, URL, flush_interval=0.05)
+        with solace.run("parent"):
+            pass
+        assert inside.wait(5)  # the sender is inside its request, holding the library's lock
+        t0 = time.monotonic()
+        pid = os.fork()
+        if pid == 0:
+            child_guard()
+            free = LIB.acquire(timeout=2)  # the child's own use of the library
+            if free:
+                LIB.release()
+            with solace.run("child"):
+                pass
+            r = solace.flush(3)
+            print(json.dumps(dict(lib_free=free, delivered=r["delivered"])), flush=True)
+            os._exit(0)
+        waited = time.monotonic() - t0
+        wait_child(pid)
+        s = c.stats()
+        print(json.dumps(dict(waited=waited, aborted=s["fork_aborted_requests"], unsafe=s["unsafe_forks"], flush=c.flush(5))), flush=True)
+    """))
+    child, parent = (json.loads(l) for l in out)
+    assert child == {"lib_free": True, "delivered": 2}, child  # without the guard: lib_free False, delivered 0
+    assert 0.1 < parent["waited"] < 1.5, parent  # waited for the request, not for FORK_WAIT
+    assert parent["aborted"] == 0 and parent["unsafe"] == 0
+    assert parent["flush"]["dropped"] == 0
+    assert_no_duplicates(server)
+    runs = runs_by_name(server)
+    assert len(runs["parent"]) == 2 and len(runs["child"]) == 2
+
+
+def test_a_request_that_outlasts_the_fork_wait_is_aborted_then_retried(server):
+    server.responders.append(stall(4.0))  # the first request gets no answer for 4 s
+    out = run_script(server, """
+        c = solace.init(KEY, URL, flush_interval=0.05)
+        with solace.run("parent"):
+            pass
+        time.sleep(0.5)  # the request is now waiting for the answer
+        t0 = time.monotonic()
+        pid = os.fork()
+        if pid == 0:
+            child_guard()
+            with solace.run("child"):
+                pass
+            r = solace.flush(3)
+            s = solace.stats()
+            print(json.dumps(dict(delivered=r["delivered"], disabled=s["disabled"])), flush=True)
+            os._exit(0)
+        waited = time.monotonic() - t0
+        wait_child(pid)
+        r = c.flush(8)
+        s = c.stats()
+        print(json.dumps(dict(waited=waited, aborted=s["fork_aborted_requests"], unsafe=s["unsafe_forks"], flush=r, last_error=s["last_error"])), flush=True)
+    """)
+    child, parent = (json.loads(l) for l in out)
+    from solace_sdk._transport import FORK_WAIT
+    assert FORK_WAIT - 0.1 < parent["waited"] < FORK_WAIT + 0.9, parent  # waited FORK_WAIT, then aborted at once
+    assert parent["aborted"] == 1 and parent["unsafe"] == 0, parent
+    assert parent["flush"] == {"delivered": 2, "pending": 0, "dropped": 0}, parent  # retried, not lost
+    assert "FORK_ABORTED" in parent["last_error"]
+    assert child == {"delivered": 2, "disabled": None}, child  # the aborted request left the child safe
+    runs = runs_by_name(server)
+    assert len({e["event_id"] for e in runs["parent"]}) == 2  # the stalled request and its retry carry the same events
+    assert len(runs["child"]) == 2
+
+
+def test_a_request_that_cannot_be_stopped_quarantines_the_child_and_says_so(server):
+    out = run_script(server, "LOOKUP_SECONDS = 4.0  # a hostname lookup that hangs: the one phase a fork cannot abort\n" + LIBRARY_LOCK + textwrap.dedent("""
+        warnings = []
+        class Capture(logging.Handler):
+            def emit(self, record):
+                warnings.append(record.getMessage())
+        logging.getLogger("solace").addHandler(Capture())
+        c = solace.init(KEY, URL, flush_interval=0.05)
+        with solace.run("parent"):
+            pass
+        assert inside.wait(5)
+        t0 = time.monotonic()
+        pid = os.fork()
+        if pid == 0:
+            child_guard()
+            with solace.run("child"):
+                pass
+            s = solace.stats()
+            print(json.dumps(dict(disabled=s["disabled"], dropped=s["dropped"]["disabled"], threads=threading.active_count(),
+                                  warned=any("forked while an SDK request" in w for w in warnings))), flush=True)
+            os._exit(0)
+        waited = time.monotonic() - t0
+        wait_child(pid)
+        r = c.flush(8)
+        s = c.stats()
+        print(json.dumps(dict(waited=waited, unsafe=s["unsafe_forks"], aborted=s["fork_aborted_requests"], flush=r,
+                              warned=any("could not be stopped" in w for w in warnings))), flush=True)
+    """))
+    child, parent = (json.loads(l) for l in out)
+    from solace_sdk._transport import FORK_ABORT_WAIT, FORK_WAIT
+    assert FORK_WAIT + FORK_ABORT_WAIT - 0.1 < parent["waited"] < FORK_WAIT + FORK_ABORT_WAIT + 0.9, parent
+    assert parent["unsafe"] == 1 and parent["warned"], parent
+    assert parent["flush"] == {"delivered": 2, "pending": 0, "dropped": 0}, parent  # the parent itself is unaffected
+    # The child never touches the network: no sender thread, its events counted as dropped, and it says why.
+    assert child == {"disabled": "FORK_DURING_REQUEST", "dropped": 2, "threads": 1, "warned": True}, child
+    assert "child" not in runs_by_name(server)
+
+
+def test_ordinary_forks_and_subprocesses_are_not_delayed(server):
+    server.responders.append(accept_all)
+    server.responders.append(stall(3.0))  # the second request hangs while subprocess runs
+    out = run_script(server, """
+        import shutil, subprocess
+        c = solace.init(KEY, URL, flush_interval=0.05)
+        with solace.run("warm"):
+            pass
+        c.flush(5)
+        times = []
+        for i in range(20):  # no request in progress: forks go straight through
+            t0 = time.monotonic()
+            pid = os.fork()
+            if pid == 0:
+                os._exit(0)
+            times.append(time.monotonic() - t0)
+            wait_child(pid)
+        with solace.run("during"):
+            pass
+        time.sleep(0.5)  # a request is in progress now
+        t0 = time.monotonic()
+        subprocess.run([shutil.which("true") or "/bin/true"], check=True)  # fork + exec runs no Python fork hooks
+        sub = time.monotonic() - t0
+        print(json.dumps(dict(max_fork=max(times), subprocess=sub, flush=c.flush(8))), flush=True)
+    """)
+    r = json.loads(out[0])
+    assert r["max_fork"] < 0.05, r
+    assert r["subprocess"] < 1.0, r  # not held back by the stalled request
+    assert r["flush"]["dropped"] == 0 and r["flush"]["pending"] == 0, r  # the parent's lock was released every time
+
+
+def test_a_fork_from_an_sdk_callback_does_not_wait_for_itself(server):
+    from conftest import error
+    server.responders.append(error("UNAVAILABLE", 503))
+    out = run_script(server, """
+        durations = []
+        def on_error(err):  # runs on the sender thread, between two attempts
+            t0 = time.monotonic()
+            pid = os.fork()
+            if pid == 0:
+                os._exit(0)
+            durations.append(time.monotonic() - t0)
+            wait_child(pid)
+        c = solace.init(KEY, URL, flush_interval=0.05, on_error=on_error)
+        with solace.run("parent"):
+            pass
+        print(json.dumps(dict(flush=c.flush(8), durations=durations)), flush=True)
+    """)
+    r = json.loads(out[0])
+    assert r["durations"] and max(r["durations"]) < 0.5, r
+    assert r["flush"]["delivered"] == 2, r
+
+
+def test_threads_forking_at_once_each_wait_for_the_request(server):
+    out = run_script(server, "LOOKUP_SECONDS = 0.3\n" + LIBRARY_LOCK + textwrap.dedent("""
+        c = solace.init(KEY, URL, flush_interval=0.05)
+        with solace.run("parent"):
+            pass
+        assert inside.wait(5)
+        go = threading.Barrier(4)
+        pids = []
+        def fork_one(i):
+            go.wait()
+            pid = os.fork()
+            if pid == 0:
+                free = LIB.acquire(timeout=2)
+                os.write(1, (json.dumps(dict(child=i, lib_free=free)) + "\\n").encode())  # one atomic write
+                os._exit(0)
+            pids.append(pid)
+        threads = [threading.Thread(target=fork_one, args=(i,)) for i in range(4)]
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join()
+        statuses = [os.waitpid(pid, 0)[1] for pid in pids]  # all children done before the parent prints
+        for st in statuses:
+            print("CHILD_STATUS", st, flush=True)
+        r = c.flush(5)
+        with solace.run("after"):
+            pass
+        print(json.dumps(dict(flush=r, after=c.flush(5))), flush=True)
+    """))
+    children = [json.loads(l) for l in out if '"child"' in l]
+    parent = json.loads(out[-1])
+    assert sorted(ch["child"] for ch in children) == [0, 1, 2, 3]
+    assert all(ch["lib_free"] for ch in children), children
+    assert parent["flush"]["dropped"] == 0 and parent["after"]["delivered"] == 2, parent  # every lock released

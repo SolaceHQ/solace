@@ -13,6 +13,16 @@
   own sender thread when the child first queues an event. Nothing is sent twice and no lock held by a
   parent thread at the time of the fork is ever waited on. The one module the send path would import
   lazily (encodings.idna) is imported with the SDK, so a fork cannot catch it half-imported.
+- A fork never splits an SDK request. A request holds locks inside the standard library, OpenSSL and the
+  resolver; a child forked mid-request would inherit them held by a thread it does not have, and its own
+  first TLS or hostname lookup could block forever. So a fork first waits for the request in progress
+  (normally a few milliseconds, at most FORK_WAIT seconds). A request still running then is aborted (its
+  socket is shut down; the batch is retried at once, without using up a retry, and the server de-duplicates
+  events) and the fork waits up to FORK_ABORT_WAIT seconds more. A fork cannot be refused from Python, so if
+  the request still holds on (only DNS resolution cannot be interrupted), the fork goes ahead, but not
+  silently: the child never sends (its events are counted as dropped, reason "disabled", with stats()
+  saying why), and both processes log a warning. Forks while no request is in progress are not delayed,
+  and subprocess (fork + exec) never waits.
 - Every event that is not delivered is counted by reason (see DROP_REASONS), attributed to its run, logged
   (first occurrence of each reason, then at most one summary a minute) and passed to `on_drop`.
 """
@@ -21,6 +31,7 @@ from __future__ import annotations
 import json
 import logging
 import random
+import socket
 import threading
 import time
 import urllib.error
@@ -66,7 +77,83 @@ RETRY_AFTER_CAP = 60.0
 _live: "weakref.WeakSet[Transport]" = weakref.WeakSet()
 
 
+FORK_WAIT = 2.0  # seconds a fork waits for an SDK request in progress to finish
+FORK_ABORT_WAIT = 1.0  # then, after aborting that request, seconds it waits for the request to stop
+# What each forking thread is doing, keyed by thread id: several threads may fork at the same time, and each
+# must release only what it acquired. The counters on each transport (_fork_waiting, _aborting, _fork_unsafe)
+# are changed under _fork_lock, which is never held while waiting or across a fork.
+_fork_lock = threading.Lock()
+_forks: Dict[int, Dict[str, List["Transport"]]] = {}
+
+
+def _bump(ts: List["Transport"], attr: str, n: int) -> None:
+    with _fork_lock:
+        for t in ts:
+            setattr(t, attr, getattr(t, attr) + n)
+
+
+def _before_fork() -> None:
+    """Runs in the forking thread, before the fork. Never raises: CPython ignores errors here and forks."""
+    me = threading.get_ident()
+    state: Dict[str, List["Transport"]] = {"waiting": [], "held": [], "aborting": [], "unsafe": []}
+    _forks[me] = state
+    try:
+        ts = [t for t in list(_live) if not t._is_sender_thread(me)]  # the sender itself is never mid-request here
+        state["waiting"] = ts
+        _bump(ts, "_fork_waiting", 1)  # no new request starts until this fork is done
+        deadline = time.monotonic() + FORK_WAIT
+        late = []
+        for t in ts:
+            if t._io.acquire(timeout=max(0.0, deadline - time.monotonic())):
+                state["held"].append(t)
+            else:
+                late.append(t)
+        if not late:
+            return
+        state["aborting"] = late
+        _bump(late, "_aborting", 1)
+        for t in late:
+            t._abort_request()
+        deadline = time.monotonic() + FORK_ABORT_WAIT
+        for t in late:
+            if t._io.acquire(timeout=max(0.0, deadline - time.monotonic())):
+                state["held"].append(t)
+            else:
+                state["unsafe"].append(t)
+        _bump(state["unsafe"], "_fork_unsafe", 1)  # read by the child (quarantine)
+    except Exception:
+        pass
+
+
+def _after_fork_in_parent() -> None:
+    state = _forks.pop(threading.get_ident(), None)
+    if not state:
+        return
+    for t in state["held"]:
+        try:
+            t._io.release()
+        except Exception:
+            pass
+    try:
+        _bump(state["unsafe"], "_fork_unsafe", -1)
+        _bump(state["aborting"], "_aborting", -1)
+        _bump(state["waiting"], "_fork_waiting", -1)
+    except Exception:
+        pass
+    for t in state["unsafe"]:
+        try:
+            with t._lock:
+                t.stats.unsafe_forks += 1
+            log.warning("solace: a fork went ahead while an SDK request could not be stopped within %.0f s "
+                        "(DNS resolution in progress?). The child process will not send SDK events.", FORK_WAIT + FORK_ABORT_WAIT)
+        except Exception:
+            pass
+
+
 def _after_fork_in_child() -> None:
+    global _fork_lock
+    _fork_lock = threading.Lock()  # another parent thread may have held it at the time of the fork
+    _forks.clear()
     for t in list(_live):
         try:
             t._reinit_after_fork()
@@ -75,7 +162,52 @@ def _after_fork_in_child() -> None:
 
 
 if hasattr(os, "register_at_fork"):
-    os.register_at_fork(after_in_child=_after_fork_in_child)
+    os.register_at_fork(before=_before_fork, after_in_parent=_after_fork_in_parent, after_in_child=_after_fork_in_child)
+
+
+class _TrackingContext:
+    """Wraps an SSLContext so the TLS socket is known to its transport before the handshake starts."""
+
+    def __init__(self, ctx: Any, transport: "Transport") -> None:
+        self._ctx = ctx
+        self._transport = transport
+
+    def wrap_socket(self, sock: socket.socket, server_hostname: Optional[str] = None, **kw: Any) -> Any:
+        kw["do_handshake_on_connect"] = False
+        tls = self._ctx.wrap_socket(sock, server_hostname=server_hostname, **kw)
+        self._transport._track(tls)
+        tls.do_handshake()
+        return tls
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(self._ctx, name)
+
+
+class _TrackingMixin:
+    """urllib handler: the connection's sockets are known to the transport, so a fork can abort the request."""
+
+    _transport_ref: "weakref.ref[Transport]"
+
+    def do_open(self, http_class: Any, req: Any, **kw: Any) -> Any:
+        transport = self._transport_ref()
+
+        def connection(host: str, **ckw: Any) -> Any:
+            conn = http_class(host, **ckw)
+            if transport is not None:
+                conn._create_connection = transport._open_socket
+                if getattr(conn, "_context", None) is not None:
+                    conn._context = _TrackingContext(conn._context, transport)
+            return conn
+
+        return super().do_open(connection, req, **kw)  # type: ignore[misc]
+
+
+class _HTTPHandler(_TrackingMixin, urllib.request.HTTPHandler):
+    pass
+
+
+class _HTTPSHandler(_TrackingMixin, urllib.request.HTTPSHandler):
+    pass
 
 
 @dataclass
@@ -96,6 +228,8 @@ class _Stats:
     requests: int = 0
     failed_requests: int = 0
     retries: int = 0
+    fork_aborted_requests: int = 0  # requests aborted so that a fork could go ahead safely (then retried)
+    unsafe_forks: int = 0  # forks that went ahead during a request that could not be stopped
     dropped: Dict[str, int] = field(default_factory=lambda: {r: 0 for r in DROP_REASONS})
     last_error: Optional[str] = None
     last_error_at: Optional[float] = None
@@ -143,6 +277,13 @@ class Transport:
     def _init_state(self) -> None:
         self._q: Deque[dict] = deque()
         self._lock = threading.RLock()  # reentrant: on_drop callbacks may call stats()
+        self._io = threading.Lock()  # held by the sender for the whole of each HTTP request
+        self._socks: List[socket.socket] = []  # sockets of the request in progress
+        self._socks_lock = threading.Lock()
+        self._opener: Optional[urllib.request.OpenerDirector] = None
+        self._fork_waiting = 0  # forks waiting for (or holding) the request lock
+        self._aborting = 0  # forks that aborted the request in progress
+        self._fork_unsafe = 0  # forks going ahead during a request that could not be stopped
         self._wake = threading.Condition(self._lock)
         self._idle = threading.Condition(self._lock)
         self._inflight = 0
@@ -177,12 +318,64 @@ class Transport:
             return
         disabled = (self._disabled, self._disabled_reason, self._disabled_message)
         paused, min_interval, closed = self._paused_until, self._min_interval, self._closed
+        unsafe = self._fork_unsafe
         self._init_state()
         self._disabled, self._disabled_reason, self._disabled_message = disabled  # a refused key stays refused
+        if unsafe and not self._disabled:
+            # Forked during a request that could not be stopped: locks inside urllib, OpenSSL or the resolver
+            # may be held by a thread this process does not have. Never touch the network from here.
+            self._disabled, self._disabled_reason = "FORK_DURING_REQUEST", "disabled"
+            self._disabled_message = ("This process was forked while an SDK request was in progress and could not be "
+                                      "stopped, so it does not send SDK events: its network libraries may be unusable. "
+                                      "Events are counted as dropped (disabled).")
+            try:
+                log.warning("solace: %s", self._disabled_message)
+            except Exception:
+                pass
         self._paused_until, self._min_interval, self._closed = paused, min_interval, closed
         self._thread = None
         self._pid = os.getpid()
         self.process_id = secrets.token_hex(8)
+
+    def _is_sender_thread(self, ident: int) -> bool:
+        th = self._thread
+        return th is not None and th.ident == ident
+
+    def _track(self, sock: socket.socket) -> None:
+        with self._socks_lock:
+            self._socks.append(sock)
+
+    def _abort_request(self) -> None:
+        """Called by a waiting fork: make the request in progress fail now. shutdown() (not close()) wakes a
+        connect, TLS handshake or read blocked in another thread, and never touches a reused descriptor."""
+        with self._socks_lock:
+            socks = list(self._socks)
+        for s in socks:
+            try:
+                socket.socket.shutdown(s, socket.SHUT_RDWR)
+            except OSError:
+                pass
+
+    def _open_socket(self, address: Any, timeout: Any = socket._GLOBAL_DEFAULT_TIMEOUT, source_address: Any = None, *args: Any, **kw: Any) -> socket.socket:
+        """socket.create_connection, with each socket known to the transport before it connects."""
+        host, port = address
+        err: Optional[OSError] = None
+        for af, socktype, proto, _, sa in socket.getaddrinfo(host, port, 0, socket.SOCK_STREAM):
+            if self._aborting:
+                raise ConnectionAbortedError("aborted for a fork")
+            sock = socket.socket(af, socktype, proto)
+            self._track(sock)
+            try:
+                if timeout is not socket._GLOBAL_DEFAULT_TIMEOUT:
+                    sock.settimeout(timeout)
+                if source_address:
+                    sock.bind(source_address)
+                sock.connect(sa)
+                return sock
+            except OSError as e:
+                err = e
+                sock.close()
+        raise err if err is not None else OSError("getaddrinfo returned an empty list")
 
     # ------------------------------------------------------------------ queueing
 
@@ -382,6 +575,11 @@ class Transport:
                     self._paused_until = time.monotonic() + (retry_after or 60)
                     self._drop_locked("quota", batch)
                 return
+            if status is None and code == "FORK_ABORTED":
+                self._record_error(DeliveryError("network", None, code, message))
+                with self._lock:
+                    self.stats.fork_aborted_requests += 1
+                continue  # retry at once, once the fork is done; not counted against max_retries
             retryable = status is None or status >= 500 or status in RETRYABLE_STATUS
             if not retryable:
                 self._record_error(DeliveryError("rejected", status, code, message or f"HTTP {status}"))
@@ -413,8 +611,28 @@ class Transport:
                 "user-agent": f"{SDK_NAME}/{__version__}",
             },
         )
+        while self._fork_waiting:  # let a waiting fork go first (it waits at most FORK_WAIT + FORK_ABORT_WAIT)
+            time.sleep(0.001)
+        with self._io:
+            try:
+                if self._opener is None:
+                    ref = weakref.ref(self)
+                    handlers = [_HTTPHandler(), _HTTPSHandler()]
+                    for h in handlers:
+                        h._transport_ref = ref
+                    self._opener = urllib.request.build_opener(*handlers)
+                result = self._post_once(req)
+                status, payload = result[0], result[1]
+                if self._aborting and (status is None or (status == 200 and not isinstance(payload, dict))):
+                    return None, {"error": {"code": "FORK_ABORTED", "message": "request aborted so that a fork could go ahead safely; retrying"}}, None
+                return result
+            finally:
+                with self._socks_lock:
+                    del self._socks[:]
+
+    def _post_once(self, req: urllib.request.Request):
         try:
-            with urllib.request.urlopen(req, timeout=self.timeout) as res:
+            with self._opener.open(req, timeout=self.timeout) as res:  # type: ignore[union-attr]
                 return res.status, _json(res.read()), _retry_after(res.headers.get("retry-after"))
         except urllib.error.HTTPError as e:
             try:
@@ -490,6 +708,8 @@ class Transport:
                 "requests": s.requests,
                 "failed_requests": s.failed_requests,
                 "retries": s.retries,
+                "fork_aborted_requests": s.fork_aborted_requests,
+                "unsafe_forks": s.unsafe_forks,
                 "dropped": dict(s.dropped),
                 "dropped_total": sum(s.dropped.values()),
                 "last_error": s.last_error,

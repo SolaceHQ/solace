@@ -193,6 +193,18 @@ events for them and cannot end them (one warning is logged); start a new run in 
 exits with `os._exit()` skips the exit-time flush: call `solace.flush()` first. Processes started with
 `spawn` or `forkserver` import the SDK afresh and need their own `solace.init()`.
 
+A fork never splits an SDK request: a request holds locks inside Python's HTTP stack, OpenSSL and the
+resolver, and a child forked in the middle of one could block forever on its own first HTTPS call or
+hostname lookup. So `os.fork()` first waits for the request in progress, usually a few milliseconds and at
+most 2 seconds. A request still running after 2 seconds is aborted (it is retried at once, without using up
+a retry; the server ignores events it already has) and the fork waits up to 1 second more. Python cannot
+cancel a fork, so if the request still cannot be stopped (only a hostname lookup that hangs can do this), the
+fork goes ahead but the child never sends: its events are counted as dropped (`disabled`), `stats()`
+reports `"disabled": "FORK_DURING_REQUEST"` with an explanation, and both processes log a warning. The
+parent counts such forks in `stats()["unsafe_forks"]`, and aborted requests in
+`stats()["fork_aborted_requests"]`. Forks while no request is in progress are not delayed, and
+`subprocess` never waits.
+
 **Short-lived processes.** Ending a run wakes the sender, so a finished run is sent as soon as the
 server's minimum interval allows. To wait for delivery (serverless functions, jobs), pass
 `flush_timeout`: `solace.run("job", flush_timeout=5)` or `run.end(flush_timeout=5)`, which then returns
