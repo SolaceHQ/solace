@@ -1,8 +1,10 @@
 # Solace SDK for Python
 
-**Version 0.1.0rc2 · experimental · invite-only beta.** Not published to PyPI. The package carries
-the `Private :: Do Not Upload` classifier, so PyPI refuses an accidental upload. Licensed under
-[Apache-2.0](LICENSE) (this SDK only; see [Licence](#licence)).
+**Version 0.1.0rc2 · experimental · public beta.** Not published to PyPI yet. The package carries
+the `Private :: Do Not Upload` classifier, so PyPI refuses an accidental upload. To get an ingestion key,
+open https://www.solace.fast/app/sdk, accept the [terms](https://www.solace.fast/terms) and
+[privacy policy](https://www.solace.fast/privacy), and enable SDK ingestion for your workspace. Licensed under
+[Apache-2.0](https://github.com/SolaceHQ/solace/blob/sdk-v0.1.0rc2/sdk/python/LICENSE) (this SDK only; see [Licence](#licence)).
 
 The SDK records what your agent does (runs, tool calls, statuses, timings, retries, failures) and
 sends it to Solace. Solace reconstructs each run into an investigation with evidence-backed findings,
@@ -37,35 +39,31 @@ pip install "solace-sdk @ git+https://github.com/SolaceHQ/solace.git@sdk-v0.1.0r
 
 Check it: `python -c "import solace_sdk; print(solace_sdk.__version__)"` prints `0.1.0rc2`.
 
-> The `sdk-v0.1.0rc2` tag is proposed and not created yet
-> ([docs/proposals/sdk-release-tag.md](../../docs/proposals/sdk-release-tag.md)). Until it exists, this
-> command fails with "did not match any file(s) known to git"; install from a checkout instead.
-
 Contributors working in a checkout of the repository can install the same code with
 `pip install ./sdk/python` (see [Develop](#develop)), or build a wheel with
 `pip wheel --no-deps -w dist ./sdk/python`.
 
 A complete, runnable walkthrough (including Windows) is the
-[Python SDK tutorial](../../docs/tutorials/python-sdk.md).
+[Python SDK tutorial](https://github.com/SolaceHQ/solace/blob/sdk-v0.1.0rc2/docs/tutorials/python-sdk.md).
 
 ## Authentication: ingestion keys
 
-1. Open the Solace workspace and go to **SDK**. The beta must be enabled on the deployment and for
-   your workspace; otherwise the page says so.
+1. Open https://www.solace.fast/app/sdk. Accept the terms and privacy policy and click **Enable SDK
+   ingestion** (this also creates the workspace if your browser has none). No account is needed.
 2. Create a key. The full key (`solace_ik_` followed by 43 characters) is shown **once**. Solace stores
    only its SHA-256 hash and a short prefix.
 3. Give it to your agent through the environment:
 
 ```bash
 export SOLACE_INGEST_KEY=solace_ik_...
-export SOLACE_ENDPOINT=https://<your Solace deployment>
+export SOLACE_ENDPOINT=https://www.solace.fast
 ```
 
 In Windows PowerShell:
 
 ```powershell
 $env:SOLACE_INGEST_KEY = "solace_ik_..."
-$env:SOLACE_ENDPOINT = "https://<your Solace deployment>"
+$env:SOLACE_ENDPOINT = "https://www.solace.fast"
 ```
 
 What a key can do:
@@ -105,9 +103,9 @@ Open **SDK** in Solace: the run appears in the runs table and, once it ends, as 
 
 Three runnable examples (all tools simulated, deterministic):
 
-- [`examples/trip_planner/`](examples/trip_planner/): the agent used in the [tutorial](../../docs/tutorials/python-sdk.md), installable on its own (a retry, an LLM step, a business error, delivery checks).
-- [`examples/demo_agent.py`](examples/demo_agent.py): the smallest instrumented agent.
-- [`examples/custom_agent.py`](examples/custom_agent.py): a plain-Python agent with sync and `async`
+- [`examples/trip_planner/`](https://github.com/SolaceHQ/solace/tree/sdk-v0.1.0rc2/sdk/python/examples/trip_planner): the agent used in the [tutorial](https://github.com/SolaceHQ/solace/blob/sdk-v0.1.0rc2/docs/tutorials/python-sdk.md), installable on its own (a retry, an LLM step, a business error, delivery checks).
+- [`examples/demo_agent.py`](https://github.com/SolaceHQ/solace/blob/sdk-v0.1.0rc2/sdk/python/examples/demo_agent.py): the smallest instrumented agent.
+- [`examples/custom_agent.py`](https://github.com/SolaceHQ/solace/blob/sdk-v0.1.0rc2/sdk/python/examples/custom_agent.py): a plain-Python agent with sync and `async`
   decorated tools, a retried HTTP call, an LLM step, a message, a non-fatal error and opt-in capture
   (`SOLACE_CAPTURE=inputs,outputs,errors,messages`).
 
@@ -347,11 +345,11 @@ or print its key (for example a `debuglevel` handler). What this rules out:
 |---|---|---|---|
 | `401 UNAUTHENTICATED` | The key is missing, mistyped or revoked, or its workspace no longer exists. | Logs an **error**, stops sending for this process. Later events are dropped as `auth`. | Check `SOLACE_INGEST_KEY`, or create a new key. |
 | `404 INGEST_DISABLED` | SDK ingestion is not enabled on that deployment. The key was not checked. | Logs an **error**, stops sending. Events are dropped as `disabled`. | Check `SOLACE_ENDPOINT`. If it is right, that deployment does not accept SDK events. |
-| `403 INGEST_NOT_ENABLED` | The key is valid, but its workspace is not in the invite-only beta. | Logs an **error**, stops sending. Events are dropped as `disabled`. | Ask the Solace team to enable your workspace. |
+| `403 INGEST_NOT_ENABLED` | The key is valid, but SDK ingestion is not enabled for its workspace (this version's log message still calls it the invite-only beta). | Logs an **error**, stops sending. Events are dropped as `disabled`. | Open the workspace's SDK page and enable SDK ingestion. |
 | `429 QUOTA_EXCEEDED`, `503 INGEST_PAUSED` | The workspace's daily quota, or the service's capacity, is used up. | Pauses until `Retry-After`; events in that time are dropped as `quota`. | Wait, or send less. |
 | `429 RATE_LIMITED`, `408`, `425`, `5xx`, network error | Temporary. | Retries with backoff. | Nothing, unless it persists. |
 | `413 PAYLOAD_TOO_LARGE` | The batch was too big. | Splits it; a single event that is still too large is dropped as `oversize`. | Capture less content per call. |
-| `200` with `rejected` entries | Some events were refused (invalid, run closed, quota, …). | Drops those events as `rejected`, logs the codes. | See the codes in [docs/ingestion.md](../../docs/ingestion.md). |
+| `200` with `rejected` entries | Some events were refused (invalid, run closed, quota, …). | Drops those events as `rejected`, logs the codes. | See the codes in [docs/ingestion.md](https://github.com/SolaceHQ/solace/blob/sdk-v0.1.0rc2/docs/ingestion.md). |
 
 ### Observing delivery
 
@@ -400,7 +398,7 @@ solace.stats()
 
 ## Limits (provisional)
 
-The beta's limits are provisional and may change. Details: [docs/ingestion.md](../../docs/ingestion.md).
+The beta's limits are provisional and may change. Details: [docs/ingestion.md](https://github.com/SolaceHQ/solace/blob/sdk-v0.1.0rc2/docs/ingestion.md).
 
 - 200 events and 512,000 bytes per request; 32,768 bytes per event;
 - 2,000 events per run;
@@ -434,7 +432,7 @@ The beta's limits are provisional and may change. Details: [docs/ingestion.md](.
 - **No custom TLS or proxy configuration in code** (client certificates, a custom `SSLContext`, an
   installed `urllib` opener). Use the environment variables in **Network settings**.
 - **No other languages.** Python only.
-- **Not on PyPI**, and the beta is invite-only.
+- **Not on PyPI yet.** Install from GitHub (see [Install](#install)).
 
 ## Develop
 
@@ -450,12 +448,12 @@ The tests send to a local fake server that validates every request against the c
 Playwright suite runs both examples against a real local production build of Solace, with ingestion
 enabled and with it disabled (`e2e/sdk.spec.ts`, `e2e/flag-off.spec.ts`).
 
-Changes: [CHANGELOG.md](CHANGELOG.md).
+Changes: [CHANGELOG.md](https://github.com/SolaceHQ/solace/blob/sdk-v0.1.0rc2/sdk/python/CHANGELOG.md).
 
 ## Licence
 
 The Solace Python SDK, meaning everything in the repository's `sdk/python/` directory (the package,
-its tests and the examples), is licensed under the [Apache License, Version 2.0](LICENSE). The
+its tests and the examples), is licensed under the [Apache License, Version 2.0](https://github.com/SolaceHQ/solace/blob/sdk-v0.1.0rc2/sdk/python/LICENSE). The
 package metadata declares it (`License-Expression: Apache-2.0`), and the licence text is included in
 the sdist and the wheel.
 

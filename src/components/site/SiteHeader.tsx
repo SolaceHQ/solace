@@ -12,11 +12,13 @@ const LINKS: NavLink[] = [
       { label: "Evidence-backed reports", href: "/#capabilities", description: "Findings tied to the events that support them." },
     ],
   },
+  { label: "Python SDK", href: "/#sdk" },
   { label: "Agents", href: "/#integrations" },
   {
     label: "Resources",
     items: [
       { label: "Documentation", href: "/docs", description: "How Solace reconstructs and what it can and cannot see." },
+      { label: "Python SDK", href: "/app/sdk", description: "Create an ingestion key and send your own agent's runs." },
       { label: "On-chain tools", href: "/chain", description: "Transaction, wallet and block reconstruction for Robinhood Chain." },
     ],
   },
@@ -55,6 +57,9 @@ export function SiteFooter() {
             <Link href="/chain" className="hover:text-ink">On-chain tools</Link>
             <Link href="/pricing" className="hover:text-ink">Pricing</Link>
             <Link href="/app" className="hover:text-ink">Workspace</Link>
+            <Link href="/app/sdk" className="hover:text-ink">Python SDK</Link>
+            <Link href="/privacy" className="hover:text-ink">Privacy</Link>
+            <Link href="/terms" className="hover:text-ink">Terms</Link>
           </nav>
           <div className="-ml-2 flex items-center gap-1 sm:-mr-2 sm:ml-0" data-testid="footer-social">
             <a href={SOLACE_X_URL} target="_blank" rel="noopener noreferrer" aria-label="Solace on X" className={SOCIAL}>

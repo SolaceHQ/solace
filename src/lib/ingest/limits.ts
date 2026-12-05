@@ -43,6 +43,11 @@ export function ingestLimits() {
     globalMonthlyRequests: num("SOLACE_INGEST_GLOBAL_MONTHLY_REQUESTS", 30_000),
     /** Raw events stored across all workspaces (5 workspaces x 5,000); then new events are refused (storage ceiling). */
     globalMaxEvents: num("SOLACE_INGEST_GLOBAL_EVENTS", 25_000),
+    /** Raw event bytes stored across all workspaces (5 x the per-workspace bytes); then new events are refused. */
+    globalMaxBytes: num("SOLACE_INGEST_GLOBAL_BYTES", 25_000_000),
+    /** Self-serve admissions per UTC day (durable counter), and admitted workspaces at once. */
+    dailyAdmissions: num("SOLACE_INGEST_DAILY_ADMISSIONS", 25),
+    maxAdmittedWorkspaces: num("SOLACE_INGEST_MAX_WORKSPACES", 100),
     /** Raw events are deleted this long after they were received. Reports stay with the workspace. */
     retentionDays: num("SOLACE_INGEST_RETENTION_DAYS", 7),
     /** SDK investigation reports are deleted this long after they were first built (configurable, 30 days initially). */

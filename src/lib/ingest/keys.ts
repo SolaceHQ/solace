@@ -140,15 +140,5 @@ export async function authenticateKey(presented: string | null): Promise<KeyPrin
   return r ? { keyId: r.id, workspaceId: r.workspace_id } : null;
 }
 
-/** Ingestion is off unless SOLACE_INGEST_ENABLED=1 (it is not set in production). */
-export const ingestEnabled = () => process.env.SOLACE_INGEST_ENABLED === "1";
-
-/**
- * Invite-only beta: workspaces allowed to create keys and ingest, from SOLACE_INGEST_WORKSPACES
- * (comma-separated workspace ids, or "*" for every workspace). Empty means none.
- */
-export function workspaceInvited(workspaceId: string): boolean {
-  if (!ingestEnabled()) return false;
-  const list = (process.env.SOLACE_INGEST_WORKSPACES ?? "").split(",").map((s) => s.trim()).filter(Boolean);
-  return list.includes("*") || list.includes(workspaceId);
-}
+// Admission (who may ingest) lives in ./admission; re-exported for existing imports.
+export { ingestEnabled, workspaceInvited, workspaceAdmitted } from "./admission";

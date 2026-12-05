@@ -1,7 +1,9 @@
 # SDK ingestion contract: `solace.ingest.v1`
 
-Status: **experimental, invite-only beta, not enabled in production.** All limits below are
-**provisional** (see [Capacity and limits](#capacity-and-limits)).
+Status: **experimental public beta, enabled on www.solace.fast** (since 5 December 2026) with self-serve
+admission: anyone can enable SDK ingestion for a workspace from its SDK page after accepting the
+[terms](https://www.solace.fast/terms) and [privacy policy](https://www.solace.fast/privacy), within the
+admission caps below. All limits below are **provisional** (see [Capacity and limits](#capacity-and-limits)).
 
 The single source of truth is `src/lib/ingest/contract.ts`. The JSON Schema
 [`docs/ingest/solace.ingest.v1.schema.json`](ingest/solace.ingest.v1.schema.json) is generated from it.
@@ -26,8 +28,28 @@ analysis. The OpenHands integration is unchanged; its reports are pinned byte fo
 
 | Variable | Effect |
 |---|---|
-| `SOLACE_INGEST_ENABLED=1` | Turns the endpoint and the SDK section of the workspace on. Unset: `/api/v1/ingest` answers `INGEST_DISABLED` (404) and no keys can be created. **Not set in production.** |
-| `SOLACE_INGEST_WORKSPACES` | Invite list: comma-separated workspace ids allowed to create keys and ingest, or `*` for all. Empty: none. A workspace's id is shown on its SDK page. |
+| `SOLACE_INGEST_ENABLED=1` | Turns the endpoint and the SDK section of the workspace on. Unset: `/api/v1/ingest` answers `INGEST_DISABLED` (404) and no keys can be created. The kill switch for everyone. |
+| `SOLACE_INGEST_ADMISSION=open` | Opens self-serve admission: on its SDK page, a workspace's browser accepts the terms and privacy policy and is admitted at once (`ingest_admissions`, with the accepted terms version). Unset: no new self-serve admissions (existing admissions stay valid). |
+| `SOLACE_INGEST_WORKSPACES` | Operator allowlist: comma-separated workspace ids admitted without self-serve sign-up, or `*` for all. `none` or empty: none. |
+| `SOLACE_INGEST_BLOCKED` | Comma-separated workspace ids refused at once, whatever their admission (keys answer `INGEST_NOT_ENABLED`, sign-up is refused). |
+| `SOLACE_INGEST_*` limits | Override the provisional limits (see `src/lib/ingest/limits.ts`). |
+
+### Admission
+
+A workspace may create keys and ingest when ingestion is enabled, it is not blocked, and it is either on
+the operator allowlist or self-admitted. Self-serve admission (`src/lib/ingest/admission.ts`,
+`joinSdkAction`) is bounded:
+
+| Limit | Default | Enforced |
+|---|---|---|
+| Sign-ups per client per hour | 5 (50 when clients cannot be told apart) | in memory, per instance |
+| Sign-ups per UTC day, whole service (`SOLACE_INGEST_DAILY_ADMISSIONS`) | 25 | durable counter (`ingest_admission_usage`) that survives workspace deletion |
+| Admitted workspaces at once (`SOLACE_INGEST_MAX_WORKSPACES`) | 100 | durable, checked with the daily cap in one transaction serialised across the service |
+| Bot check | Cloudflare Turnstile, when `NEXT_PUBLIC_TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY` are set | per sign-up |
+
+Admission grants nothing else: keys stay write-only and scoped to their workspace, and every quota,
+storage ceiling and redaction pass below applies. An admission is deleted with its workspace (expiry after
+30 days without a visit, or deletion in Settings).
 | `SOLACE_INGEST_*` limits | Override the provisional limits (see `src/lib/ingest/limits.ts`). |
 
 ## Authentication: ingestion keys
@@ -148,7 +170,7 @@ Same shape as the rest of the API: `{ "error": { "code", "message", "retryAfterS
 | `UNSUPPORTED_MEDIA_TYPE` | 415 | no | Not `application/json`. |
 | `PAYLOAD_TOO_LARGE` | 413 | no | Body over 512,000 bytes. Send smaller batches. |
 | `UNAUTHENTICATED` | 401 | no | Key missing, malformed, unknown or revoked, or its workspace expired. SDKs stop sending and count events as `auth`. |
-| `INGEST_NOT_ENABLED` | 403 | no | The key is valid but its workspace is not on the beta invite list. SDKs stop sending and count events as `disabled`. |
+| `INGEST_NOT_ENABLED` | 403 | no | The key is valid but its workspace is not admitted (no self-serve admission, not on the allowlist, or blocked). Enable ingestion on the workspace's SDK page. SDKs stop sending and count events as `disabled`. |
 | `INVALID_JSON` | 400 | no | Body is not JSON. |
 | `INVALID_ENVELOPE` | 400 | no | Envelope fails validation (wrong `schema`, missing `capture`, no events, ...). |
 | `TOO_MANY_EVENTS` | 400 | no | More than 200 events. |
@@ -250,8 +272,9 @@ Nothing is dropped silently:
 
 ## Quotas and retention
 
-All values are **provisional**, deliberately conservative for an invite-only beta of at most about
-10 workspaces, and configurable (`src/lib/ingest/limits.ts`; environment variable in brackets).
+All values are **provisional**, deliberately conservative (the storage and request ceilings are the
+owner-approved invite-only limits, kept unchanged for the public beta: more workspaces share the same
+service-wide capacity), and configurable (`src/lib/ingest/limits.ts`; environment variable in brackets).
 
 | Scope | Limit | Value | Enforced |
 |---|---|---|---|
@@ -269,6 +292,7 @@ All values are **provisional**, deliberately conservative for an invite-only bet
 | Per workspace | Requests per UTC day (`SOLACE_INGEST_WORKSPACE_DAILY_REQUESTS`) | 500 | durable atomic counter (`ingest_usage`); checked before the monthly budget |
 | Whole service | Authenticated requests per UTC month (`SOLACE_INGEST_GLOBAL_MONTHLY_REQUESTS`) | 30,000 (3% of Vercel Hobby's invocations; protects its 4 active CPU-hours) | durable atomic counter, counting requests within their workspace's daily quota; then `INGEST_PAUSED` |
 | Whole service | Events stored (`SOLACE_INGEST_GLOBAL_EVENTS`) | 25,000 (5 workspaces × 5,000) until Neon's storage limit is confirmed | count cached 60 s per instance; then `INGEST_PAUSED` |
+| Whole service | Bytes stored (`SOLACE_INGEST_GLOBAL_BYTES`) | 25,000,000 (5 workspaces × 5 MB), so open admission cannot raise stored bytes beyond the invite-only bound | sum cached 60 s per instance; then `INGEST_PAUSED` |
 | SDK | Flush interval (`SOLACE_INGEST_MIN_FLUSH_MS`) | at least 10 s, or 200 events | advertised in every response |
 | Retention | Raw events and run records (`SOLACE_INGEST_RETENTION_DAYS`) | 7 days after receipt | housekeeping |
 | Retention | SDK investigation reports (`SOLACE_SDK_REPORT_RETENTION_DAYS`) | 30 days after the report was first built | hidden at once, deleted by housekeeping |
@@ -415,12 +439,14 @@ bytes for five workspaces. The space this takes in the database (the `jsonb` enc
 overhead) and the space taken by investigation reports (kept 30 days) have **not been measured**; check
 the database size in the Neon console after the first beta week before raising any limit.
 
-**Before any real production ingestion:**
+**Still open for the public beta** (production ingestion was enabled on 2026-12-05 on the owner's
+explicit approval, with the ceilings above unchanged):
 
-1. confirm Neon's plan limits;
-2. decide whether the beta is non-commercial (Hobby) or moves to paid plans (needs approval);
-3. set the limits to fit;
-4. only then set `SOLACE_INGEST_ENABLED` and `SOLACE_INGEST_WORKSPACES` in production.
+1. confirm Neon's plan limits, and check the database size after the first week;
+2. decide whether the service stays on Vercel Hobby (non-commercial use) or moves to paid plans (needs approval);
+3. because more workspaces now share the same ceilings, one heavy workspace can bring the service to
+   `INGEST_PAUSED` for everyone until retention frees space or the month ends; raise the ceilings only
+   after 1 and 2.
 
 ## Data model
 

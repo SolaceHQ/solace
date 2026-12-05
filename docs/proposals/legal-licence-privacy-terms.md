@@ -1,8 +1,10 @@
 # Recommendation: licence, privacy policy and terms of service
 
-**Status: the licence is decided (section 1). The privacy policy and terms are still a
-recommendation: nothing has been published. This is a list of requirements found in the code, not
-legal advice; have a lawyer review the final texts.**
+**Status (2026-12-05): the licence is decided (section 1). A privacy policy and terms of use written
+from this inventory are published at https://www.solace.fast/privacy and https://www.solace.fast/terms
+(version 2026-12-05, `src/app/(site)/privacy` and `terms`), linked from the footer, the SDK sign-up and
+the docs. They have not been reviewed by a lawyer, and no operator legal entity, governing law or
+privacy contact address is named, because none has been decided. Those remain open.**
 
 ## 1. Licence
 

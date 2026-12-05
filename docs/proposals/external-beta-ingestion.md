@@ -1,7 +1,7 @@
 # Proposal: safely enabling SDK ingestion for external beta users
 
-**Status: recommendation. Production ingestion stays disabled. Every step below that changes
-Production needs the owner's explicit approval.**
+**Status (2026-12-05): production ingestion is enabled with self-serve admission, on the owner's
+explicit approval. The open items are listed in [docs/ingestion.md](../ingestion.md#capacity-and-limits).**
 
 ## Where things stand
 

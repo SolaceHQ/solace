@@ -1,7 +1,8 @@
 "use client";
 import { createContext, useActionState, useContext, useId, useState, type ReactNode } from "react";
 import { Copy, KeyRound } from "lucide-react";
-import { createKeyAction, rotateKeyAction, type KeyState } from "@/lib/ingest/actions";
+import Link from "next/link";
+import { createKeyAction, joinSdkAction, rotateKeyAction, type KeyState } from "@/lib/ingest/actions";
 import { PendingButton } from "./forms";
 
 /** The new key, shown once with a copy button. It is not stored anywhere readable. */
@@ -82,6 +83,28 @@ export function RotateKeyForm({ keyId }: { keyId: string }) {
     <form action={action}>
       <input type="hidden" name="keyId" value={keyId} />
       <PendingButton variant="secondary" pendingLabel="Rotating…">Rotate</PendingButton>
+    </form>
+  );
+}
+
+/** Self-serve sign-up: creates the workspace if needed and enables SDK ingestion for it. */
+export function JoinSdkForm({ hasWorkspace, turnstileSiteKey }: { hasWorkspace: boolean; turnstileSiteKey: string | null }) {
+  const [state, action] = useActionState(joinSdkAction, {});
+  const id = useId();
+  return (
+    <form action={action} data-testid="join-sdk-form" className="mt-3">
+      <label htmlFor={id} className="flex items-start gap-2.5 text-[14px] text-ink-2">
+        <input id={id} type="checkbox" name="accept" required className="mt-1 size-4 shrink-0 accent-[var(--color-accent,currentColor)]" />
+        <span>
+          I accept the <Link href="/terms" className="font-medium text-accent-text hover:underline" target="_blank">terms</Link> and the{" "}
+          <Link href="/privacy" className="font-medium text-accent-text hover:underline" target="_blank">privacy policy</Link>, including what the SDK sends and how long
+          Solace keeps it.
+        </span>
+      </label>
+      {/* Cloudflare Turnstile, only when configured: the widget adds the cf-turnstile-response field. */}
+      {turnstileSiteKey && <div className="cf-turnstile mt-3" data-sitekey={turnstileSiteKey} />}
+      <PendingButton pendingLabel="Enabling…" className="mt-3">{hasWorkspace ? "Enable SDK ingestion" : "Create a workspace and enable SDK ingestion"}</PendingButton>
+      {state.error && <p role="alert" className="mt-2 text-[13px] text-danger" data-testid="join-error">{state.error}</p>}
     </form>
   );
 }

@@ -2,7 +2,9 @@ import type { Metadata } from "next";
 import { NETWORKS } from "@/config/chains";
 import { RPC_ENDPOINTS } from "@/config/rpc.server";
 import { PageHeader } from "@/components/layout/PageHeader";
+import Link from "next/link";
 import { Panel } from "@/components/ui/primitives";
+import { SDK_INSTALL_COMMAND, TUTORIAL_URL } from "@/lib/ingest/sdkRelease";
 
 export const metadata: Metadata = { title: "Docs & methodology" };
 
@@ -20,6 +22,28 @@ export default function DocsPage() {
     <>
       <PageHeader eyebrow="Docs" title="Docs & methodology" description="How Solace reconstructs activity, what it can and cannot see, and how to read its output." />
       <div className="grid max-w-4xl gap-5">
+        <Panel title="Python SDK (experimental beta)" id="sdk">
+          <P>
+            Instrument your own Python agent and investigate its runs in Solace. The SDK records each run&apos;s tool calls (name, kind, timing, status, and, only
+            if you opt in, inputs, outputs and error messages, redacted before they are sent) and sends them in batches to your workspace.
+          </P>
+          <H>Get started</H>
+          <ol className="mt-1.5 list-decimal space-y-1 pl-5 text-[13.5px] text-ink-2">
+            <li>Open the <Link href="/app/sdk" className="font-medium text-accent-text hover:underline">SDK page</Link>, accept the terms and privacy policy, and create an ingestion key. No account is needed.</li>
+            <li>Install the SDK (Python 3.9+, needs Git): <code className="break-all font-mono text-[12.5px]">{SDK_INSTALL_COMMAND}</code></li>
+            <li>Set <code className="font-mono text-[12.5px]">SOLACE_INGEST_KEY</code> and <code className="font-mono text-[12.5px]">SOLACE_ENDPOINT=https://www.solace.fast</code>, then add <code className="font-mono text-[12.5px]">solace.init()</code>, <code className="font-mono text-[12.5px]">@solace.tool</code> and <code className="font-mono text-[12.5px]">solace.run()</code>.</li>
+          </ol>
+          <P>
+            Step by step, with a runnable example agent and Windows instructions:{" "}
+            <a href={TUTORIAL_URL} target="_blank" rel="noopener noreferrer" className="font-medium text-accent-text hover:underline">the Python SDK tutorial</a>.
+          </P>
+          <H>Limits</H>
+          <P>
+            Ingestion keys are write-only and scoped to one workspace. Each workspace has a daily request quota and a storage limit; raw events are deleted after 7
+            days and SDK reports after 30 days. The service has overall capacity limits and may pause ingestion when they are reached. The SDK is not on PyPI yet.
+            See the <Link href="/privacy" className="font-medium text-accent-text hover:underline">privacy policy</Link> for exactly what is collected.
+          </P>
+        </Panel>
         <Panel title="Agent investigations" id="agents">
           <P>
             Solace reconstructs an AI agent&apos;s execution from the agent framework&apos;s own event records. The first integration is OpenHands Cloud
@@ -127,7 +151,9 @@ export default function DocsPage() {
           </ul>
         </Panel>
         <Panel title="Privacy">
-          <P>Solace has no accounts. On-chain saved investigations, notes and history are stored only in your browser. Agent workspaces are anonymous and tied to your browser by a cookie; see the agent investigations section. Lookups are proxied through the Solace server to the RPC and are not logged with identifiers.</P>
+          <P>Solace has no accounts. On-chain saved investigations, notes and history are stored only in your browser. Agent workspaces are anonymous and tied to your browser by a cookie; see the agent investigations section. Lookups are proxied through the Solace server to the RPC and are not logged with identifiers. The full{" "}
+            <Link href="/privacy" className="font-medium text-accent-text hover:underline">privacy policy</Link> and{" "}
+            <Link href="/terms" className="font-medium text-accent-text hover:underline">terms of use</Link> describe what is collected and how it is handled.</P>
         </Panel>
       </div>
     </>

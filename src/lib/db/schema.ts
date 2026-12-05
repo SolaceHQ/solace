@@ -180,4 +180,17 @@ export const SCHEMA: string[] = [
     used_by TEXT
   )`,
   `CREATE INDEX IF NOT EXISTS workspace_transfers_workspace ON workspace_transfers(workspace_id, kind)`,
+
+  // ---- Self-serve SDK admission (lib/ingest/admission.ts). Additive: older code ignores these tables.
+  // An admission is deleted with its workspace; the daily counter survives deletion.
+  `CREATE TABLE IF NOT EXISTS ingest_admissions (
+    workspace_id TEXT PRIMARY KEY REFERENCES workspaces(id) ON DELETE CASCADE,
+    via TEXT NOT NULL,
+    terms_version TEXT,
+    admitted_at TIMESTAMPTZ NOT NULL DEFAULT now()
+  )`,
+  `CREATE TABLE IF NOT EXISTS ingest_admission_usage (
+    day DATE PRIMARY KEY,
+    admissions INTEGER NOT NULL DEFAULT 0
+  )`,
 ];

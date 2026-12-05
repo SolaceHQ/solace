@@ -12,7 +12,7 @@ import { ingestLimits } from "@/lib/ingest/limits";
  */
 
 // ---------------- activity ----------------
-export type ActivityKind = "agent-connected" | "agent-verified" | "agent-failed" | "agent-removed" | "investigation-created" | "investigation-failed" | "ingest-key-created" | "ingest-key-revoked" | "browser-attached" | "browser-revoked" | "transfer-created";
+export type ActivityKind = "agent-connected" | "agent-verified" | "agent-failed" | "agent-removed" | "investigation-created" | "investigation-failed" | "ingest-key-created" | "ingest-key-revoked" | "ingest-admitted" | "browser-attached" | "browser-revoked" | "transfer-created";
 export interface Activity {
   id: string;
   kind: ActivityKind;

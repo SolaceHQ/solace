@@ -4,7 +4,8 @@ import { db, lockFor } from "@/lib/db";
 import { defer } from "@/lib/server/defer";
 import { throttle } from "@/lib/security/throttle";
 import { clientKeyFrom } from "@/lib/server/rateLimit";
-import { authenticateKey, ingestEnabled, workspaceInvited } from "./keys";
+import { authenticateKey } from "./keys";
+import { ingestEnabled, workspaceAdmitted } from "./admission";
 import { buildDueRuns } from "./runs";
 import { ingestLimits } from "./limits";
 import { maybeRunHousekeeping } from "./retention";
@@ -25,7 +26,7 @@ import {
  * POST /api/v1/ingest (solace.ingest.v1). See docs/ingestion.md for the contract.
  *
  * Order of checks: feature flag, per-client request limit, media type, size, per-client failed-auth
- * limit, key, beta allowlist, burst limit, global monthly cap, global storage ceiling, workspace daily
+ * limit, key, workspace admission, burst limit, global monthly cap, global storage ceiling, workspace daily
  * quota, body depth, envelope; then each event on its own (validation, size, timestamp, capture
  * enforcement and redaction, idempotency, run state, quotas). Every refusal has a code; nothing is
  * dropped silently. Ingestion never extends a workspace's expiry: only its browser does.
@@ -45,7 +46,7 @@ const secondsToNextDay = (t = new Date()) => (Date.UTC(t.getUTCFullYear(), t.get
 const secondsToNextMonth = (t = new Date()) => (Date.UTC(t.getUTCFullYear(), t.getUTCMonth() + 1, 1) - t.getTime()) / 1000;
 
 // Per-instance cache of the global stored-event count.
-const g = globalThis as unknown as { __solaceIngest?: { globalEvents: { n: number; at: number } | null } };
+const g = globalThis as unknown as { __solaceIngest?: { globalEvents: { n: number; bytes: number; at: number } | null } };
 const state = () => (g.__solaceIngest ??= { globalEvents: null });
 export function resetIngestStateForTests() {
   g.__solaceIngest = undefined;
@@ -77,12 +78,12 @@ function recordAuthFailure(key: string) {
   if (authFailures.size > 10_000) for (const [k, v] of authFailures) if (!v.some((t) => Date.now() - t < 600_000)) authFailures.delete(k);
 }
 
-async function globalStoredEvents(): Promise<number> {
+async function globalStored(): Promise<{ n: number; bytes: number }> {
   const s = state();
-  if (s.globalEvents && Date.now() - s.globalEvents.at < 60_000) return s.globalEvents.n;
-  const [r] = await (await db()).query<{ n: string | number }>("SELECT count(*) AS n FROM ingest_events");
-  s.globalEvents = { n: Number(r.n), at: Date.now() };
-  return s.globalEvents.n;
+  if (s.globalEvents && Date.now() - s.globalEvents.at < 60_000) return s.globalEvents;
+  const [r] = await (await db()).query<{ n: string | number; b: string | number | null }>("SELECT count(*) AS n, COALESCE(sum(bytes), 0) AS b FROM ingest_events");
+  s.globalEvents = { n: Number(r.n), bytes: Number(r.b ?? 0), at: Date.now() };
+  return s.globalEvents;
 }
 
 async function noteRejection(keyId: string, code: string) {
@@ -129,7 +130,8 @@ export async function handleIngest(req: Request): Promise<Response> {
     return fail("UNAUTHENTICATED", "Missing, invalid or revoked ingestion key, or its workspace no longer exists.");
   }
   const { keyId, workspaceId } = principal;
-  if (!workspaceInvited(workspaceId)) return fail("INGEST_NOT_ENABLED", "SDK ingestion is an invite-only beta and is not enabled for this workspace.");
+  if (!(await workspaceAdmitted(workspaceId)))
+    return fail("INGEST_NOT_ENABLED", "SDK ingestion is not enabled for this workspace. Enable it on the workspace's SDK page.");
 
   const burst = throttle(`ingest:${keyId}`, lim.keyRequestsPerMinute, 60_000);
   if (!burst.ok) {
@@ -157,7 +159,8 @@ export async function handleIngest(req: Request): Promise<Response> {
     await noteRejection(keyId, "INGEST_PAUSED");
     return fail("INGEST_PAUSED", "SDK ingestion is paused: the service's monthly capacity is used up.", Math.min(secondsToNextMonth(), 86_400));
   }
-  if ((await globalStoredEvents()) >= lim.globalMaxEvents) {
+  const stored = await globalStored();
+  if (stored.n >= lim.globalMaxEvents || stored.bytes >= lim.globalMaxBytes) {
     await noteRejection(keyId, "INGEST_PAUSED");
     return fail("INGEST_PAUSED", "SDK ingestion is paused: the service's storage capacity is used up.", 3_600);
   }
@@ -394,7 +397,10 @@ export async function handleIngest(req: Request): Promise<Response> {
   }
   const { stored: stored_, duplicates, endedNow } = outcome;
   const ge = state().globalEvents;
-  if (ge) ge.n += stored_.length;
+  if (ge) {
+    ge.n += stored_.length;
+    ge.bytes += stored_.reduce((t, c) => t + c.bytes, 0);
+  }
 
   // 7. After the response: build investigations for ended runs, and housekeeping. Neither is needed for
   // the response, and neither is the only path to its result (see buildPendingRuns, retention.ts).

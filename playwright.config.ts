@@ -7,10 +7,12 @@ import { defineConfig, devices } from "@playwright/test";
  *
  * Two servers run from the same build:
  *  - PORT, with the SDK beta enabled (e2e/sdk.spec.ts and everything else);
- *  - FLAG_OFF_PORT, configured like production: SOLACE_INGEST_ENABLED unset (e2e/flag-off.spec.ts).
+ *  - FLAG_OFF_PORT, with SOLACE_INGEST_ENABLED unset (e2e/flag-off.spec.ts);
+ *  - OPEN_PORT, configured like production: ingestion on, self-serve admission open, no allowlist (e2e/open-admission.spec.ts).
  */
 const PORT = 3200;
 const FLAG_OFF_PORT = 3201;
+const OPEN_PORT = 3202;
 const RPC = Number(process.env.MOCK_RPC_PORT) || 8545;
 
 const SERVER_ENV = {
@@ -40,9 +42,10 @@ export default defineConfig({
   reporter: [["list"]],
   use: { baseURL: `http://127.0.0.1:${PORT}`, trace: "off" },
   projects: [
-    { name: "desktop", use: { viewport: { width: 1440, height: 900 } }, testIgnore: /mobile\.spec|flag-off\.spec/ },
+    { name: "desktop", use: { viewport: { width: 1440, height: 900 } }, testIgnore: /mobile\.spec|flag-off\.spec|open-admission\.spec/ },
     { name: "mobile", use: { ...devices["iPhone 13"], browserName: "chromium" }, testMatch: /mobile\.spec/ },
     { name: "flag-off", use: { viewport: { width: 1440, height: 900 }, baseURL: `http://127.0.0.1:${FLAG_OFF_PORT}` }, testMatch: /flag-off\.spec/ },
+    { name: "open-admission", use: { viewport: { width: 1440, height: 900 }, baseURL: `http://127.0.0.1:${OPEN_PORT}` }, testMatch: /open-admission\.spec/ },
   ],
   webServer: [
     {
@@ -64,8 +67,16 @@ export default defineConfig({
       url: `http://127.0.0.1:${FLAG_OFF_PORT}/pricing`,
       reuseExistingServer: false,
       timeout: 120_000,
-      // As in production: no SOLACE_INGEST_* variables at all.
+      // Ingestion off: no SOLACE_INGEST_* variables at all.
       env: { ...SERVER_ENV, SOLACE_INGEST_ENABLED: "", SOLACE_INGEST_WORKSPACES: "" },
+    },
+    {
+      command: `npx next start -p ${OPEN_PORT} -H 127.0.0.1`,
+      url: `http://127.0.0.1:${OPEN_PORT}/pricing`,
+      reuseExistingServer: false,
+      timeout: 120_000,
+      // As in production: ingestion on, self-serve admission open, nobody on the operator allowlist.
+      env: { ...SERVER_ENV, SOLACE_INGEST_ENABLED: "1", SOLACE_INGEST_ADMISSION: "open", SOLACE_INGEST_WORKSPACES: "none" },
     },
   ],
 });

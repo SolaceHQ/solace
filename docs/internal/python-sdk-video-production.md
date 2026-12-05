@@ -14,7 +14,7 @@ private storage if the team prefers to keep production notes out of the reposito
   - "Why did my agent fail? Tracing tool calls, errors and retries with Solace"
 - **Thumbnail text:** large, "WHY DID MY AGENT FAIL?"; small, "Python SDK · 7 min". Visual: the
   investigation's red `book_hotel Failed` row next to the green "Retry of #0" badge.
-- **Required:** the badge "Experimental · invite-only beta", on the thumbnail or in the first 5 seconds.
+- **Required:** the badge "Experimental · beta", on the thumbnail or in the first 5 seconds. (Until 2026-12-05 this read "invite-only beta"; recordings made before then say so.)
 
 | Section | Target | Script estimate |
 | --- | --- | --- |

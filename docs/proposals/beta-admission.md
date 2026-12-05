@@ -1,6 +1,8 @@
 # Proposal: database-backed admission to the SDK beta
 
-**Status: recommendation. Nothing here is implemented. Implementing it needs the owner's approval.**
+**Status (2026-12-05): superseded. Database-backed, self-serve admission is implemented
+(`src/lib/ingest/admission.ts`, see [docs/ingestion.md](../ingestion.md#admission)) and enabled in
+production on the owner's instruction.**
 
 ## The problem today
 

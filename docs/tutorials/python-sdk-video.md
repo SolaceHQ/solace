@@ -5,8 +5,9 @@ follow along. The written, step-by-step version, with Windows commands throughou
 [python-sdk.md](python-sdk.md). The example project is
 [`sdk/python/examples/trip_planner`](../../sdk/python/examples/trip_planner).
 
-The SDK is an **experimental, invite-only beta**: see
-[What is not publicly available yet](python-sdk.md#what-is-not-publicly-available-yet).
+The video was recorded during the invite-only beta, so its on-screen text and narration say
+"invite-only". Since 2026-12-05 the SDK is an **experimental public beta** with self-serve sign-up on
+www.solace.fast: see [What is not publicly available yet](python-sdk.md#what-is-not-publicly-available-yet).
 
 **Chapters:** 0:00 Introduction · 0:40 Setup · 1:55 Integration · 4:00 Execution · 4:55 Investigation ·
 6:40 Next steps

@@ -17,21 +17,22 @@ You need:
   (Windows). On Windows, if `python` is not found, use `py` instead.
 - **Git**, installed and on your `PATH`. pip uses it to fetch the SDK from GitHub. Check with
   `git --version`. If it is missing, install it from https://git-scm.com/downloads.
-- **A Solace workspace in the SDK beta**, and the URL of the Solace deployment your invitation names.
-  See [step 4](#4-get-access-and-an-ingestion-key).
+- **A Solace workspace with SDK ingestion enabled.** It takes one click on https://www.solace.fast/app/sdk,
+  no account needed. See [step 4](#4-get-access-and-an-ingestion-key).
 
-The SDK and the example agent are licensed under Apache-2.0 ([`sdk/python/LICENSE`](../../sdk/python/LICENSE)).
+By enabling SDK ingestion you accept Solace's [terms](https://www.solace.fast/terms) and
+[privacy policy](https://www.solace.fast/privacy). The SDK and the example agent are licensed under Apache-2.0 ([`sdk/python/LICENSE`](../../sdk/python/LICENSE)).
 
 ## What is not publicly available yet
 
-The SDK is an **experimental, invite-only beta**:
+The SDK is an **experimental public beta**:
 
 | Item | Status |
 | --- | --- |
 | `pip install solace-sdk` from PyPI | **Not available.** Install from GitHub ([step 3](#3-install-the-sdk)). |
-| SDK release tag `sdk-v0.1.0rc2` | **Proposed, not created yet.** The install and download commands below need it. |
-| Ingestion keys | **Invite-only.** The SDK page offers keys only for workspaces admitted to the beta, on a deployment where SDK ingestion is enabled. |
-| SDK ingestion on the public site (www.solace.fast) | **Not enabled yet.** Sending events there returns `404 INGEST_DISABLED`. |
+| SDK release tag `sdk-v0.1.0rc2` | **Available.** Tagged and verified on 2026-12-05; the install and download commands below use it. |
+| Ingestion keys | **Self-serve.** On the SDK page, accept the terms and enable SDK ingestion for your workspace, then create a key. Sign-ups are capped per day and in total; if they are full, the page says so. |
+| SDK ingestion on the public site (www.solace.fast) | **Enabled** (since 2026-12-05). Quotas and service-wide capacity limits apply; see [docs/ingestion.md](../ingestion.md#quotas-and-retention). |
 | Framework integrations (LangChain and others) | **None.** The SDK works with any Python code; you add the calls yourself. |
 | Windows and macOS | **Not yet tested on those platforms.** This guide was run on Linux. The PowerShell and macOS commands follow each platform's documented behaviour; if one fails for you, see [Troubleshooting](#troubleshooting) and tell the Solace team. |
 
@@ -115,12 +116,12 @@ pip install "solace-sdk @ git+https://github.com/SolaceHQ/solace.git@sdk-v0.1.0r
 
 Solace has no accounts. Your data lives in an **anonymous workspace** tied to your browser by a cookie.
 
-1. Open the Solace deployment named in your beta invitation, then open the **SDK** tab. It is marked
-   *Experimental · Invite-only*.
-2. If you have no workspace yet, click **Start a workspace**. The page shows the workspace ID. Send
-   that ID to the Solace team through the channel in your invitation, and wait until it is admitted.
-3. Once your workspace is admitted, the page shows **Ingestion keys**. Enter a name (for example
-   `trip-planner`) and click **Create key**.
+1. Open https://www.solace.fast/app/sdk (the **SDK** tab of the workspace). It is marked
+   *Experimental · Public beta*.
+2. Tick the box to accept the terms and the privacy policy, and click **Create a workspace and enable
+   SDK ingestion** (or **Enable SDK ingestion** if this browser already has a workspace).
+3. The page now shows **Ingestion keys**. Enter a name (for example `trip-planner`) and click
+   **Create key**.
 4. Copy the key now. It starts with `solace_ik_` and is **shown only once**. A workspace can have at
    most 3 active keys.
 
@@ -145,14 +146,14 @@ macOS and Linux:
 
 ```bash
 export SOLACE_INGEST_KEY=solace_ik_...
-export SOLACE_ENDPOINT=https://<your Solace deployment>
+export SOLACE_ENDPOINT=https://www.solace.fast
 ```
 
 Windows PowerShell:
 
 ```powershell
 $env:SOLACE_INGEST_KEY = "solace_ik_..."
-$env:SOLACE_ENDPOINT = "https://<your Solace deployment>"
+$env:SOLACE_ENDPOINT = "https://www.solace.fast"
 ```
 
 These last for the current terminal window. On macOS and Linux you can keep them in a `.env` file
@@ -361,13 +362,14 @@ the [SDK README](../../sdk/python/README.md#limits-provisional).
 | --- | --- |
 | `solace: no ingestion key (set SOLACE_INGEST_KEY or pass api_key). The SDK is disabled; nothing will be sent.` | `SOLACE_INGEST_KEY` is not set in this terminal. Your agent still runs normally; the example exits 1. Set it ([step 5](#5-configure)) in the same window you run the agent from. |
 | `solace: 401 UNAUTHENTICATED: The ingestion key was refused: it is missing, mistyped or revoked, or its workspace no longer exists.` and `"dropped": 12` | The key is wrong or revoked, or its workspace was deleted. Create a new key on the SDK page. Sending stops for the rest of the process. |
-| `disabled: 404 INGEST_DISABLED SDK ingestion is not enabled on the Solace deployment at …` | `SOLACE_ENDPOINT` points to a deployment without the SDK beta, such as www.solace.fast today. Use the URL shown in the SDK page's Quickstart. |
+| `disabled: 404 INGEST_DISABLED SDK ingestion is not enabled on the Solace deployment at …` | `SOLACE_ENDPOINT` points to a deployment where SDK ingestion is turned off. Use `https://www.solace.fast`, the URL shown in the SDK page's Quickstart. |
+| `solace: 403 INGEST_NOT_ENABLED: The key is valid, but its workspace is not in the invite-only SDK beta yet.` | The workspace has not enabled SDK ingestion (SDK 0.1.0rc2 still describes this as the invite-only beta). Open the SDK page in the workspace's browser and click **Enable SDK ingestion**. |
 | `429 QUOTA_EXCEEDED` or `503 INGEST_PAUSED` in `last_error` | The workspace's daily quota or the beta's shared capacity is used up. Events sent meanwhile are dropped as `quota`. Wait and try again later. |
 | `"pending"` above 0 after `flush` | The endpoint is slow or unreachable. Check the URL and your network, or raise the flush timeout. |
 | The run appears with no inputs or outputs | Capture is off by default. Pass `capture={"inputs", "outputs", "errors"}` to `init`. |
 | A retry is not linked to the failed call | The retry used different arguments and the call has no `target`. See [step 6](#6-how-the-agent-is-instrumented). |
 | `pip` fails with `Cannot find command 'git'` or similar | Git is not installed or not on your `PATH`. Install it, open a new terminal and try again. |
-| `pip` fails with `pathspec 'sdk-v0.1.0rc2' did not match any file(s) known to git` | The release tag does not exist yet (see [What is not publicly available yet](#what-is-not-publicly-available-yet)). |
+| `pip` fails with `pathspec 'sdk-v0.1.0rc2' did not match any file(s) known to git` | Check the command for typos: the tag is `sdk-v0.1.0rc2`. |
 | `python3: command not found` (Windows) | Use `python` or `py` on Windows. |
 | PowerShell: "running scripts is disabled on this system" | Run `Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass` in that window, then activate again. |
 | You lost access to the workspace after clearing cookies | Use your recovery code in **Attach this browser** (`/app/recover`). Without one, the workspace cannot be recovered: start a new one and ask for it to be admitted. |

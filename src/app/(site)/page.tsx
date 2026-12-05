@@ -5,6 +5,7 @@ import { INTEGRATIONS, STATUS_LABEL, type IntegrationStatus } from "@/config/int
 import { CONTRACT_ADDRESS, officialXUrl } from "@/config/site";
 import { ContractAddress } from "@/components/site/ContractAddress";
 import { cx } from "@/components/ui/cx";
+import { SDK_INSTALL_COMMAND, TUTORIAL_URL } from "@/lib/ingest/sdkRelease";
 
 const CAPABILITIES = [
   { icon: Activity, title: "Execution tracing", body: "Reconstruct each run as an ordered timeline of tool calls, inputs, outputs and durations, read from your agent's own event log." },
@@ -49,6 +50,13 @@ export default function LandingPage() {
               </a>
             )}
           </div>
+          <p className="mt-5 text-[14px] text-ink-2">
+            Building your own agent?{" "}
+            <Link href="/#sdk" className="font-medium text-accent-text hover:underline" data-testid="hero-sdk-link">
+              Instrument it with the Python SDK
+            </Link>
+            .
+          </p>
           <ContractAddress address={CONTRACT_ADDRESS} />
         </div>
         <ExecutionPreview steps={EXAMPLE_STEPS} subtitle="Execution trace" status={{ label: "Completed", tone: "ok" }} example />
@@ -66,6 +74,47 @@ export default function LandingPage() {
               </div>
             ))}
           </div>
+        </div>
+      </section>
+
+      <section id="sdk" className="border-t border-line" data-testid="sdk-section">
+        <div className="mx-auto grid max-w-[1240px] gap-10 px-4 py-16 sm:px-6 lg:grid-cols-[1fr_1.1fr] lg:items-center lg:px-8 lg:py-20">
+          <div>
+            <p className="text-[12.5px] font-medium uppercase tracking-wide text-ink-3">Python SDK · experimental beta</p>
+            <h2 className="mt-2 text-[30px] font-semibold leading-tight tracking-[-0.03em] text-ink sm:text-[36px]">Instrument any Python agent.</h2>
+            <p className="mt-3 max-w-[560px] text-[15px] leading-relaxed text-ink-2">
+              Three additions send your agent&apos;s runs to Solace: <code className="font-mono text-[13.5px]">init()</code>, a decorator on your tools, and{" "}
+              <code className="font-mono text-[13.5px]">solace.run()</code> around each run. Every failed run becomes an investigation with a timeline, findings and a
+              probable root cause. No dependencies beyond the standard library; by default only structure is sent, never inputs or outputs.
+            </p>
+            <ol className="mt-5 space-y-2 text-[14px] text-ink-2">
+              <li><b className="text-ink">1.</b> Open the SDK page, accept the terms, and create a write-only ingestion key. No account needed.</li>
+              <li><b className="text-ink">2.</b> Install the SDK and set <code className="font-mono text-[13px]">SOLACE_INGEST_KEY</code> and <code className="font-mono text-[13px]">SOLACE_ENDPOINT</code>.</li>
+              <li><b className="text-ink">3.</b> Run your agent, then open the run in Solace.</li>
+            </ol>
+            <div className="mt-7 flex flex-col gap-3 min-[420px]:flex-row">
+              <Link href="/app/sdk" className="inline-flex h-12 items-center justify-center gap-2 rounded-md bg-accent px-6 text-[15px] font-medium text-white hover:bg-accent-hover">
+                Get an ingestion key <ArrowRight className="size-4" strokeWidth={2} aria-hidden />
+              </Link>
+              <a href={TUTORIAL_URL} target="_blank" rel="noopener noreferrer" className="inline-flex h-12 items-center justify-center rounded-md border border-line-strong px-6 text-[15px] font-medium text-ink hover:bg-surface-2">
+                Read the tutorial
+              </a>
+            </div>
+          </div>
+          <pre className="overflow-x-auto rounded-xl border border-line bg-surface-2 p-5 font-mono text-[12.5px] leading-relaxed text-ink">{`${SDK_INSTALL_COMMAND}
+
+import solace_sdk as solace
+
+solace.init(agent="trip-planner")
+
+@solace.tool(kind="http")
+def book_hotel(hotel: str) -> dict:
+    ...
+
+with solace.run("plan a weekend in Lisbon"):
+    book_hotel("Casa Azul")
+
+solace.flush()`}</pre>
         </div>
       </section>
 
@@ -99,11 +148,16 @@ export default function LandingPage() {
         <div className="mx-auto flex max-w-[1240px] flex-col items-start gap-6 px-4 py-16 sm:px-6 lg:flex-row lg:items-center lg:justify-between lg:px-8">
           <div>
             <h2 className="text-[26px] font-semibold tracking-[-0.03em] text-ink">Connect your first agent.</h2>
-            <p className="mt-2 text-[15px] text-ink-2">No account needed: open the workspace, connect OpenHands Cloud with an API key, and investigate a real execution.</p>
+            <p className="mt-2 text-[15px] text-ink-2">No account needed: instrument a Python agent with the SDK, or connect OpenHands Cloud with an API key, and investigate a real execution.</p>
           </div>
-          <Link href="/app/connect" className="inline-flex h-12 items-center gap-2 rounded-md bg-accent px-6 text-[15px] font-medium text-white hover:bg-accent-hover">
-            Get started <ArrowRight className="size-4" strokeWidth={2} aria-hidden />
-          </Link>
+          <div className="flex flex-col gap-3 min-[420px]:flex-row">
+            <Link href="/app/sdk" className="inline-flex h-12 items-center gap-2 rounded-md bg-accent px-6 text-[15px] font-medium text-white hover:bg-accent-hover">
+              Start with the Python SDK <ArrowRight className="size-4" strokeWidth={2} aria-hidden />
+            </Link>
+            <Link href="/app/connect" className="inline-flex h-12 items-center gap-2 rounded-md border border-line-strong px-6 text-[15px] font-medium text-ink hover:bg-surface-2">
+              Connect OpenHands Cloud
+            </Link>
+          </div>
         </div>
       </section>
     </>

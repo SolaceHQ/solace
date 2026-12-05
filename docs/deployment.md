@@ -102,12 +102,9 @@ with the flag unset:
   the old release only knows the first browser's cookie.
 - A first browser that was revoked stays revoked: its hash is retired.
 
-**Before ingestion is ever enabled** (separate approval):
-
-- confirm Neon's plan limits;
-- decide whether the Hobby plan's non-commercial terms fit;
-- review the provisional limits;
-- then set `SOLACE_INGEST_ENABLED=1` and `SOLACE_INGEST_WORKSPACES` (the invited workspace ids).
+**Ingestion was enabled in production on 2026-12-05** with the owner's explicit approval, and opened to
+self-serve sign-up the same day. Still open: confirm Neon's plan limits, decide whether the Hobby
+plan's non-commercial terms fit, and review the provisional limits before raising any of them.
 
 ## Production environment variables
 
@@ -137,18 +134,24 @@ Step A, with the hardened build (ingestion stays **off**):
 | --- | --- | --- |
 | `SOLACE_CLIENT_IP_HEADER` | `x-vercel-forwarded-for` | Production, Preview |
 
-Step B, only when the owner approves enabling the beta (then redeploy; variables apply to new deployments):
+Step B (applied 2026-12-05 on the owner's approval; variables apply to new deployments, so redeploy
+after any change):
 
 | Variable | Value | Environments |
 | --- | --- | --- |
 | `SOLACE_INGEST_ENABLED` | `1` | Production |
-| `SOLACE_INGEST_WORKSPACES` | 3 to 5 comma-separated workspace ids (`ws_...`); never `*` | Production |
+| `SOLACE_INGEST_ADMISSION` | `open`: self-serve sign-up from the SDK page, within the admission caps in [ingestion.md](ingestion.md#admission) | Production |
+| `SOLACE_INGEST_WORKSPACES` | `none` (operator allowlist; add `ws_...` ids to admit without sign-up); never `*` | Production |
+| `SOLACE_INGEST_BLOCKED` | Optional: workspace ids to refuse at once | Production |
+| `SOLACE_INGEST_DAILY_ADMISSIONS`, `SOLACE_INGEST_MAX_WORKSPACES`, `SOLACE_INGEST_GLOBAL_BYTES` | `25`, `100`, `25000000` (optional, equal the defaults) | Production |
 | `SOLACE_INGEST_GLOBAL_MONTHLY_REQUESTS` | `30000` (optional, equals the default) | Production |
 | `SOLACE_INGEST_GLOBAL_EVENTS` | `25000` (optional, equals the default) | Production |
 | `SOLACE_INGEST_WORKSPACE_DAILY_REQUESTS` | `500` (optional, equals the default) | Production |
 | `SOLACE_INGEST_MAX_KEYS` | `3` (optional, equals the default) | Production |
 
-To turn the beta off: remove `SOLACE_INGEST_ENABLED` (or empty `SOLACE_INGEST_WORKSPACES`) and redeploy.
+To stop new sign-ups: remove `SOLACE_INGEST_ADMISSION` and redeploy (admitted workspaces keep working).
+To refuse one workspace: add it to `SOLACE_INGEST_BLOCKED` and redeploy. To turn ingestion off for
+everyone: remove `SOLACE_INGEST_ENABLED` and redeploy.
 
 Never set in Production: `SOLACE_ALLOW_LOCAL_AGENT_URL`, `SOLACE_DB`, `SOLACE_DB_DIR`,
 `SOLACE_RPC_RETRY_BASE_MS` (tests and local development only), `NODE_ENV` (Vercel sets it).

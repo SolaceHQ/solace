@@ -3,13 +3,15 @@ import Link from "next/link";
 import { headers } from "next/headers";
 import { Card, Empty, FormError, FormNotice, When, WsHeader, buttonClass } from "@/components/workspace/ui";
 import { PendingButton } from "@/components/workspace/forms";
-import { CreateKeyForm, KeyRotation, RotateKeyForm } from "@/components/workspace/SdkKeyForms";
+import { CreateKeyForm, JoinSdkForm, KeyRotation, RotateKeyForm } from "@/components/workspace/SdkKeyForms";
 import { currentWorkspace, WORKSPACE_DAYS } from "@/lib/workspace/identity";
-import { ingestEnabled, listKeys, workspaceInvited, type IngestKey } from "@/lib/ingest/keys";
+import { listKeys, type IngestKey } from "@/lib/ingest/keys";
+import { ingestEnabled, selfServeOpen, workspaceAdmitted } from "@/lib/ingest/admission";
 import { buildPendingRuns, listRuns, type RunSummary } from "@/lib/ingest/runs";
 import { investigateRunAction, revokeKeyAction, startWorkspaceAction } from "@/lib/ingest/actions";
 import { ingestLimits } from "@/lib/ingest/limits";
 import { SDK_INSTALL_COMMAND, TUTORIAL_URL } from "@/lib/ingest/sdkRelease";
+import { turnstileSiteKey } from "@/lib/security/turnstile";
 
 export const metadata: Metadata = { title: "Python SDK" };
 
@@ -19,8 +21,8 @@ const STATE: Record<RunSummary["state"], { text: string; tone: string }> = {
   "no-end-received": { text: "No end received", tone: "text-warn" },
 };
 
-function Beta() {
-  return <span className="ml-2 rounded border border-line-strong px-1.5 py-0.5 align-middle text-[11.5px] font-medium uppercase tracking-wide text-ink-3">Experimental · invite-only</span>;
+function Beta({ open }: { open: boolean }) {
+  return <span className="ml-2 rounded border border-line-strong px-1.5 py-0.5 align-middle text-[11.5px] font-medium uppercase tracking-wide text-ink-3">{open ? "Experimental · public beta" : "Experimental · invite-only"}</span>;
 }
 
 function KeyRow({ k }: { k: IngestKey }) {
@@ -61,7 +63,8 @@ export default async function SdkPage({ searchParams }: PageProps<"/app/sdk">) {
   const sp = await searchParams;
   const ws = await currentWorkspace();
   const enabled = ingestEnabled();
-  const invited = !!ws && workspaceInvited(ws.id);
+  const invited = !!ws && (await workspaceAdmitted(ws.id));
+  const open = selfServeOpen();
   // Reports whose post-ingest build was lost are built here (bounded), before the runs are listed.
   if (invited) await buildPendingRuns(ws.id, 3);
   const [keys, runs] = invited ? await Promise.all([listKeys(ws.id), listRuns(ws.id)]) : [[], []];
@@ -69,14 +72,16 @@ export default async function SdkPage({ searchParams }: PageProps<"/app/sdk">) {
   const host = h.get("x-forwarded-host") ?? h.get("host") ?? "www.solace.fast";
   const origin = `${/^(localhost|127\.0\.0\.1)(:\d+)?$/.test(host) ? "http" : "https"}://${host}`;
   const lim = ingestLimits();
+  const turnstile = turnstileSiteKey();
 
   return (
     <>
       <WsHeader
-        title={<>Python SDK<Beta /></>}
+        title={<>Python SDK<Beta open={open} /></>}
         description="Instrument your own agent with the Solace SDK and investigate its runs here, alongside your OpenHands conversations."
       />
       <div className="grid max-w-4xl gap-6">
+        {sp.joined && invited && <FormNotice>SDK ingestion is enabled for this workspace. Create a key below to start sending runs.</FormNotice>}
         {sp.revoked && <FormNotice>The key was revoked. Requests with it are refused from now on.</FormNotice>}
         {sp.error === "workspace" && <FormError>A workspace could not be created right now. Try again later.</FormError>}
         {sp.error === "rate-limited" && <FormError>Too many investigations. Wait a few minutes and try again.</FormError>}
@@ -84,9 +89,20 @@ export default async function SdkPage({ searchParams }: PageProps<"/app/sdk">) {
         {!enabled ? (
           <Card title="Not enabled on this deployment">
             <p className="text-[14px] text-ink-2">
-              SDK ingestion is an experimental, invite-only beta and is not enabled here. OpenHands Cloud remains the supported way to investigate agents:
+              SDK ingestion is an experimental beta and is turned off here. OpenHands Cloud remains the supported way to investigate agents:
               {" "}<Link href="/app/connect" className="font-medium text-accent-text hover:underline">connect an agent</Link>.
             </p>
+          </Card>
+        ) : open && !invited ? (
+          <Card title="Get started with the Python SDK">
+            <p className="text-[14px] text-ink-2">
+              {ws ? "Enable SDK ingestion for this workspace" : "Create a free workspace for this browser"} to get an ingestion key. No account is needed: the workspace
+              lives in this browser (you can attach more browsers from Settings). Each workspace may store up to {lim.workspaceMaxEvents.toLocaleString("en-US")} events and send{" "}
+              {lim.workspaceDailyRequests} requests a day; raw events are kept {lim.retentionDays} days and reports {lim.reportRetentionDays} days.
+            </p>
+            {ws && <p className="mt-2 text-[12.5px] text-ink-3">Workspace <span className="font-mono" data-testid="workspace-id">{ws.id}</span></p>}
+            {turnstile && <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer nonce={h.get("x-nonce") ?? undefined} />}
+            <JoinSdkForm hasWorkspace={!!ws} turnstileSiteKey={turnstile} />
           </Card>
         ) : !ws ? (
           <Card title="Start a workspace">

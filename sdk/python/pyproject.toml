@@ -5,12 +5,13 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "solace-sdk"
 dynamic = ["version"]  # single source: src/solace_sdk/_version.py
-description = "Solace SDK for Python (experimental, invite-only beta): send your agent's runs to Solace for forensic investigation."
+description = "Solace SDK for Python (experimental beta): send your agent's runs to Solace for forensic investigation."
 readme = "README.md"
 # Apache-2.0 covers this SDK (sdk/python/) only, not the rest of the repository.
 license = "Apache-2.0"
 license-files = ["LICENSE"]
 requires-python = ">=3.9"
+authors = [{ name = "Solace" }]
 dependencies = []
 keywords = ["ai-agents", "observability", "forensics", "tracing", "solace"]
 classifiers = [
@@ -32,6 +33,10 @@ classifiers = [
 
 [project.urls]
 Homepage = "https://www.solace.fast"
+Documentation = "https://github.com/SolaceHQ/solace/blob/main/docs/tutorials/python-sdk.md"
+Source = "https://github.com/SolaceHQ/solace/tree/main/sdk/python"
+Changelog = "https://github.com/SolaceHQ/solace/blob/main/sdk/python/CHANGELOG.md"
+Issues = "https://github.com/SolaceHQ/solace/issues"
 
 [project.optional-dependencies]
 test = ["pytest>=8", "jsonschema>=4.21"]

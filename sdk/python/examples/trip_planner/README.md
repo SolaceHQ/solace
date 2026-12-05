@@ -14,9 +14,9 @@ The agent plans a weekend trip:
 Every external service is simulated, so you need no API key other than your Solace ingestion key, and
 every run behaves the same way.
 
-> **Availability.** The Solace SDK is an **experimental, invite-only beta**. It is not on PyPI, and
-> ingestion is not enabled on the public Solace site yet. To send events you need an ingestion key
-> and a Solace deployment where SDK ingestion is enabled for your workspace. See
+> **Availability.** The Solace SDK is an **experimental public beta**. It is not on PyPI yet. To send
+> events, get an ingestion key at https://www.solace.fast/app/sdk (accept the terms, enable SDK
+> ingestion for your workspace, create a key) and set `SOLACE_ENDPOINT=https://www.solace.fast`. See
 > [What is not publicly available yet](../../../../docs/tutorials/python-sdk.md#what-is-not-publicly-available-yet).
 
 You need Python 3.9 or newer and Git (pip uses Git to fetch the SDK).

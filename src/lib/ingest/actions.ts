@@ -4,9 +4,11 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { DatabaseNotConfigured } from "@/lib/db";
 import { throttle } from "@/lib/security/throttle";
-import { currentWorkspace, ensureWorkspace, WorkspaceLimit } from "@/lib/workspace/identity";
+import { TURNSTILE_FIELD, verifyTurnstile } from "@/lib/security/turnstile";
+import { clientKey, currentWorkspace, ensureWorkspace, WorkspaceLimit } from "@/lib/workspace/identity";
 import { logActivity, shortName } from "@/lib/workspace/service";
-import { createKey, ingestEnabled, KeyLimitReached, revokeKey, rotateKey, workspaceInvited } from "./keys";
+import { admitWorkspace, AdmissionRefused, ingestEnabled, selfServeOpen, workspaceAdmitted } from "./admission";
+import { createKey, KeyLimitReached, revokeKey, rotateKey } from "./keys";
 import { buildRunInvestigation } from "./runs";
 
 /**
@@ -39,9 +41,51 @@ export async function startWorkspaceAction(): Promise<void> {
   redirect("/app/sdk");
 }
 
+export interface JoinState {
+  error?: string;
+}
+
+const REFUSALS: Record<string, string> = {
+  closed: "Self-serve sign-up for SDK ingestion is not open right now.",
+  blocked: "SDK ingestion is not available for this workspace.",
+  "daily-limit": "Today's sign-ups for SDK ingestion are full. Try again tomorrow (UTC).",
+  capacity: "SDK ingestion has reached its current capacity. Try again later.",
+};
+
+/**
+ * Self-serve sign-up: start a workspace for this browser if it has none, and enable SDK ingestion for
+ * it. Requires accepting the terms and the privacy policy; the accepted terms version is recorded with
+ * the admission. Bounded per client (here) and per day and in total (admitWorkspace).
+ */
+export async function joinSdkAction(_: JoinState, form: FormData): Promise<JoinState> {
+  if (!selfServeOpen()) return { error: REFUSALS.closed };
+  if (form.get("accept") !== "on") return { error: "Accept the terms and the privacy policy to continue." };
+  const client = await clientKey();
+  // Per client per hour; when the deployment cannot tell clients apart, all share one larger bucket.
+  if (!throttle(`ingest-join:${client}`, client === "shared" ? 50 : 5, 60 * 60_000).ok) return { error: "Too many sign-ups from this network. Try again later." };
+  const bot = await verifyTurnstile(str(form, TURNSTILE_FIELD) || null);
+  if (!bot.ok) return { error: bot.reason };
+  let ws;
+  try {
+    ws = await ensureWorkspace();
+  } catch (e) {
+    if (e instanceof WorkspaceLimit || e instanceof DatabaseNotConfigured) return { error: "A workspace could not be created right now. Try again later." };
+    throw e;
+  }
+  try {
+    const r = await admitWorkspace(ws.id);
+    if (!r.already) await logActivity(ws.id, "ingest-admitted", "Enabled SDK ingestion (accepted the terms and privacy policy)");
+  } catch (e) {
+    if (e instanceof AdmissionRefused) return { error: REFUSALS[e.reason] };
+    throw e;
+  }
+  revalidatePath("/app", "layout");
+  redirect("/app/sdk?joined=1");
+}
+
 export async function createKeyAction(_: KeyState, form: FormData): Promise<KeyState> {
   const ws = await currentWorkspace();
-  if (!ws || !workspaceInvited(ws.id)) return { error: "SDK ingestion is not enabled for this workspace." };
+  if (!ws || !(await workspaceAdmitted(ws.id))) return { error: "SDK ingestion is not enabled for this workspace." };
   const label = labelSchema.safeParse(str(form, "label"));
   if (!label.success) return { error: label.error.issues[0].message };
   if (!throttle(`ingest-key:${ws.id}`, 20, WINDOW).ok) return { error: "Too many key changes. Wait a few minutes and try again." };
@@ -59,7 +103,7 @@ export async function createKeyAction(_: KeyState, form: FormData): Promise<KeyS
 
 export async function rotateKeyAction(_: KeyState, form: FormData): Promise<KeyState> {
   const ws = await currentWorkspace();
-  if (!ws || !workspaceInvited(ws.id)) return { error: "SDK ingestion is not enabled for this workspace." };
+  if (!ws || !(await workspaceAdmitted(ws.id))) return { error: "SDK ingestion is not enabled for this workspace." };
   if (!throttle(`ingest-key:${ws.id}`, 20, WINDOW).ok) return { error: "Too many key changes. Wait a few minutes and try again." };
   const rotated = await rotateKey(ws.id, str(form, "keyId"));
   if (!rotated) return { error: "This key no longer exists or is already revoked." };

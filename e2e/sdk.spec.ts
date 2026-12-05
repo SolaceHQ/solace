@@ -57,7 +57,7 @@ let cookies: Awaited<ReturnType<import("@playwright/test").BrowserContext["cooki
 test("the SDK page explains the beta, and a workspace is created only when asked", async ({ page, context }) => {
   await page.goto("/app/sdk");
   await expect(page.getByRole("heading", { level: 1 })).toContainText("Python SDK");
-  await expect(page.getByText("Experimental · invite-only")).toBeVisible();
+  await expect(page.getByText("Experimental · invite-only")).toBeVisible(); // SOLACE_INGEST_ADMISSION is not open here
   await expect(page.getByText("Agents sending events do not keep it alive")).toBeVisible();
   expect((await context.cookies()).filter((c) => c.name === "solace_workspace")).toEqual([]);
   await expect(page.getByRole("navigation", { name: "Workspace", exact: true }).getByRole("link", { name: "SDK" })).toBeVisible();
