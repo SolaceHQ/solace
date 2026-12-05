@@ -36,7 +36,8 @@ Use www.solace.fast itself, rather than a separate beta deployment:
 4. **A kill switch that works in seconds.** Today `SOLACE_INGEST_ENABLED=0` also needs a redeploy.
    With database admission, revoking admissions stops ingestion at once. Add a database-backed
    "ingestion paused" flag, checked on each request, for a full stop without a deployment.
-5. **Legal:** a licence for the SDK, a privacy policy and terms of service, linked from the SDK page
+5. **Legal:** a privacy policy and terms of service, linked from the SDK page (the SDK's licence is
+   decided: Apache-2.0)
    ([legal-licence-privacy-terms.md](legal-licence-privacy-terms.md)).
 6. **The release tag**, so the tutorial's commands work ([sdk-release-tag.md](sdk-release-tag.md)).
 7. **A Neon restore point** taken right before the first Production enablement. The existing one

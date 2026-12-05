@@ -1,7 +1,8 @@
 # Solace SDK for Python
 
 **Version 0.1.0rc1 · experimental · invite-only beta.** Not published to PyPI. The package carries
-the `Private :: Do Not Upload` classifier, so PyPI refuses an accidental upload.
+the `Private :: Do Not Upload` classifier, so PyPI refuses an accidental upload. Licensed under
+[Apache-2.0](LICENSE) (this SDK only; see [Licence](#licence)).
 
 The SDK records what your agent does (runs, tool calls, statuses, timings, retries, failures) and
 sends it to Solace. Solace reconstructs each run into an investigation with evidence-backed findings,
@@ -22,7 +23,7 @@ Contents: [Install](#install) · [Keys](#authentication-ingestion-keys) · [Quic
 [What is sent](#what-is-sent) · [Privacy and redaction](#privacy-and-redaction) ·
 [Delivery, errors and retries](#delivery-errors-and-retries) · [Options](#options) ·
 [Limits](#limits-provisional) · [Capabilities and limitations](#capabilities-and-limitations) ·
-[Develop](#develop)
+[Develop](#develop) · [Licence](#licence)
 
 ## Install
 
@@ -450,3 +451,13 @@ Playwright suite runs both examples against a real local production build of Sol
 enabled and with it disabled (`e2e/sdk.spec.ts`, `e2e/flag-off.spec.ts`).
 
 Changes: [CHANGELOG.md](CHANGELOG.md).
+
+## Licence
+
+The Solace Python SDK, meaning everything in the repository's `sdk/python/` directory (the package,
+its tests and the examples), is licensed under the [Apache License, Version 2.0](LICENSE). The
+package metadata declares it (`License-Expression: Apache-2.0`), and the licence text is included in
+the sdist and the wheel.
+
+The licence covers `sdk/python/` only. It does not apply to any other part of the Solace repository,
+such as the web application.

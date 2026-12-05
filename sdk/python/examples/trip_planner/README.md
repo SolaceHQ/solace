@@ -21,6 +21,8 @@ every run behaves the same way.
 
 You need Python 3.9 or newer and Git (pip uses Git to fetch the SDK).
 
+The example and the SDK are licensed under [Apache-2.0](../../LICENSE).
+
 ## Get the files
 
 macOS and Linux:

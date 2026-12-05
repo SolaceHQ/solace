@@ -1,11 +1,19 @@
 # Recommendation: licence, privacy policy and terms of service
 
-**Status: recommendation for the owner. Nothing has been selected or published. This is a list of
-requirements found in the code, not legal advice; have a lawyer review the final texts.**
+**Status: the licence is decided (section 1). The privacy policy and terms are still a
+recommendation: nothing has been published. This is a list of requirements found in the code, not
+legal advice; have a lawyer review the final texts.**
 
 ## 1. Licence
 
-**Today:** the repository has **no licence file**, and `sdk/python/pyproject.toml` declares no
+**Decided (2026-12-05):** the owner chose **Apache-2.0 for the Python SDK only** (`sdk/python/`).
+Implemented: `sdk/python/LICENSE` (the official text), `license = "Apache-2.0"` and
+`license-files` in `pyproject.toml`, and a licence note in the SDK README, the example's README, the
+tutorial and the repository README, which states that the licence covers `sdk/python/` only. The rest
+of the repository is not licensed by this decision. Still open: whether to add a `NOTICE` file with a
+copyright line (it needs the copyright holder's exact name), and the contribution policy below.
+
+**Before the decision:** the repository has **no licence file**, and `sdk/python/pyproject.toml` declares no
 licence. Public code without a licence is "all rights reserved": developers may read it on GitHub,
 but they have no right to install, copy, modify or redistribute it. An SDK announcement invites
 exactly that, so a licence decision is a hard prerequisite.

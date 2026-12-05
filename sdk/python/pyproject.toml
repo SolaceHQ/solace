@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools>=68"]
+requires = ["setuptools>=77"]  # 77: SPDX `license` expressions and `license-files` (PEP 639)
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -7,6 +7,9 @@ name = "solace-sdk"
 dynamic = ["version"]  # single source: src/solace_sdk/_version.py
 description = "Solace SDK for Python (experimental, invite-only beta): send your agent's runs to Solace for forensic investigation."
 readme = "README.md"
+# Apache-2.0 covers this SDK (sdk/python/) only, not the rest of the repository.
+license = "Apache-2.0"
+license-files = ["LICENSE"]
 requires-python = ">=3.9"
 dependencies = []
 keywords = ["ai-agents", "observability", "forensics", "tracing", "solace"]

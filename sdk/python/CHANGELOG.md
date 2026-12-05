@@ -6,6 +6,9 @@ Unpublished. Versions follow [PEP 440](https://peps.python.org/pep-0440/).
 
 Hardening for the first controlled production beta.
 
+- **Licensed under Apache-2.0** (`sdk/python/LICENSE`; `License-Expression: Apache-2.0` in the package
+  metadata, licence text in the sdist and wheel). The licence covers the SDK directory only.
+
 - **Fork safety.** A process forked with `os.fork()` (or `multiprocessing`'s `fork` start method, or a
   pre-forking server) now gets fresh locks, an empty queue, fresh statistics and a new `process_id`, and
   starts its own sender thread when it first records something. Previously a child inherited the

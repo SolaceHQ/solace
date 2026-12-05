@@ -20,6 +20,8 @@ You need:
 - **A Solace workspace in the SDK beta**, and the URL of the Solace deployment your invitation names.
   See [step 4](#4-get-access-and-an-ingestion-key).
 
+The SDK and the example agent are licensed under Apache-2.0 ([`sdk/python/LICENSE`](../../sdk/python/LICENSE)).
+
 ## What is not publicly available yet
 
 The SDK is an **experimental, invite-only beta**:

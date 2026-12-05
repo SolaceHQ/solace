@@ -33,8 +33,8 @@ the tutorial, the example's README or the SDK page disagree with it.
 1. This branch is reviewed and merged into the default branch.
 2. `npm run check` passes on the merge commit.
 3. The SDK's own tests pass on Python 3.9 to 3.14 (`cd sdk/python && pytest`).
-4. The owner has decided the SDK's licence ([legal-licence-privacy-terms.md](legal-licence-privacy-terms.md)).
-   A tag is a publication: without a licence, outside developers have no right to use the code.
+4. ~~The owner has decided the SDK's licence.~~ Done: Apache-2.0, `sdk/python/` only
+   ([legal-licence-privacy-terms.md](legal-licence-privacy-terms.md)).
 5. Someone has run the tutorial once on Windows (PowerShell) and once on macOS. The PowerShell
    commands could not be executed in the environment where the tutorial was written.
 

@@ -74,3 +74,9 @@ Cassettes pin the chain head, so every derived query is identical between record
 ## API
 
 `GET /api/v1/tx/{hash}`, `/api/v1/address/{address}?windows=1-4&before=N`, `/api/v1/address/{address}/explorer`, `/api/v1/block/{n|latest}`, `/api/v1/network`, `/api/v1/health`. Add `?network=testnet` for testnet.
+
+## Licence
+
+Only the Python SDK is licensed: everything in [`sdk/python/`](sdk/python) is under the Apache License,
+Version 2.0 ([`sdk/python/LICENSE`](sdk/python/LICENSE)). That licence does not apply to any other
+part of this repository.
