@@ -310,6 +310,10 @@ how much was removed.
   flushes for up to 5 seconds; what is still queued then is dropped as `shutdown` and logged. A batch
   waiting for a retry is abandoned at once, and one whose request is still in flight gets half a second
   more; both are then counted as `shutdown` (the process can no longer confirm their delivery).
+- **Network settings:** the SDK sends over HTTPS with certificate verification, using Python's standard
+  settings: proxies from `HTTPS_PROXY` / `NO_PROXY`, and certificates from the system store or
+  `SSL_CERT_FILE` / `SSL_CERT_DIR`. It uses its own connections (so that a fork can stop a request; see
+  **Processes**), so an opener installed with `urllib.request.install_opener()` does not apply to it.
 
 ### When Solace refuses
 
@@ -329,7 +333,7 @@ how much was removed.
 solace.stats()
 # {'enabled': True, 'endpoint': 'https://…', 'capture': {...}, 'process_id': '…',
 #  'queued': 120, 'pending': 0, 'sent': 118, 'duplicates': 0, 'requests': 3, 'failed_requests': 1,
-#  'retries': 1,
+#  'retries': 1, 'fork_aborted_requests': 0, 'unsafe_forks': 0,
 #  'dropped': {'queue_full': 0, 'retries_exhausted': 0, 'rejected': 2, 'oversize': 0,
 #              'auth': 0, 'disabled': 0, 'quota': 0, 'shutdown': 0},
 #  'dropped_total': 2, 'last_error': 'rejected: 200 INVALID_EVENT …', 'last_error_at': …,
@@ -337,7 +341,8 @@ solace.stats()
 ```
 
 - `disabled` is the refusal code once sending stopped for good (`UNAUTHENTICATED`, `INGEST_DISABLED`,
-  `INGEST_NOT_ENABLED`); `disabled_reason` is `auth` or `disabled`; `disabled_message` says what to do.
+  `INGEST_NOT_ENABLED`, or `FORK_DURING_REQUEST` in a forked child, see **Processes**); `disabled_reason`
+  is `auth` or `disabled`; `disabled_message` says what to do.
 - The `solace` logger gets a warning the first time each kind of loss happens, then at most one summary
   a minute. Refusals that stop sending are logged at **error** level.
 - Callbacks: `on_error(DeliveryError)` for failed requests, `on_drop(reason, events)` for lost events.

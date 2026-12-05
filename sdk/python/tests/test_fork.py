@@ -20,7 +20,7 @@ import pytest
 
 import solace_sdk as solace
 
-from conftest import KEY, accept_all
+from conftest import KEY, accept_all, stall
 
 pytestmark = pytest.mark.skipif(not hasattr(os, "fork"), reason="no os.fork on this platform")
 
@@ -382,13 +382,6 @@ def _held_lookup(*a, **k):
         return _real_getaddrinfo(*a, **k)
 socket.getaddrinfo = _held_lookup
 """
-
-
-def stall(seconds):
-    def r(body):
-        time.sleep(seconds)
-        return accept_all(body)
-    return r
 
 
 def test_a_fork_waits_for_the_request_in_progress_instead_of_splitting_it(server):

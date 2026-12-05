@@ -186,7 +186,9 @@ class _TrackingContext:
 class _TrackingMixin:
     """urllib handler: the connection's sockets are known to the transport, so a fork can abort the request."""
 
-    _transport_ref: "weakref.ref[Transport]"
+    def __init__(self, transport: "Transport") -> None:
+        super().__init__()  # type: ignore[call-arg]
+        self._transport_ref = weakref.ref(transport)
 
     def do_open(self, http_class: Any, req: Any, **kw: Any) -> Any:
         transport = self._transport_ref()
@@ -356,7 +358,7 @@ class Transport:
             except OSError:
                 pass
 
-    def _open_socket(self, address: Any, timeout: Any = socket._GLOBAL_DEFAULT_TIMEOUT, source_address: Any = None, *args: Any, **kw: Any) -> socket.socket:
+    def _open_socket(self, address: Any, timeout: Any = socket._GLOBAL_DEFAULT_TIMEOUT, source_address: Any = None) -> socket.socket:
         """socket.create_connection, with each socket known to the transport before it connects."""
         host, port = address
         err: Optional[OSError] = None
@@ -615,12 +617,8 @@ class Transport:
             time.sleep(0.001)
         with self._io:
             try:
-                if self._opener is None:
-                    ref = weakref.ref(self)
-                    handlers = [_HTTPHandler(), _HTTPSHandler()]
-                    for h in handlers:
-                        h._transport_ref = ref
-                    self._opener = urllib.request.build_opener(*handlers)
+                if self._opener is None:  # urllib's defaults (proxies from the environment), with our connections
+                    self._opener = urllib.request.build_opener(_HTTPHandler(self), _HTTPSHandler(self))
                 result = self._post_once(req)
                 status, payload = result[0], result[1]
                 if self._aborting and (status is None or (status == 200 and not isinstance(payload, dict))):
