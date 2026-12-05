@@ -13,22 +13,29 @@ Checked read-only through the Vercel API and with a request to Production; nothi
   builds automatically: the branch pushes of 2026-12-04 and 2026-12-05 created no deployments.
   Confirm in the dashboard (Settings, **Git**) before the first merge into the default branch, and
   connect Git only as described in [release.md](release.md).
-- **Production (`https://www.solace.fast`, `https://solace.fast`) serves commit `9997e1f`**, deployment
-  `dpl_EaWsGb8rBdgoYQB1VqVu4eXHXyT5`, created 2026-12-04 15:53 UTC. It contains the SDK ingestion code
-  and the Python SDK 0.1.0rc1 server side, with ingestion **off**: `POST /api/v1/ingest` answers
-  `404 INGEST_DISABLED` (checked 2026-12-05).
-- Rollback target: the previous production deployment, `5024d26` (`dpl_FUqU39FRQaWbUXC4yRYRoWZLk7kU`).
-- Production environment variables are set by the owner in the Vercel dashboard. On 2026-12-05
-  Production had exactly two (names checked, values not read): `DATABASE_URL` and
-  `SOLACE_SECRET_KEY`. No `SOLACE_INGEST_*` variable and no explicit `SOLACE_CLIENT_IP_HEADER` (on
-  Vercel the code uses `x-vercel-forwarded-for` when it is unset). Preview has
-  `SOLACE_INGEST_ENABLED=0` and `SOLACE_INGEST_WORKSPACES=none` from the tutorial test of 2026-12-04.
+- **Production (`https://www.solace.fast`, `https://solace.fast`) serves commit `fbd71e2`**, deployment
+  `dpl_B1eqHgzoMoqqdMq5Q5JdGhvPYyLi`, created 2026-12-05 22:02 UTC: SDK ingestion **on**, with
+  self-serve admission (public beta), privacy policy and terms. Verified on production that day: sign-up
+  with terms acceptance, key creation, the tutorial agent (24 of 24 events delivered), the investigation,
+  isolation from another browser, deletion, and `401` for missing, invalid and deleted keys.
+- Rollback targets: `dae1952` (`dpl_HNUdH8QMvgHoSyhZtqRApCALeWY3`, ingestion on, allowlist only, nobody
+  admitted) and `9997e1f` (`dpl_EaWsGb8rBdgoYQB1VqVu4eXHXyT5`). A rollback leaves the new tables in place;
+  older code ignores them.
+- Production environment variables (names checked, secret values not read): `DATABASE_URL` and
+  `SOLACE_SECRET_KEY` (sensitive, unchanged), `SOLACE_INGEST_ENABLED=1`, `SOLACE_INGEST_ADMISSION=open`,
+  and `SOLACE_INGEST_WORKSPACES=none` (encrypted). No explicit `SOLACE_CLIENT_IP_HEADER` (on Vercel the
+  code uses `x-vercel-forwarded-for` when it is unset). Preview has `SOLACE_INGEST_ENABLED=0` and
+  `SOLACE_INGEST_WORKSPACES=none`.
 
 ### Production deployment history
 
 | Created (UTC) | Commit | Deployment | Notes |
 | --- | --- | --- | --- |
-| 2026-12-04 15:53 | `9997e1f` | `dpl_EaWsGb8rBdgoYQB1VqVu4eXHXyT5` | **Current.** SDK ingestion hardening, beta limits, recovery and transfer; ingestion off. |
+| 2026-12-05 22:02 | `fbd71e2` | `dpl_B1eqHgzoMoqqdMq5Q5JdGhvPYyLi` | **Current.** Self-serve SDK admission (public beta), SDK discovery, privacy policy and terms. |
+| 2026-12-05 21:32 | `dae1952` | `dpl_HNUdH8QMvgHoSyhZtqRApCALeWY3` | Ingestion enabled, allowlist `none` after the release tests. Rollback candidate. |
+| 2026-12-05 21:20 | `dae1952` | `dpl_HJ5SEBgqmFiEdfm1eiUGom8pK8Ek` | Two test workspaces admitted for the end-to-end release test (since removed). |
+| 2026-12-05 21:15 | `dae1952` | `dpl_HAMNt7CVdCrCFbgjDwdcreNqCcfR` | Ingestion enabled, nobody admitted. |
+| 2026-12-04 15:53 | `9997e1f` | `dpl_EaWsGb8rBdgoYQB1VqVu4eXHXyT5` | SDK ingestion hardening, beta limits, recovery and transfer; ingestion off. |
 | 2026-12-04 10:33 | `5024d26` | `dpl_FUqU39FRQaWbUXC4yRYRoWZLk7kU` | Homepage contract address and footer links, built on `381a8c9`. Rollback candidate. |
 | 2026-12-03 10:17 | `381a8c9` (inferred) | `dpl_Bv8ySzweBq7gfKNWc6kRWK8C32b1` | No commit metadata in Vercel; `5024d26` records that it was built on the production commit `381a8c9`. |
 | 2026-12-02 23:37 | not recorded | `dpl_8pjnbhN2RkbFxjwqFZp9AcmbGV3D` | No commit metadata. |
