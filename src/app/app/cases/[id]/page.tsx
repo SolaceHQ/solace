@@ -82,8 +82,8 @@ export default async function CasePage({ params }: PageProps<"/app/cases/[id]">)
       </div>
 
       <p className="mb-5 rounded-lg border border-line bg-surface-2 px-4 py-3 text-[13.5px] text-ink-2" data-testid="case-retention">
-        <CaseExpiry expiresAt={c.expiresAt} now={renderedAt()} />.{" "}
-        {c.expiresAt && <>On the free tier, saved investigations are kept for {FREE_CASE_RETENTION_HOURS} hours from creation, then deleted with everything stored for them.</>}
+        <CaseExpiry expiresAt={c.expiresAt} now={renderedAt()} />. On the free tier, a saved investigation is kept for {FREE_CASE_RETENTION_HOURS} hours after
+        it completed, then deleted with everything stored for it.
       </p>
 
       <Card title="Summary">

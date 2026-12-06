@@ -34,14 +34,14 @@ test("an uploaded LangGraph trace becomes an investigation; another browser cann
   await expect(page.getByTestId("case-limitations")).toContainText("The file itself is not kept");
   // Free-tier retention: the exact deletion time (48 hours after creation) and a countdown.
   const retention = page.getByTestId("case-retention");
-  await expect(retention).toContainText("kept for 48 hours from creation");
+  await expect(retention).toContainText("kept for 48 hours after it completed");
   await expect(retention.getByTestId("case-countdown")).toHaveText(/^(47 h \d\d|48 h 00) min$/);
-  const expires = Date.parse((await retention.locator("time").getAttribute("datetime"))!);
+  const expires = Date.parse((await retention.getByTestId("case-expiry").locator("time").getAttribute("datetime"))!);
   expect(Math.abs(expires - Date.now() - 48 * 3_600_000)).toBeLessThan(5 * 60_000);
   const url = new URL(page.url()).pathname;
 
   await page.goto("/app/investigate");
-  await expect(page.getByTestId("retention-notice")).toContainText("saved for 48 hours");
+  await expect(page.getByTestId("retention-notice")).toContainText("saved for 48 hours after it completes");
   await expect(page.getByTestId("cases-list")).toContainText("OpenTelemetry trace (OTLP/JSON): langgraph.otlp.json");
   await expect(page.getByTestId("cases-list").getByTestId("case-countdown").first()).toHaveText(/h \d\d min$/);
 
@@ -114,4 +114,22 @@ test("the discovery API classifies identifiers and cites directory claims", asyn
   expect(body.directory[0]).toMatchObject({ ref: "nomad:nomad-ai", claim: { source: "https://www.thenomad.website/docs/nomad-ai" } });
   const bad = await request.get("/api/v1/discover");
   expect(bad.status()).toBe(400);
+});
+
+test.describe("expiry in the visitor's time zone", () => {
+  test.use({ timezoneId: "Asia/Tokyo" });
+
+  test("the deletion time is stored in UTC and shown in local time, with the zone named", async ({ page }) => {
+    await page.goto("/app/investigate");
+    await page.getByTestId("import-form").getByLabel("Execution record").setInputFiles(join(IMPORTS, "langgraph.otlp.json"));
+    await page.getByRole("button", { name: "Investigate file" }).click();
+    await expect(page).toHaveURL(/\/app\/cases\/case_/, { timeout: 30_000 });
+    const time = page.getByTestId("case-retention").getByTestId("case-expiry").locator("time");
+    await expect(time).toHaveAttribute("data-local", "true");
+    const iso = (await time.getAttribute("datetime"))!;
+    expect(iso).toMatch(/Z$/); // UTC on the wire
+    const expected = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", timeZoneName: "short", timeZone: "Asia/Tokyo" }).format(new Date(iso));
+    await expect(time).toHaveText(expected);
+    await expect(time).toContainText("GMT+9");
+  });
 });

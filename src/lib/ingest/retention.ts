@@ -14,9 +14,10 @@ import { ingestLimits } from "./limits";
  *
  * It does not depend on ingest traffic: it runs after workspace page loads (`maybeRunHousekeeping`,
  * scheduled with `after()` so it never delays a response), after ingest requests (deferred the same
- * way, see `defer()` in src/lib/server/defer.ts), and when a
- * workspace is created; at most once per 10 minutes per server instance, repeating batches until done
- * or a time budget is spent. Reads also filter expired SDK reports, so a report past retention is
+ * way, see `defer()` in src/lib/server/defer.ts), when a workspace is created, and once a day from a
+ * Vercel Cron Job (`/api/cron/housekeeping`, so it also runs when Solace receives no traffic);
+ * opportunistic runs happen at most once per 10 minutes per server instance, repeating batches until
+ * done or a time budget is spent. Reads also filter expired SDK reports, so a report past retention is
  * never shown even if its deletion is still pending; the same holds for expired agent investigations.
  * What is due is decided from the database (timestamps), never from in-memory timers, so a restart or
  * a new instance loses nothing: the next run deletes whatever is due.
@@ -35,21 +36,25 @@ export interface HousekeepingResult {
 const BATCH = 2_000;
 const BUDGET_MS = 5_000;
 
-export async function runHousekeeping(now = new Date()): Promise<HousekeepingResult> {
+export async function runHousekeeping(now = new Date(), opts: { budgetMs?: number } = {}): Promise<HousekeepingResult> {
   const d = await db();
   const lim = ingestLimits();
-  const deadline = Date.now() + BUDGET_MS;
+  const deadline = Date.now() + (opts.budgetMs ?? BUDGET_MS);
   const out: HousekeepingResult = { workspaces: 0, events: 0, runs: 0, reports: 0, cases: 0 };
   const rawCutoff = new Date(now.getTime() - lim.retentionDays * 86_400_000).toISOString();
   const reportCutoff = new Date(now.getTime() - lim.reportRetentionDays * 86_400_000).toISOString();
 
-  /** Repeat a bounded DELETE until it deletes less than a batch or the budget runs out. */
+  /**
+   * Repeat a bounded DELETE until one deletes nothing or the budget runs out. A short batch is not
+   * proof of the end: concurrent deletions (another instance, or a case save's own sweep) can take rows
+   * from under a batch, so only an empty batch means nothing is left.
+   */
   const drain = async (sql: string, params: unknown[]) => {
     let total = 0;
     for (;;) {
       const rows = await d.query(sql, params);
       total += rows.length;
-      if (rows.length < BATCH || Date.now() > deadline) return total;
+      if (rows.length === 0 || Date.now() > deadline) return total;
     }
   };
 
@@ -74,6 +79,8 @@ export async function runHousekeeping(now = new Date()): Promise<HousekeepingRes
   out.events += await drain(`DELETE FROM ingest_events WHERE ctid IN (SELECT ctid FROM ingest_events WHERE received_at < $1 LIMIT ${BATCH}) RETURNING 1`, [rawCutoff]);
   out.runs += await drain(`DELETE FROM ingest_runs WHERE ctid IN (SELECT ctid FROM ingest_runs WHERE last_received_at < $1 LIMIT ${BATCH}) RETURNING 1`, [rawCutoff]);
   // Agent investigations past their retention; their activity entries go with them (ON DELETE CASCADE).
+  // A backlog larger than the time budget allows is not lost: what is due is read from expires_at, so
+  // the next run (scheduled daily, see app/api/cron/housekeeping, or after any request) continues it.
   out.cases = await drain(`DELETE FROM agent_cases WHERE id IN (SELECT id FROM agent_cases WHERE expires_at <= $1 LIMIT ${BATCH}) RETURNING 1`, [now.toISOString()]);
   // Activity entries of cases recorded before entries were linked to their case (free tier, 48 hours).
   await d.query("DELETE FROM activity WHERE kind = 'case-created' AND case_id IS NULL AND at < $1::timestamptz - interval '48 hours'", [now.toISOString()]);

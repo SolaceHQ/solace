@@ -50,23 +50,23 @@ The release branch (agent investigations, prepared for release, not deployed) ad
 deployed `fbd71e2`: identifier and uploaded-record investigations (`/app/investigate`), the
 `agent_cases` table and its storage limits. Deploying it needs the owner's approval.
 
-- **Schema (additive, applied at cold start):** `CREATE TABLE IF NOT EXISTS agent_cases`;
-  `ALTER TABLE agent_cases ADD COLUMN IF NOT EXISTS` `bytes`, `retention`, `expires_at`; a backfill
-  giving cases without a tier 48 hours from creation (a no-op once done); indexes
-  `agent_cases_workspace` and `agent_cases_expiry`; and `ALTER TABLE activity ADD COLUMN IF NOT
-  EXISTS case_id ... REFERENCES agent_cases(id) ON DELETE CASCADE`. Older code ignores the new table
-  and columns, so a rollback to `fbd71e2` (`dpl_B1eqHgzoMoqqdMq5Q5JdGhvPYyLi`) needs no database
-  change. After a rollback, expired cases are no longer deleted until this release is back (older
-  code does not run that housekeeping); they stay unreachable only to this code, and `fbd71e2` has no
-  page that shows them.
-- **Retention:** saved agent investigations are kept 48 hours (free tier), see
-  [agent-investigations.md](agent-investigations.md#safety-and-limits).
-- **New optional variables** (defaults apply when unset; no change is needed to deploy):
-  `SOLACE_CASE_MAX_BYTES` (1,000,000), `SOLACE_CASES_WORKSPACE_BYTES` (5,000,000),
-  `SOLACE_CASES_GLOBAL_BYTES` (50,000,000), and `SOLACE_EXPLORER_API_KEY` (optional free Blockscout
-  key for wallet history; without it the public API is used, which refuses server requests today).
-  The 50 MB default keeps saved cases well inside the Neon free plan's storage; check the database's
-  current size in the Neon console before raising it.
+- **Schema (additive, applied at cold start, before the database serves any request):**
+  `CREATE TABLE IF NOT EXISTS agent_cases`; `ADD COLUMN IF NOT EXISTS` `bytes`, `retention`,
+  `completed_at`, `expires_at`; backfills for cases saved before retention existed (`completed_at =
+  created_at`, the time they were stored when their investigation completed; `expires_at =
+  completed_at + 48 hours`, so any already older than 48 hours are unreachable at once); then
+  `retention`, `completed_at`, `expires_at` become NOT NULL and the constraint
+  `agent_cases_retention_bounded` (at most 168 hours) is added; indexes `agent_cases_workspace`,
+  `agent_cases_expiry`; and `activity.case_id ... REFERENCES agent_cases(id) ON DELETE CASCADE`.
+  Production (`fbd71e2`) has no `agent_cases` table, so there the backfills have nothing to do. Older
+  code ignores the new table and columns, so a rollback to `fbd71e2`
+  (`dpl_B1eqHgzoMoqqdMq5Q5JdGhvPYyLi`) needs no database change; expired cases would then not be
+  deleted until this release is back, and `fbd71e2` has no page that shows them.
+- **Retention:** saved agent investigations are kept 48 hours after they complete (free tier).
+- **New: `vercel.json` with one Cron Job** (`/api/cron/housekeeping`, daily at 04:17 UTC; free on
+  Hobby, which allows daily jobs only; runs on production deployments only). Recommended, not required:
+  a `CRON_SECRET` variable (Production, Sensitive, a random string of 16+ characters), so the daily job
+  drains any backlog fully. Without it the job still runs one throttled housekeeping pass a day.
 - Limits and their behaviour: [agent-investigations.md](agent-investigations.md#safety-and-limits).
 
 ## What the `9997e1f` deployment changed (relative to `381a8c9`; deployed 2026-12-04)

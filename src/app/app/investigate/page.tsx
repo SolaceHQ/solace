@@ -67,7 +67,7 @@ export default async function InvestigatePage({ searchParams }: PageProps<"/app/
 
       <Card title="Your investigations" className="mt-5">
         <p className="mb-3 text-[13px] text-ink-2" data-testid="retention-notice">
-          Free tier: each investigation is saved for {FREE_CASE_RETENTION_HOURS} hours from when it is created, then deleted automatically with everything
+          Free tier: each investigation is saved for {FREE_CASE_RETENTION_HOURS} hours after it completes, then deleted automatically with everything
           stored for it. A workspace holds up to {MAX_CASES_PER_WORKSPACE} saved investigations at a time.
         </p>
         {cases.length === 0 ? (

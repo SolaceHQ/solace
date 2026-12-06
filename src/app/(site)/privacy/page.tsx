@@ -53,7 +53,7 @@ export default function PrivacyPage() {
         their operators publish. When you upload an execution record (a trace or event file), Solace
         reads it in memory, redacts known secret patterns, and stores only the investigation built from it; the file itself is not kept. Uploaded text can include
         tool inputs and outputs: upload only what you are entitled to share. On the free tier, each agent investigation is kept for
-        48 hours from when it is created and then deleted automatically, with everything stored for it; its expiry time is shown on it. A workspace holds at
+        48 hours after it completes and then deleted automatically, with everything stored for it; its expiry time is shown on it. A workspace holds at
         most 50 of them and 5 MB in total at a time, and a new one is refused (not stored) when that limit or Solace&apos;s shared storage for saved
         investigations is full.</p>
       <p><b className="text-ink">On-chain tools.</b> Saved investigations, notes and history in the on-chain tools are stored only in your browser&apos;s local storage. Lookups
@@ -72,8 +72,9 @@ export default function PrivacyPage() {
       <LList>
         <li>Raw SDK events: 7 days after they are received.</li>
         <li>SDK investigation reports: 30 days after they are first built.</li>
-        <li>Agent investigations from an identifier or a file (free tier): 48 hours after they are created, with the activity entry that records them.
-          An expired investigation can no longer be opened from that moment, and is deleted from storage shortly after.</li>
+        <li>Agent investigations from an identifier or a file (free tier): 48 hours after the investigation completes, with the activity entry that
+          records them. An expired investigation can no longer be opened from that moment, and is deleted from storage by a daily clean-up (normally
+          within a day of expiring, often sooner).</li>
         <li>Workspaces and everything in them: deleted 30 days after the last visit by one of their browsers (SDK ingestion does not keep a workspace alive), or at once
           when you delete the workspace.</li>
         <li>Daily usage counters: 90 days. Transfer links: deleted once used or expired.</li>

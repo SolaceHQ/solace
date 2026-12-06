@@ -87,23 +87,44 @@ such as Rushr.
 ## Safety and limits
 
 - Cases live in the visitor's anonymous workspace (`agent_cases`, deleted with it).
-- **Retention (free tier): 48 hours from creation** (`lib/discovery/caseRetention.ts`, the one place
-  that decides it). Each case records its tier (`retention`) and `expires_at`; the case page shows the
-  exact deletion time (UTC) and a countdown, and the list shows it per case.
-  - From `expires_at` on, the case is unreachable: every read (`getCase`, `listCases`, so the case
-    page, the list and anything built on them) filters on it, whether or not it has been deleted yet.
-  - Deletion is decided from the database, never from in-memory timers, so restarts lose nothing:
-    retention housekeeping (`lib/ingest/retention.ts`, after workspace page loads and ingest requests,
-    at most every 10 minutes per instance) deletes expired cases in batches; each case save also
-    deletes up to 500 expired cases under its lock. The activity entry recording a case
-    (`activity.case_id`, `ON DELETE CASCADE`) is deleted with it. Deleting a workspace deletes its cases.
-  - With no traffic at all nothing runs, so an expired case can stay in the database (unreachable)
-    until the next request triggers housekeeping. A scheduled job (Vercel Cron, one run a day on
-    Hobby) would bound that; it is not set up.
-  - Future tiers (credits or a wallet): `caseRetentionFor(workspaceId)` returns the tier and hours for
-    new cases (`hours: null` = kept until deleted), and extending an existing case is an update of its
-    `retention` and `expires_at`. Reads, limits and deletion already follow `expires_at`, so neither
-    needs to change.
+- **Retention (free tier): 48 hours after the investigation completes** (`lib/discovery/caseRetention.ts`,
+  the one place that decides it).
+  - **Calculation:** `completed_at` is the moment the finished case is handed to storage (the server
+    action records it right after the investigation returns: after the identifier investigation's
+    result, or after the uploaded file has been investigated). `expires_at = completed_at + 48 hours`,
+    computed in the database in the insert (`completed_at = LEAST(given time, now())`, so a future
+    time cannot lengthen retention). Each case records `retention` (the tier), `completed_at` and
+    `expires_at`, all NOT NULL. The case's own `createdAt` is when the investigation started.
+  - **Display:** stored and sent in UTC. The case page and the list show the deletion time in the
+    visitor's local time zone, named (for example `GMT+9`), with a countdown; the server's first
+    render shows UTC until the browser takes over.
+  - **Access:** from `expires_at` on, the case is unreachable: every read (`getCase`, `listCases`, so
+    the case page, the list and anything built on them) requires `expires_at > now()`, whether or not
+    the row has been deleted yet.
+  - **Deletion,** decided from the database, never from in-memory timers, so restarts lose nothing:
+    - a **daily Vercel Cron Job** (`vercel.json`, `GET /api/cron/housekeeping` at 04:17 UTC; on Hobby it
+      fires at some point within that hour, once a day, best effort, not retried, production only).
+      With `CRON_SECRET` set in the project, Vercel sends it and the job drains the whole backlog, run
+      after run, for up to 45 s. Without it the job does what any page load does (one throttled run),
+      so it works without a new secret; setting one is recommended;
+    - retention housekeeping after workspace page loads and ingest requests (at most every 10 minutes
+      per instance);
+    - each case save, under its lock, deletes up to 500 expired cases.
+    Housekeeping deletes in batches of 2,000 until a batch deletes nothing (a short batch is not taken
+    as the end, since concurrent deletions can shorten it) or its 5 s budget is spent; anything left
+    is picked up by the next run, because what is due is read from `expires_at`. The activity entry
+    recording a case (`activity.case_id`, `ON DELETE CASCADE`) is deleted with it.
+  - **Bound on physical deletion with no traffic:** the daily job, so normally within about 25 hours
+    of expiry (one day plus the hour's spread); a missed run is caught up by the next. The case is
+    unreachable from the moment it expires regardless.
+  - **Always bounded:** tiers are explicit entries of `RETENTION_TIERS` (`free` 48 h; `extended-3d`
+    72 h and `extended-7d` 168 h defined for later, not granted), each a whole number of hours at most
+    `MAX_CASE_RETENTION_HOURS` (168). There is no unlimited value, null or environment override. The
+    database enforces the same (`agent_cases_retention_bounded`: `completed_at < expires_at <=
+    completed_at + 168 hours`).
+  - **Future tiers** (credits or a wallet): grant a tier in `caseRetentionFor(workspaceId)` for new
+    cases; extend an existing case by setting `retention` and `expires_at = completed_at + the tier's
+    hours` (`retentionWindow(tier)`). Reads, limits and deletion follow `expires_at` and need no change.
 - Storage limits, checked inside one transaction under an advisory lock before anything is written
   (so parallel requests cannot pass them together; tested on PGlite and on a real Postgres with
   parallel connections, `cases.pg.test.ts`). Only cases that have not expired count, and nothing is
@@ -111,7 +132,7 @@ such as Rushr.
   - **1 MB per case** (`SOLACE_CASE_MAX_BYTES`, default 1,000,000 bytes of stored JSON): a larger case
     is refused with a message naming its size and the limit.
   - **50 cases and 5 MB per workspace** (`SOLACE_CASES_WORKSPACE_BYTES`, default 5,000,000): refused
-    with the time the workspace's earliest case expires, after which a new one fits.
+    with how long until the workspace's earliest case expires, after which a new one fits.
   - **50 MB for the whole service** (`SOLACE_CASES_GLOBAL_BYTES`, default 50,000,000): refused with
     "storage for saved investigations is full"; space frees up as cases expire.
   - Typical cases measured 12.5 to 16 KB; the 4 MB upload limit alone allowed cases of about 18 MB.

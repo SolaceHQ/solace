@@ -1,7 +1,9 @@
 "use client";
 import { useEffect, useState } from "react";
 
-const fmt = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" });
+const utcFmt = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" });
+/** The browser's own time zone (no timeZone option), with its name, e.g. "7 Dec 2026, 18:30 GMT+1". */
+const localFmt = () => new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", timeZoneName: "short" });
 
 /** "1 h 05 min" style remaining time; "less than a minute" under 60 s. */
 export function remaining(ms: number): string {
@@ -14,27 +16,32 @@ export function remaining(ms: number): string {
 }
 
 /**
- * When a saved investigation is deleted: the exact time (UTC) and a countdown that updates every
- * 30 seconds. The first render uses the server's clock (`now`), so server and browser render the same
- * text; the browser's clock takes over after that. At zero it says the investigation has expired;
- * the server no longer serves it from that moment.
+ * When a saved investigation is deleted: the exact time and a countdown that updates every 30 seconds.
+ * Stored and sent in UTC. The server renders UTC (it cannot know the visitor's time zone); once in the
+ * browser the time is shown in the visitor's local time zone, named, and the browser's clock drives the
+ * countdown. The first browser render repeats the server's text (UTC, server clock `now`), so there is no
+ * hydration mismatch. At zero it says the investigation has expired; the server no longer serves it.
  */
-export function CaseExpiry({ expiresAt, now, compact = false }: { expiresAt: string | null; now: number; compact?: boolean }) {
+export function CaseExpiry({ expiresAt, now, compact = false }: { expiresAt: string; now: number; compact?: boolean }) {
   const [t, setT] = useState(now);
+  const [local, setLocal] = useState(false);
   useEffect(() => {
     const tick = () => setT(Date.now());
-    const first = setTimeout(tick, 0);
+    const first = setTimeout(() => {
+      tick();
+      setLocal(true);
+    }, 0);
     const i = setInterval(tick, 30_000);
     return () => {
       clearTimeout(first);
       clearInterval(i);
     };
   }, []);
-  if (!expiresAt) return <span data-testid="case-expiry">Kept with your workspace (no expiry)</span>;
-  const left = new Date(expiresAt).getTime() - t;
+  const d = new Date(expiresAt);
+  const left = d.getTime() - t;
   const at = (
-    <time dateTime={expiresAt} title={expiresAt}>
-      {fmt.format(new Date(expiresAt))} UTC
+    <time dateTime={expiresAt} title={`${expiresAt} (UTC)`} data-local={local ? "true" : "false"}>
+      {local ? localFmt().format(d) : `${utcFmt.format(d)} UTC`}
     </time>
   );
   if (left <= 0) return <span data-testid="case-expiry" data-expired="true">Expired at {at}: this investigation has been deleted.</span>;

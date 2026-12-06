@@ -21,11 +21,20 @@ const { resetThrottleForTests } = await import("@/lib/security/throttle");
 const { saveCase: save, getCase, listCases, MAX_CASES_PER_WORKSPACE, CaseTooLarge, CaseStorageFull, WorkspaceCasesFull, caseLimits } = await import("./cases");
 const { runHousekeeping } = await import("@/lib/ingest/retention");
 const { logActivity } = await import("@/lib/workspace/service");
-const { FREE_CASE_RETENTION_HOURS } = await import("./caseRetention");
-/** Save and return the id. */
-const saveCase = async (w: string, c: Parameters<typeof save>[1]) => (await save(w, c)).id;
-/** Move a case's expiry (simulates time passing). */
-const expireAt = (id: string, sql: string) => q(`UPDATE agent_cases SET expires_at = ${sql} WHERE id = $1`, [id]);
+const { FREE_CASE_RETENTION_HOURS, MAX_CASE_RETENTION_HOURS, RETENTION_TIERS, retentionWindow, caseRetentionFor } = await import("./caseRetention");
+/** Save (completed now) and return the id. */
+const saveCase = async (w: string, c: Parameters<typeof save>[1]) => (await save(w, c, new Date())).id;
+/** Every stored case id, sorted. */
+const allIds = async () => ((await q("SELECT id FROM agent_cases ORDER BY id")) as { id: string }[]).map((r) => r.id);
+/** Insert n already-expired cases in a workspace directly (a backlog). */
+const backlog = (w: string, n: number) =>
+  q(
+    `INSERT INTO agent_cases (id, workspace_id, subject, kind, summary, report, bytes, retention, completed_at, expires_at)
+     SELECT 'case_old_' || g, $1, 's', 'k', 'x', '{}', 2, 'free', now() - interval '49 hours', now() - interval '1 hour' FROM generate_series(1, $2::int) g`,
+    [w, n],
+  );
+/** Simulate 49 hours passing for one case: it completed 49 hours ago, so it expired an hour ago. */
+const expire = (id: string) => q("UPDATE agent_cases SET completed_at = now() - interval '49 hours', expires_at = now() - interval '1 hour' WHERE id = $1", [id]);
 const { investigateFile } = await import("./investigate");
 const { importExecutionAction, investigateIdentifierAction } = await import("./actions");
 
@@ -65,31 +74,38 @@ describe("case storage", () => {
     const c = investigateFile("t.json", trace);
     for (let i = 0; i < MAX_CASES_PER_WORKSPACE; i++) await saveCase("ws_c", c);
     await expect(saveCase("ws_c", c)).rejects.toThrow(WorkspaceCasesFull);
-    await expect(saveCase("ws_c", c)).rejects.toThrow(/as many saved investigations as it can .* earliest one is deleted at .* UTC/);
+    await expect(saveCase("ws_c", c)).rejects.toThrow(/as many saved investigations as it can .* earliest one is deleted in 4[78] h \d\d min/);
     expect(await listCases("ws_c", 100)).toHaveLength(MAX_CASES_PER_WORKSPACE);
   });
 });
 
 describe("48-hour retention", () => {
-  it("a new case expires 48 hours after creation and records its tier", async () => {
+  it("expiry is exactly 48 hours after the investigation completed, not when it started", async () => {
     await ws("ws_r");
-    const before = Date.now();
-    const { id, expiresAt } = await save("ws_r", investigateFile("t.json", trace));
-    const ms = new Date(expiresAt!).getTime() - before;
+    const c = investigateFile("t.json", trace, "2026-12-06T08:00:00.000Z"); // started (case built) earlier
+    const completed = new Date(Date.now() - 90_000); // completed 90 s ago, saved now
+    const { id, completedAt, expiresAt } = await save("ws_r", c, completed);
+    expect(completedAt).toBe(completed.toISOString());
+    expect(new Date(expiresAt).getTime() - completed.getTime()).toBe(48 * 3_600_000);
     expect(FREE_CASE_RETENTION_HOURS).toBe(48);
-    expect(ms).toBeGreaterThan(48 * 3_600_000 - 60_000);
-    expect(ms).toBeLessThan(48 * 3_600_000 + 60_000);
-    expect(await getCase("ws_r", id)).toMatchObject({ retention: "free", expiresAt });
-    expect((await listCases("ws_r"))[0]).toMatchObject({ id, retention: "free", expiresAt });
+    expect(await getCase("ws_r", id)).toMatchObject({ retention: "free", completedAt, expiresAt });
+    expect((await listCases("ws_r"))[0]).toMatchObject({ id, retention: "free", completedAt, expiresAt });
+  });
+
+  it("a completion time in the future is clamped to now, so it can never lengthen retention", async () => {
+    await ws("ws_fut");
+    const { completedAt, expiresAt } = await save("ws_fut", investigateFile("t.json", trace), new Date(Date.now() + 30 * 86_400_000));
+    expect(new Date(completedAt).getTime()).toBeLessThanOrEqual(Date.now());
+    expect(new Date(expiresAt).getTime() - new Date(completedAt).getTime()).toBe(48 * 3_600_000);
   });
 
   it("an expired case is never returned, even before it is deleted", async () => {
     await ws("ws_e");
     const id = await saveCase("ws_e", investigateFile("t.json", trace));
-    await expireAt(id, "now() - interval '1 second'");
+    await expire(id);
     expect(await getCase("ws_e", id)).toBeNull();
     expect(await listCases("ws_e")).toHaveLength(0);
-    expect(await q("SELECT id FROM agent_cases")).toHaveLength(1); // still stored, but unreachable
+    expect(await allIds()).toEqual([id]); // still stored, but unreachable
   });
 
   it("housekeeping deletes expired cases and their activity entries, and nothing else", async () => {
@@ -99,13 +115,38 @@ describe("48-hour retention", () => {
     const live = await saveCase("ws_h1", investigateFile("t.json", trace));
     const other = await saveCase("ws_h2", investigateFile("t.json", trace));
     for (const [w, id] of [["ws_h1", old], ["ws_h1", live], ["ws_h2", other]]) await logActivity(w, "case-created", `Investigated ${id}`, { caseId: id });
-    await expireAt(old, "now() - interval '1 minute'");
+    await expire(old);
     // Decided from the database alone: a fresh run (as after a restart) finds what is due.
     const r = await runHousekeeping();
     expect(r.cases).toBe(1);
-    expect(((await q("SELECT id FROM agent_cases ORDER BY id")) as { id: string }[]).map((x) => x.id).sort()).toEqual([live, other].sort());
+    expect(await allIds()).toEqual([live, other].sort());
     expect(((await q("SELECT case_id FROM activity")) as { case_id: string }[]).map((x) => x.case_id).sort()).toEqual([live, other].sort());
     expect((await runHousekeeping()).cases).toBe(0);
+  });
+
+  it("a backlog far larger than one batch is fully deleted, and a run cut short is continued by the next", async () => {
+    await ws("ws_b");
+    const live = await saveCase("ws_b", investigateFile("t.json", trace));
+    await backlog("ws_b", 4_600);
+    // One normal run drains it batch after batch (2,000 per batch).
+    expect((await runHousekeeping()).cases).toBe(4_600);
+    expect(await allIds()).toEqual([live]);
+    // With no time budget a run stops after one batch; the next ones continue until nothing is left.
+    await backlog("ws_b", 4_600);
+    const per: number[] = [];
+    for (let i = 0; i < 5; i++) per.push((await runHousekeeping(new Date(), { budgetMs: 0 })).cases);
+    expect(per).toEqual([2_000, 2_000, 600, 0, 0]);
+    expect(await allIds()).toEqual([live]);
+  });
+
+  it("a save with a backlog of expired cases succeeds; expired ones never count, and later runs remove the rest", async () => {
+    await ws("ws_s");
+    await backlog("ws_s", 1_200);
+    vi.stubEnv("SOLACE_CASES_WORKSPACE_BYTES", "100000"); // the backlog would exceed it if it counted
+    const id = await saveCase("ws_s", investigateFile("t.json", trace));
+    expect(Number(((await q("SELECT count(*) AS n FROM agent_cases")) as { n: string }[])[0].n)).toBe(1 + 700); // 500 deleted under the save lock
+    expect((await runHousekeeping()).cases).toBe(700);
+    expect(await allIds()).toEqual([id]);
   });
 
   it("expired cases free their workspace's room and are deleted when a new case is saved", async () => {
@@ -113,23 +154,62 @@ describe("48-hour retention", () => {
     const size = Buffer.byteLength(JSON.stringify(investigateFile("t.json", trace)));
     vi.stubEnv("SOLACE_CASES_WORKSPACE_BYTES", String(Math.floor(1.5 * size)));
     const first = await saveCase("ws_f", investigateFile("t.json", trace));
-    await expect(saveCase("ws_f", investigateFile("t.json", trace))).rejects.toThrow(WorkspaceCasesFull);
-    await expireAt(first, "now() - interval '1 second'");
+    await expect(saveCase("ws_f", investigateFile("t.json", trace))).rejects.toThrow(/deleted in 4[78] h \d\d min/);
+    await expire(first);
     await saveCase("ws_f", investigateFile("t.json", trace));
     expect(await q("SELECT id FROM agent_cases WHERE id = $1", [first])).toHaveLength(0);
   });
+});
 
-  it("cases saved before retention existed are given 48 hours from creation by the migration", async () => {
-    await ws("ws_m");
-    await q("INSERT INTO agent_cases (id, workspace_id, subject, kind, summary, report, created_at) VALUES ('case_legacy', 'ws_m', 's', 'k', 'x', '{}', now() - interval '50 hours')");
-    await q("INSERT INTO agent_cases (id, workspace_id, subject, kind, summary, report, created_at) VALUES ('case_recent', 'ws_m', 's', 'k', 'x', '{}', now() - interval '1 hour')");
-    const { SCHEMA } = await import("@/lib/db/schema");
-    for (const sql of SCHEMA) await q(sql); // idempotent re-run, as at every cold start
-    const rows = (await q("SELECT id, retention, expires_at > now() AS live FROM agent_cases ORDER BY id")) as { id: string; retention: string; live: boolean }[];
-    expect(rows).toEqual([
-      { id: "case_legacy", retention: "free", live: false },
-      { id: "case_recent", retention: "free", live: true },
-    ]);
+describe("retention is always bounded", () => {
+  it("every tier is explicit, a whole number of hours and at most 7 days; there is no unlimited tier", () => {
+    expect(RETENTION_TIERS).toEqual({ free: 48, "extended-3d": 72, "extended-7d": 168 });
+    expect(MAX_CASE_RETENTION_HOURS).toBe(168);
+    for (const t of Object.keys(RETENTION_TIERS) as (keyof typeof RETENTION_TIERS)[]) expect(retentionWindow(t).hours).toBeLessThanOrEqual(MAX_CASE_RETENTION_HOURS);
+    expect(() => retentionWindow("permanent" as never)).toThrow(/Invalid retention tier/);
+  });
+
+  it("new cases get the free tier today", async () => {
+    expect(await caseRetentionFor("ws_any")).toEqual({ tier: "free", hours: 48 });
+  });
+
+  it("the database refuses a missing, unlimited or over-long expiry, whatever the code does", async () => {
+    await ws("ws_db");
+    const id = await saveCase("ws_db", investigateFile("t.json", trace));
+    await expect(q("UPDATE agent_cases SET expires_at = NULL WHERE id = $1", [id])).rejects.toThrow();
+    await expect(q("UPDATE agent_cases SET expires_at = completed_at + interval '169 hours' WHERE id = $1", [id])).rejects.toThrow(/agent_cases_retention_bounded/);
+    await expect(q("UPDATE agent_cases SET expires_at = 'infinity' WHERE id = $1", [id])).rejects.toThrow(/agent_cases_retention_bounded/);
+    await expect(q("UPDATE agent_cases SET completed_at = NULL WHERE id = $1", [id])).rejects.toThrow();
+    // A future 7-day extension, recomputed from completion, is accepted.
+    await q("UPDATE agent_cases SET retention = 'extended-7d', expires_at = completed_at + interval '168 hours' WHERE id = $1", [id]);
+    expect(await getCase("ws_db", id)).toMatchObject({ retention: "extended-7d" });
+  });
+});
+
+describe("full workspace or service never deletes a live investigation", () => {
+  const snapshot = async () => (await q("SELECT id, workspace_id, bytes, completed_at, expires_at FROM agent_cases ORDER BY id")) as unknown[];
+
+  it("refused saves at the 50-case limit, the workspace byte limit and the global limit leave every live case untouched", async () => {
+    for (const w of ["ws_n1", "ws_n2", "ws_n3"]) await ws(w);
+    const c = investigateFile("t.json", trace);
+    const size = Buffer.byteLength(JSON.stringify(c));
+    for (let i = 0; i < MAX_CASES_PER_WORKSPACE; i++) await saveCase("ws_n1", c);
+    let before = await snapshot();
+    await expect(saveCase("ws_n1", c)).rejects.toThrow(WorkspaceCasesFull);
+    expect(await snapshot()).toEqual(before);
+
+    vi.stubEnv("SOLACE_CASES_WORKSPACE_BYTES", String(2 * size + 10));
+    await saveCase("ws_n2", c);
+    await saveCase("ws_n2", c);
+    before = await snapshot();
+    await expect(saveCase("ws_n2", c)).rejects.toThrow(WorkspaceCasesFull);
+    expect(await snapshot()).toEqual(before);
+
+    vi.stubEnv("SOLACE_CASES_GLOBAL_BYTES", String(MAX_CASES_PER_WORKSPACE * size + 2 * size + 10));
+    before = await snapshot();
+    await expect(saveCase("ws_n3", c)).rejects.toThrow(CaseStorageFull);
+    expect(await snapshot()).toEqual(before);
+    expect(await listCases("ws_n1", 100)).toHaveLength(MAX_CASES_PER_WORKSPACE);
   });
 });
 

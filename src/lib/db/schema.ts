@@ -207,13 +207,28 @@ export const SCHEMA: string[] = [
   // Stored size of the case's JSON in bytes, counted against the storage limits (lib/discovery/cases).
   `ALTER TABLE agent_cases ADD COLUMN IF NOT EXISTS bytes INTEGER NOT NULL DEFAULT 0`,
   `CREATE INDEX IF NOT EXISTS agent_cases_workspace ON agent_cases(workspace_id, created_at DESC)`,
-  // Retention (lib/discovery/caseRetention.ts): the tier that applied and when the case is deleted
-  // (NULL = kept until deleted). Cases saved before these columns existed get the free tier's 48 hours
-  // from creation; the backfill touches only rows without a tier, so it is a no-op once done.
+  // Retention (lib/discovery/caseRetention.ts): the tier that applied, when the investigation completed,
+  // and when the case is deleted (completed_at + the tier's hours). Cases saved before these columns
+  // existed were inserted when their investigation completed, so created_at is their completion time
+  // and they get the free tier's 48 hours from it: one that completed more than 48 hours ago is expired
+  // (unreachable) as soon as this runs. The backfills touch only rows still missing values, so they are
+  // no-ops once done; then the columns become NOT NULL and the window is bounded by a constraint, so no
+  // case can have a missing or unlimited expiry (at most 168 hours, MAX_CASE_RETENTION_HOURS).
   `ALTER TABLE agent_cases ADD COLUMN IF NOT EXISTS retention TEXT`,
+  `ALTER TABLE agent_cases ADD COLUMN IF NOT EXISTS completed_at TIMESTAMPTZ`,
   `ALTER TABLE agent_cases ADD COLUMN IF NOT EXISTS expires_at TIMESTAMPTZ`,
-  `UPDATE agent_cases SET retention = 'free', expires_at = created_at + interval '48 hours' WHERE retention IS NULL`,
-  `CREATE INDEX IF NOT EXISTS agent_cases_expiry ON agent_cases(expires_at) WHERE expires_at IS NOT NULL`,
+  `UPDATE agent_cases SET completed_at = created_at WHERE completed_at IS NULL`,
+  `UPDATE agent_cases SET retention = 'free', expires_at = completed_at + interval '48 hours' WHERE retention IS NULL OR expires_at IS NULL`,
+  `ALTER TABLE agent_cases ALTER COLUMN retention SET NOT NULL`,
+  `ALTER TABLE agent_cases ALTER COLUMN completed_at SET NOT NULL`,
+  `ALTER TABLE agent_cases ALTER COLUMN expires_at SET NOT NULL`,
+  `DO $$ BEGIN
+     IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'agent_cases_retention_bounded') THEN
+       ALTER TABLE agent_cases ADD CONSTRAINT agent_cases_retention_bounded
+         CHECK (expires_at > completed_at AND expires_at <= completed_at + interval '168 hours');
+     END IF;
+   END $$`,
+  `CREATE INDEX IF NOT EXISTS agent_cases_expiry ON agent_cases(expires_at)`,
   // The activity entry recording a case is deleted with the case (it names what was investigated).
   `ALTER TABLE activity ADD COLUMN IF NOT EXISTS case_id TEXT REFERENCES agent_cases(id) ON DELETE CASCADE`,
 ];

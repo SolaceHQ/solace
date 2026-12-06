@@ -33,9 +33,10 @@ async function limited(): Promise<string | null> {
   return r.ok ? null : `Too many investigations from this network. Try again in ${Math.ceil(r.retryAfterSeconds / 60)} minutes.`;
 }
 
-async function store(c: Parameters<typeof saveCase>[1], what: string): Promise<string> {
+/** Save a completed investigation; `completedAt` is when it completed (the start of its retention). */
+async function store(c: Parameters<typeof saveCase>[1], what: string, completedAt: Date): Promise<string> {
   const ws = await ensureWorkspace();
-  const { id } = await saveCase(ws.id, c);
+  const { id } = await saveCase(ws.id, c, completedAt);
   await logActivity(ws.id, "case-created", `Investigated ${what}: ${c.summary}`.slice(0, 500), { caseId: id });
   return id;
 }
@@ -65,7 +66,7 @@ export async function investigateIdentifierAction(_: InvestigateState, form: For
     } finally {
       clear();
     }
-    caseId = await store(c, c.subject.label);
+    caseId = await store(c, c.subject.label, new Date());
   } catch (e) {
     const msg = failure(e);
     if (msg) return { error: msg, value };
@@ -84,7 +85,7 @@ export async function importExecutionAction(_: InvestigateState, form: FormData)
   let caseId: string;
   try {
     const c = investigateFile(file.name || "uploaded file", await file.text());
-    caseId = await store(c, c.subject.label);
+    caseId = await store(c, c.subject.label, new Date());
   } catch (e) {
     const msg = failure(e);
     if (msg) return { error: msg };
