@@ -8,6 +8,9 @@ import { CONNECTORS, STATUS_LABEL, type ConnectorStatus } from "@/lib/discovery/
 import { cx } from "@/components/ui/cx";
 
 export const metadata: Metadata = { title: "Investigate an agent" };
+// The identifier investigation (a server action on this page, lib/discovery/actions) has a 50 s budget;
+// 60 s leaves room to store the case and respond. Valid on Vercel Hobby with or without Fluid compute.
+export const maxDuration = 60;
 
 const STATUS_CLS: Record<ConnectorStatus, string> = {
   available: "bg-accent-soft text-accent-text",

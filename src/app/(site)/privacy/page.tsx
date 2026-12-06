@@ -52,7 +52,9 @@ export default function PrivacyPage() {
         Chain RPC, the chain&apos;s block explorer API (it receives the wallet address being investigated) and, for agents in its directory, the public feeds
         their operators publish. When you upload an execution record (a trace or event file), Solace
         reads it in memory, redacts known secret patterns, and stores only the investigation built from it; the file itself is not kept. Uploaded text can include
-        tool inputs and outputs: upload only what you are entitled to share. Solace keeps the latest 50 agent investigations per workspace.</p>
+        tool inputs and outputs: upload only what you are entitled to share. Each workspace keeps at most its latest 50 agent
+        investigations and at most 5 MB of them in total; saving a new one removes that workspace&apos;s oldest ones when needed. When Solace&apos;s shared
+        storage for saved investigations is full, a new investigation may be refused and is then not stored.</p>
       <p><b className="text-ink">On-chain tools.</b> Saved investigations, notes and history in the on-chain tools are stored only in your browser&apos;s local storage. Lookups
         are passed through the Solace server to the Robinhood Chain RPC and public data sources, and are not logged with identifiers.</p>
 
