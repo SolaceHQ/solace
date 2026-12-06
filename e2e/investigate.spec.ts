@@ -32,10 +32,18 @@ test("an uploaded LangGraph trace becomes an investigation; another browser cann
   await expect(page.getByTestId("case-sources").locator('[data-source="import-opentelemetry"]')).toHaveAttribute("data-status", "ok");
   await expect(page.getByTestId("case-execution").first()).toContainText("read_file");
   await expect(page.getByTestId("case-limitations")).toContainText("The file itself is not kept");
+  // Free-tier retention: the exact deletion time (48 hours after creation) and a countdown.
+  const retention = page.getByTestId("case-retention");
+  await expect(retention).toContainText("kept for 48 hours from creation");
+  await expect(retention.getByTestId("case-countdown")).toHaveText(/^(47 h \d\d|48 h 00) min$/);
+  const expires = Date.parse((await retention.locator("time").getAttribute("datetime"))!);
+  expect(Math.abs(expires - Date.now() - 48 * 3_600_000)).toBeLessThan(5 * 60_000);
   const url = new URL(page.url()).pathname;
 
   await page.goto("/app/investigate");
+  await expect(page.getByTestId("retention-notice")).toContainText("saved for 48 hours");
   await expect(page.getByTestId("cases-list")).toContainText("OpenTelemetry trace (OTLP/JSON): langgraph.otlp.json");
+  await expect(page.getByTestId("cases-list").getByTestId("case-countdown").first()).toHaveText(/h \d\d min$/);
 
   const other = await (await browser.newContext()).newPage();
   const res = await other.goto(url);

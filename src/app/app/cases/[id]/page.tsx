@@ -4,10 +4,12 @@ import { notFound } from "next/navigation";
 import { Search } from "lucide-react";
 import { ReportView } from "@/components/workspace/ReportView";
 import { TruncatedHeading } from "@/components/workspace/TruncatedHeading";
+import { CaseExpiry } from "@/components/workspace/CaseExpiry";
 import { Card, ConfidenceText, SeverityBadge, When } from "@/components/workspace/ui";
 import { cx } from "@/components/ui/cx";
 import { currentWorkspace } from "@/lib/workspace/identity";
 import { getCase } from "@/lib/discovery/cases";
+import { FREE_CASE_RETENTION_HOURS } from "@/lib/discovery/caseRetention";
 import { CONNECTORS } from "@/lib/discovery/connectors";
 import type { Basis, CaseEdge, CaseNode, NodeKind, SourceStatus } from "@/lib/discovery/model";
 
@@ -54,6 +56,9 @@ function Attrs({ n }: { n: CaseNode }) {
   );
 }
 
+/** The server's clock when the page is rendered (the countdown's starting point). */
+const renderedAt = () => Date.now();
+
 export default async function CasePage({ params }: PageProps<"/app/cases/[id]">) {
   const { id } = await params;
   const ws = await currentWorkspace();
@@ -75,6 +80,11 @@ export default async function CasePage({ params }: PageProps<"/app/cases/[id]">)
           </p>
         </div>
       </div>
+
+      <p className="mb-5 rounded-lg border border-line bg-surface-2 px-4 py-3 text-[13.5px] text-ink-2" data-testid="case-retention">
+        <CaseExpiry expiresAt={c.expiresAt} now={renderedAt()} />.{" "}
+        {c.expiresAt && <>On the free tier, saved investigations are kept for {FREE_CASE_RETENTION_HOURS} hours from creation, then deleted with everything stored for them.</>}
+      </p>
 
       <Card title="Summary">
         <p className="text-[15px] text-ink" data-testid="case-summary">{r.summary}</p>

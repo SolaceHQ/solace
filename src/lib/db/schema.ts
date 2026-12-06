@@ -207,4 +207,13 @@ export const SCHEMA: string[] = [
   // Stored size of the case's JSON in bytes, counted against the storage limits (lib/discovery/cases).
   `ALTER TABLE agent_cases ADD COLUMN IF NOT EXISTS bytes INTEGER NOT NULL DEFAULT 0`,
   `CREATE INDEX IF NOT EXISTS agent_cases_workspace ON agent_cases(workspace_id, created_at DESC)`,
+  // Retention (lib/discovery/caseRetention.ts): the tier that applied and when the case is deleted
+  // (NULL = kept until deleted). Cases saved before these columns existed get the free tier's 48 hours
+  // from creation; the backfill touches only rows without a tier, so it is a no-op once done.
+  `ALTER TABLE agent_cases ADD COLUMN IF NOT EXISTS retention TEXT`,
+  `ALTER TABLE agent_cases ADD COLUMN IF NOT EXISTS expires_at TIMESTAMPTZ`,
+  `UPDATE agent_cases SET retention = 'free', expires_at = created_at + interval '48 hours' WHERE retention IS NULL`,
+  `CREATE INDEX IF NOT EXISTS agent_cases_expiry ON agent_cases(expires_at) WHERE expires_at IS NOT NULL`,
+  // The activity entry recording a case is deleted with the case (it names what was investigated).
+  `ALTER TABLE activity ADD COLUMN IF NOT EXISTS case_id TEXT REFERENCES agent_cases(id) ON DELETE CASCADE`,
 ];

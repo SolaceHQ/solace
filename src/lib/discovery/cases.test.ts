@@ -18,7 +18,14 @@ vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
 
 const { db, resetDbForTests } = await import("@/lib/db");
 const { resetThrottleForTests } = await import("@/lib/security/throttle");
-const { saveCase, getCase, listCases, MAX_CASES_PER_WORKSPACE, CaseTooLarge, CaseStorageFull, caseLimits } = await import("./cases");
+const { saveCase: save, getCase, listCases, MAX_CASES_PER_WORKSPACE, CaseTooLarge, CaseStorageFull, WorkspaceCasesFull, caseLimits } = await import("./cases");
+const { runHousekeeping } = await import("@/lib/ingest/retention");
+const { logActivity } = await import("@/lib/workspace/service");
+const { FREE_CASE_RETENTION_HOURS } = await import("./caseRetention");
+/** Save and return the id. */
+const saveCase = async (w: string, c: Parameters<typeof save>[1]) => (await save(w, c)).id;
+/** Move a case's expiry (simulates time passing). */
+const expireAt = (id: string, sql: string) => q(`UPDATE agent_cases SET expires_at = ${sql} WHERE id = $1`, [id]);
 const { investigateFile } = await import("./investigate");
 const { importExecutionAction, investigateIdentifierAction } = await import("./actions");
 
@@ -53,11 +60,76 @@ describe("case storage", () => {
     expect(await q("SELECT * FROM agent_cases")).toHaveLength(0);
   });
 
-  it(`keeps the latest ${MAX_CASES_PER_WORKSPACE} per workspace`, async () => {
+  it(`refuses a case beyond ${MAX_CASES_PER_WORKSPACE} per workspace and deletes nothing to make room`, async () => {
     await ws("ws_c");
     const c = investigateFile("t.json", trace);
-    for (let i = 0; i < MAX_CASES_PER_WORKSPACE + 3; i++) await saveCase("ws_c", c);
+    for (let i = 0; i < MAX_CASES_PER_WORKSPACE; i++) await saveCase("ws_c", c);
+    await expect(saveCase("ws_c", c)).rejects.toThrow(WorkspaceCasesFull);
+    await expect(saveCase("ws_c", c)).rejects.toThrow(/as many saved investigations as it can .* earliest one is deleted at .* UTC/);
     expect(await listCases("ws_c", 100)).toHaveLength(MAX_CASES_PER_WORKSPACE);
+  });
+});
+
+describe("48-hour retention", () => {
+  it("a new case expires 48 hours after creation and records its tier", async () => {
+    await ws("ws_r");
+    const before = Date.now();
+    const { id, expiresAt } = await save("ws_r", investigateFile("t.json", trace));
+    const ms = new Date(expiresAt!).getTime() - before;
+    expect(FREE_CASE_RETENTION_HOURS).toBe(48);
+    expect(ms).toBeGreaterThan(48 * 3_600_000 - 60_000);
+    expect(ms).toBeLessThan(48 * 3_600_000 + 60_000);
+    expect(await getCase("ws_r", id)).toMatchObject({ retention: "free", expiresAt });
+    expect((await listCases("ws_r"))[0]).toMatchObject({ id, retention: "free", expiresAt });
+  });
+
+  it("an expired case is never returned, even before it is deleted", async () => {
+    await ws("ws_e");
+    const id = await saveCase("ws_e", investigateFile("t.json", trace));
+    await expireAt(id, "now() - interval '1 second'");
+    expect(await getCase("ws_e", id)).toBeNull();
+    expect(await listCases("ws_e")).toHaveLength(0);
+    expect(await q("SELECT id FROM agent_cases")).toHaveLength(1); // still stored, but unreachable
+  });
+
+  it("housekeeping deletes expired cases and their activity entries, and nothing else", async () => {
+    await ws("ws_h1");
+    await ws("ws_h2");
+    const old = await saveCase("ws_h1", investigateFile("t.json", trace));
+    const live = await saveCase("ws_h1", investigateFile("t.json", trace));
+    const other = await saveCase("ws_h2", investigateFile("t.json", trace));
+    for (const [w, id] of [["ws_h1", old], ["ws_h1", live], ["ws_h2", other]]) await logActivity(w, "case-created", `Investigated ${id}`, { caseId: id });
+    await expireAt(old, "now() - interval '1 minute'");
+    // Decided from the database alone: a fresh run (as after a restart) finds what is due.
+    const r = await runHousekeeping();
+    expect(r.cases).toBe(1);
+    expect(((await q("SELECT id FROM agent_cases ORDER BY id")) as { id: string }[]).map((x) => x.id).sort()).toEqual([live, other].sort());
+    expect(((await q("SELECT case_id FROM activity")) as { case_id: string }[]).map((x) => x.case_id).sort()).toEqual([live, other].sort());
+    expect((await runHousekeeping()).cases).toBe(0);
+  });
+
+  it("expired cases free their workspace's room and are deleted when a new case is saved", async () => {
+    await ws("ws_f");
+    const size = Buffer.byteLength(JSON.stringify(investigateFile("t.json", trace)));
+    vi.stubEnv("SOLACE_CASES_WORKSPACE_BYTES", String(Math.floor(1.5 * size)));
+    const first = await saveCase("ws_f", investigateFile("t.json", trace));
+    await expect(saveCase("ws_f", investigateFile("t.json", trace))).rejects.toThrow(WorkspaceCasesFull);
+    await expireAt(first, "now() - interval '1 second'");
+    await saveCase("ws_f", investigateFile("t.json", trace));
+    expect(await q("SELECT id FROM agent_cases WHERE id = $1", [first])).toHaveLength(0);
+  });
+
+  it("cases saved before retention existed are given 48 hours from creation by the migration", async () => {
+    await ws("ws_m");
+    await q("INSERT INTO agent_cases (id, workspace_id, subject, kind, summary, report, created_at) VALUES ('case_legacy', 'ws_m', 's', 'k', 'x', '{}', now() - interval '50 hours')");
+    await q("INSERT INTO agent_cases (id, workspace_id, subject, kind, summary, report, created_at) VALUES ('case_recent', 'ws_m', 's', 'k', 'x', '{}', now() - interval '1 hour')");
+    const { SCHEMA } = await import("@/lib/db/schema");
+    for (const sql of SCHEMA) await q(sql); // idempotent re-run, as at every cold start
+    const rows = (await q("SELECT id, retention, expires_at > now() AS live FROM agent_cases ORDER BY id")) as { id: string; retention: string; live: boolean }[];
+    expect(rows).toEqual([
+      { id: "case_legacy", retention: "free", live: false },
+      { id: "case_recent", retention: "free", live: true },
+    ]);
   });
 });
 
@@ -87,16 +159,17 @@ describe("case storage limits", () => {
     expect(await q("SELECT * FROM agent_cases")).toHaveLength(0);
   });
 
-  it("a full workspace makes room by removing its own oldest cases, never another workspace's", async () => {
+  it("a full workspace refuses new cases with a clear error and never touches another workspace", async () => {
     await ws("ws_w");
     await ws("ws_x");
     vi.stubEnv("SOLACE_CASES_WORKSPACE_BYTES", String(Math.floor(3.5 * size)));
     const other = await saveCase("ws_x", c());
     const ids = [];
-    for (let i = 0; i < 5; i++) ids.push(await saveCase("ws_w", c()));
-    expect((await listCases("ws_w")).map((x) => x.id)).toEqual(ids.slice(2).reverse());
-    expect(await total("WHERE workspace_id = 'ws_w'")).toBeLessThanOrEqual(3.5 * size);
+    for (let i = 0; i < 3; i++) ids.push(await saveCase("ws_w", c()));
+    await expect(saveCase("ws_w", c())).rejects.toThrow(WorkspaceCasesFull);
+    expect((await listCases("ws_w")).map((x) => x.id).sort()).toEqual([...ids].sort());
     expect(await getCase("ws_x", other)).toBeTruthy();
+    expect(await saveCase("ws_x", c())).toBeTruthy(); // the other workspace still has room
   });
 
   it("when the service-wide storage is full, new cases are refused and nothing is removed", async () => {
@@ -125,7 +198,9 @@ describe("case storage limits", () => {
     vi.stubEnv("DATABASE_URL", "");
     await ws("ws_one");
     vi.stubEnv("SOLACE_CASES_WORKSPACE_BYTES", String(2 * size + 10));
-    await Promise.all(Array.from({ length: 6 }, () => saveCase("ws_one", c())));
+    const one = await Promise.allSettled(Array.from({ length: 6 }, () => saveCase("ws_one", c())));
+    expect(one.filter((r) => r.status === "fulfilled")).toHaveLength(2);
+    expect(one.filter((r) => r.status === "rejected").every((r) => (r as PromiseRejectedResult).reason instanceof WorkspaceCasesFull)).toBe(true);
     expect(await total("WHERE workspace_id = 'ws_one'")).toBeLessThanOrEqual(2 * size + 10);
     expect(await listCases("ws_one")).toHaveLength(2);
   });
@@ -138,6 +213,9 @@ describe("actions", () => {
     vi.stubEnv("SOLACE_CASE_MAX_BYTES", "");
     vi.stubEnv("SOLACE_CASES_GLOBAL_BYTES", "1000");
     expect(await importExecutionAction({}, upload("trace.json", trace))).toMatchObject({ error: expect.stringMatching(/storage for saved investigations is full/) });
+    vi.stubEnv("SOLACE_CASES_GLOBAL_BYTES", "");
+    vi.stubEnv("SOLACE_CASES_WORKSPACE_BYTES", "1000");
+    expect(await importExecutionAction({}, upload("trace.json", trace))).toMatchObject({ error: expect.stringMatching(/workspace already holds as many saved investigations/) });
     expect(await q("SELECT * FROM agent_cases")).toHaveLength(0);
   });
 
@@ -145,8 +223,8 @@ describe("actions", () => {
     await expect(importExecutionAction({}, upload("trace.json", trace))).rejects.toMatchObject({ to: expect.stringMatching(/^\/app\/cases\/case_/) });
     const [row] = (await q("SELECT report FROM agent_cases")) as { report: unknown }[];
     expect(JSON.stringify(row.report)).not.toContain("resourceSpans");
-    const [a] = (await q("SELECT kind FROM activity WHERE kind = 'case-created'")) as unknown[];
-    expect(a).toBeTruthy();
+    const [a] = (await q("SELECT a.case_id, c.id FROM activity a JOIN agent_cases c ON c.id = a.case_id WHERE a.kind = 'case-created'")) as unknown[];
+    expect(a).toBeTruthy(); // linked to its case, so it is deleted with it
   });
 
   it("refuses unrecognised files and identifiers without creating anything", async () => {

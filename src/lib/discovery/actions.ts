@@ -8,7 +8,7 @@ import { logActivity } from "@/lib/workspace/service";
 import { ImportError, IMPORT_MAX_BYTES } from "@/lib/agents/importFile";
 import { identify } from "./identify";
 import { defaultDeps, investigateFile, investigateIdentifier } from "./investigate";
-import { CaseStorageFull, CaseTooLarge, saveCase, workspaceRuns } from "./cases";
+import { CaseStorageFull, CaseTooLarge, saveCase, WorkspaceCasesFull, workspaceRuns } from "./cases";
 
 /**
  * Start an investigation from an identifier or an uploaded execution record. Each runs in the
@@ -35,15 +35,15 @@ async function limited(): Promise<string | null> {
 
 async function store(c: Parameters<typeof saveCase>[1], what: string): Promise<string> {
   const ws = await ensureWorkspace();
-  const id = await saveCase(ws.id, c);
-  await logActivity(ws.id, "case-created", `Investigated ${what}: ${c.summary}`.slice(0, 500));
+  const { id } = await saveCase(ws.id, c);
+  await logActivity(ws.id, "case-created", `Investigated ${what}: ${c.summary}`.slice(0, 500), { caseId: id });
   return id;
 }
 
 function failure(e: unknown): string | null {
   if (e instanceof DatabaseNotConfigured) return "Workspaces are not available on this deployment yet: no database is configured.";
   if (e instanceof WorkspaceLimit) return "Too many new workspaces from this network. Try again later.";
-  if (e instanceof CaseTooLarge || e instanceof CaseStorageFull || e instanceof ImportError) return e.message;
+  if (e instanceof CaseTooLarge || e instanceof CaseStorageFull || e instanceof WorkspaceCasesFull || e instanceof ImportError) return e.message;
   return null;
 }
 

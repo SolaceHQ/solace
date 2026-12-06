@@ -86,18 +86,34 @@ such as Rushr.
 
 ## Safety and limits
 
-- Cases live in the visitor's anonymous workspace (`agent_cases`, deleted with it). Storage limits,
-  checked inside one transaction under an advisory lock before anything is written (so parallel
-  requests cannot pass them together; tested on PGlite and on a real Postgres with parallel
-  connections, `cases.pg.test.ts`):
+- Cases live in the visitor's anonymous workspace (`agent_cases`, deleted with it).
+- **Retention (free tier): 48 hours from creation** (`lib/discovery/caseRetention.ts`, the one place
+  that decides it). Each case records its tier (`retention`) and `expires_at`; the case page shows the
+  exact deletion time (UTC) and a countdown, and the list shows it per case.
+  - From `expires_at` on, the case is unreachable: every read (`getCase`, `listCases`, so the case
+    page, the list and anything built on them) filters on it, whether or not it has been deleted yet.
+  - Deletion is decided from the database, never from in-memory timers, so restarts lose nothing:
+    retention housekeeping (`lib/ingest/retention.ts`, after workspace page loads and ingest requests,
+    at most every 10 minutes per instance) deletes expired cases in batches; each case save also
+    deletes up to 500 expired cases under its lock. The activity entry recording a case
+    (`activity.case_id`, `ON DELETE CASCADE`) is deleted with it. Deleting a workspace deletes its cases.
+  - With no traffic at all nothing runs, so an expired case can stay in the database (unreachable)
+    until the next request triggers housekeeping. A scheduled job (Vercel Cron, one run a day on
+    Hobby) would bound that; it is not set up.
+  - Future tiers (credits or a wallet): `caseRetentionFor(workspaceId)` returns the tier and hours for
+    new cases (`hours: null` = kept until deleted), and extending an existing case is an update of its
+    `retention` and `expires_at`. Reads, limits and deletion already follow `expires_at`, so neither
+    needs to change.
+- Storage limits, checked inside one transaction under an advisory lock before anything is written
+  (so parallel requests cannot pass them together; tested on PGlite and on a real Postgres with
+  parallel connections, `cases.pg.test.ts`). Only cases that have not expired count, and nothing is
+  ever deleted to make room: a case that would pass a limit is refused with a message saying why.
   - **1 MB per case** (`SOLACE_CASE_MAX_BYTES`, default 1,000,000 bytes of stored JSON): a larger case
-    is refused with a message naming its size and the limit; nothing is stored.
-  - **5 MB per workspace** (`SOLACE_CASES_WORKSPACE_BYTES`, default 5,000,000) and **50 cases per
-    workspace**: a new case makes room by removing that workspace's own oldest cases, never another
-    workspace's.
-  - **50 MB for the whole service** (`SOLACE_CASES_GLOBAL_BYTES`, default 50,000,000): when a new case
-    would pass it, the case is refused ("storage for saved investigations is full") and nothing is
-    removed. Counted from the `bytes` column; cases stored before the column existed count as 0.
+    is refused with a message naming its size and the limit.
+  - **50 cases and 5 MB per workspace** (`SOLACE_CASES_WORKSPACE_BYTES`, default 5,000,000): refused
+    with the time the workspace's earliest case expires, after which a new one fits.
+  - **50 MB for the whole service** (`SOLACE_CASES_GLOBAL_BYTES`, default 50,000,000): refused with
+    "storage for saved investigations is full"; space frees up as cases expire.
   - Typical cases measured 12.5 to 16 KB; the 4 MB upload limit alone allowed cases of about 18 MB.
 - Uploaded files: 4 MB (Vercel refuses function request bodies over 4.5 MB; the browser checks the
   size before sending), 20,000 spans, 10 executions; redacted by pattern (the ingestion patterns)

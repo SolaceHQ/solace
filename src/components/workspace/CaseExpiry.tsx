@@ -1,0 +1,46 @@
+"use client";
+import { useEffect, useState } from "react";
+
+const fmt = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" });
+
+/** "1 h 05 min" style remaining time; "less than a minute" under 60 s. */
+export function remaining(ms: number): string {
+  if (ms <= 0) return "now";
+  const min = Math.floor(ms / 60_000);
+  if (min < 1) return "less than a minute";
+  const h = Math.floor(min / 60);
+  const m = min % 60;
+  return h ? `${h} h ${String(m).padStart(2, "0")} min` : `${m} min`;
+}
+
+/**
+ * When a saved investigation is deleted: the exact time (UTC) and a countdown that updates every
+ * 30 seconds. The first render uses the server's clock (`now`), so server and browser render the same
+ * text; the browser's clock takes over after that. At zero it says the investigation has expired;
+ * the server no longer serves it from that moment.
+ */
+export function CaseExpiry({ expiresAt, now, compact = false }: { expiresAt: string | null; now: number; compact?: boolean }) {
+  const [t, setT] = useState(now);
+  useEffect(() => {
+    const tick = () => setT(Date.now());
+    const first = setTimeout(tick, 0);
+    const i = setInterval(tick, 30_000);
+    return () => {
+      clearTimeout(first);
+      clearInterval(i);
+    };
+  }, []);
+  if (!expiresAt) return <span data-testid="case-expiry">Kept with your workspace (no expiry)</span>;
+  const left = new Date(expiresAt).getTime() - t;
+  const at = (
+    <time dateTime={expiresAt} title={expiresAt}>
+      {fmt.format(new Date(expiresAt))} UTC
+    </time>
+  );
+  if (left <= 0) return <span data-testid="case-expiry" data-expired="true">Expired at {at}: this investigation has been deleted.</span>;
+  return (
+    <span data-testid="case-expiry">
+      {compact ? "Deleted" : "Deleted automatically"} at {at} (in <span data-testid="case-countdown">{remaining(left)}</span>)
+    </span>
+  );
+}

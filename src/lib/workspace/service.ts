@@ -24,8 +24,8 @@ export interface Activity {
   at: string;
 }
 
-export async function logActivity(workspaceId: string, kind: ActivityKind, summary: string, refs: { agentId?: string; investigationId?: string } = {}) {
-  await (await db()).query("INSERT INTO activity (id, workspace_id, agent_id, investigation_id, kind, summary) VALUES ($1, $2, $3, $4, $5, $6)", [newId("act"), workspaceId, refs.agentId ?? null, refs.investigationId ?? null, kind, summary]);
+export async function logActivity(workspaceId: string, kind: ActivityKind, summary: string, refs: { agentId?: string; investigationId?: string; caseId?: string } = {}) {
+  await (await db()).query("INSERT INTO activity (id, workspace_id, agent_id, investigation_id, case_id, kind, summary) VALUES ($1, $2, $3, $4, $5, $6, $7)", [newId("act"), workspaceId, refs.agentId ?? null, refs.investigationId ?? null, refs.caseId ?? null, kind, summary]);
 }
 
 export async function listActivity(workspaceId: string, limit = 100): Promise<Activity[]> {

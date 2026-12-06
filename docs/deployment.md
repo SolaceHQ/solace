@@ -50,10 +50,17 @@ The release branch (agent investigations, prepared for release, not deployed) ad
 deployed `fbd71e2`: identifier and uploaded-record investigations (`/app/investigate`), the
 `agent_cases` table and its storage limits. Deploying it needs the owner's approval.
 
-- **Schema (additive, applied at cold start):** `CREATE TABLE IF NOT EXISTS agent_cases`,
-  `ALTER TABLE agent_cases ADD COLUMN IF NOT EXISTS bytes`, `CREATE INDEX IF NOT EXISTS
-  agent_cases_workspace`. Older code ignores the table, so a rollback to `fbd71e2`
-  (`dpl_B1eqHgzoMoqqdMq5Q5JdGhvPYyLi`) needs no database change.
+- **Schema (additive, applied at cold start):** `CREATE TABLE IF NOT EXISTS agent_cases`;
+  `ALTER TABLE agent_cases ADD COLUMN IF NOT EXISTS` `bytes`, `retention`, `expires_at`; a backfill
+  giving cases without a tier 48 hours from creation (a no-op once done); indexes
+  `agent_cases_workspace` and `agent_cases_expiry`; and `ALTER TABLE activity ADD COLUMN IF NOT
+  EXISTS case_id ... REFERENCES agent_cases(id) ON DELETE CASCADE`. Older code ignores the new table
+  and columns, so a rollback to `fbd71e2` (`dpl_B1eqHgzoMoqqdMq5Q5JdGhvPYyLi`) needs no database
+  change. After a rollback, expired cases are no longer deleted until this release is back (older
+  code does not run that housekeeping); they stay unreachable only to this code, and `fbd71e2` has no
+  page that shows them.
+- **Retention:** saved agent investigations are kept 48 hours (free tier), see
+  [agent-investigations.md](agent-investigations.md#safety-and-limits).
 - **New optional variables** (defaults apply when unset; no change is needed to deploy):
   `SOLACE_CASE_MAX_BYTES` (1,000,000), `SOLACE_CASES_WORKSPACE_BYTES` (5,000,000),
   `SOLACE_CASES_GLOBAL_BYTES` (50,000,000), and `SOLACE_EXPLORER_API_KEY` (optional free Blockscout

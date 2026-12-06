@@ -3,7 +3,9 @@ import Link from "next/link";
 import { Card, Empty, When, WsHeader } from "@/components/workspace/ui";
 import { IdentifierForm, ImportForm } from "@/components/workspace/InvestigateForms";
 import { currentWorkspace } from "@/lib/workspace/identity";
-import { listCases } from "@/lib/discovery/cases";
+import { listCases, MAX_CASES_PER_WORKSPACE } from "@/lib/discovery/cases";
+import { FREE_CASE_RETENTION_HOURS } from "@/lib/discovery/caseRetention";
+import { CaseExpiry } from "@/components/workspace/CaseExpiry";
 import { CONNECTORS, STATUS_LABEL, type ConnectorStatus } from "@/lib/discovery/connectors";
 import { cx } from "@/components/ui/cx";
 
@@ -24,6 +26,9 @@ const EXAMPLES = [
   { q: "erc8004:26287", what: "An ERC-8004 agent identity on Robinhood Chain" },
   { q: "0xF965596B6b9e76Ec08c2DD2147AC88f72E9eBA4a", what: "A wallet Nomad says Nomad AI trades from" },
 ];
+
+/** The server's clock when the page is rendered (the countdowns' starting point). */
+const renderedAt = () => Date.now();
 
 export default async function InvestigatePage({ searchParams }: PageProps<"/app/investigate">) {
   const sp = await searchParams;
@@ -61,6 +66,10 @@ export default async function InvestigatePage({ searchParams }: PageProps<"/app/
       </div>
 
       <Card title="Your investigations" className="mt-5">
+        <p className="mb-3 text-[13px] text-ink-2" data-testid="retention-notice">
+          Free tier: each investigation is saved for {FREE_CASE_RETENTION_HOURS} hours from when it is created, then deleted automatically with everything
+          stored for it. A workspace holds up to {MAX_CASES_PER_WORKSPACE} saved investigations at a time.
+        </p>
         {cases.length === 0 ? (
           <Empty title="No agent investigations yet">Investigations you start here are listed here, in this browser&apos;s workspace.</Empty>
         ) : (
@@ -69,7 +78,7 @@ export default async function InvestigatePage({ searchParams }: PageProps<"/app/
               <li key={c.id} className="py-3">
                 <Link href={`/app/cases/${c.id}`} className="text-[14.5px] font-medium text-ink hover:text-accent-text hover:underline wrap-anywhere">{c.subject}</Link>
                 <p className="mt-0.5 text-[13px] text-ink-2">{c.summary}</p>
-                <p className="mt-0.5 text-[12px] text-ink-3"><When at={c.createdAt} /></p>
+                <p className="mt-0.5 text-[12px] text-ink-3"><When at={c.createdAt} /> · <CaseExpiry expiresAt={c.expiresAt} now={renderedAt()} compact /></p>
               </li>
             ))}
           </ul>

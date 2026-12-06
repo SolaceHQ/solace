@@ -36,7 +36,7 @@ const snapshot = async (d: Db) => ({
   workspaces: await d.query("SELECT id, token_hash, created_at, expires_at FROM workspaces ORDER BY id"),
   agents: await d.query("SELECT * FROM agents ORDER BY id"),
   investigations: await d.query("SELECT id, workspace_id, agent_id, source_ref, name, status, execution_status, report, events_count, findings_count, max_severity, created_at, updated_at FROM investigations ORDER BY id"),
-  activity: await d.query("SELECT * FROM activity ORDER BY id"),
+  activity: await d.query("SELECT id, workspace_id, agent_id, investigation_id, kind, summary, at FROM activity ORDER BY id"),
 });
 
 describe("migrating a production (381a8c9) database", () => {
@@ -46,6 +46,8 @@ describe("migrating a production (381a8c9) database", () => {
     for (const s of SCHEMA) await d.query(s);
     expect(await snapshot(d)).toEqual(before);
     expect(await d.query("SELECT source FROM investigations")).toEqual([{ source: null }]);
+    // Existing activity gets case_id NULL (it records no saved agent investigation).
+    expect(await d.query("SELECT case_id FROM activity")).toEqual([{ case_id: null }]);
   }, 60_000);
 
   it("is idempotent: running it again (every cold start does) changes nothing", async () => {

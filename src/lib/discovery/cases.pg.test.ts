@@ -9,7 +9,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { closeDbForTests, db } from "@/lib/db";
-import { CaseStorageFull, saveCase } from "./cases";
+import { CaseStorageFull, saveCase, WorkspaceCasesFull } from "./cases";
 import { investigateFile } from "./investigate";
 
 const PG = process.env.SOLACE_TEST_PG_URL;
@@ -53,8 +53,21 @@ suite("real Postgres: case storage limits under concurrency", () => {
     await saveCase(wss[1], c());
     process.env.SOLACE_CASES_WORKSPACE_BYTES = String(3 * size + 10);
     const results = await Promise.allSettled(Array.from({ length: 15 }, () => saveCase(wss[0], c())));
-    expect(results.every((r) => r.status === "fulfilled")).toBe(true);
+    expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(3);
+    expect(results.filter((r) => r.status === "rejected").every((r) => (r as PromiseRejectedResult).reason instanceof WorkspaceCasesFull)).toBe(true);
     expect(await total("WHERE workspace_id = $1", [wss[0]])).toBeLessThanOrEqual(3 * size + 10);
     expect(await total("WHERE workspace_id = $1", [wss[1]])).toBe(size);
+  });
+
+  it("expired cases stop counting at once; parallel saves reuse their room exactly once", async () => {
+    process.env.SOLACE_CASES_GLOBAL_BYTES = String(4 * size + 10);
+    for (let i = 0; i < 4; i++) await saveCase(wss[i], c());
+    await expect(saveCase(wss[0], c())).rejects.toThrow(CaseStorageFull);
+    // Two of the four expire (no housekeeping has run): exactly two of many parallel saves fit.
+    await (await db()).query("UPDATE agent_cases SET expires_at = now() - interval '1 second' WHERE workspace_id = ANY($1::text[])", [[wss[0], wss[1]]]);
+    const results = await Promise.allSettled(Array.from({ length: 12 }, (_, i) => saveCase(wss[i % 4], c())));
+    expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(2);
+    expect(await total()).toBeLessThanOrEqual(4 * size + 10);
+    expect(await total("WHERE expires_at <= now()")).toBe(0); // the expired ones were deleted under the lock
   });
 });
