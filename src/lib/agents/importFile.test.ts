@@ -6,9 +6,10 @@ import { buildReport } from "./normalized";
 import { SAMPLE_CONVERSATION, SAMPLE_EVENTS } from "./fixtures";
 
 /**
- * The fixtures in __imports__ were produced by running real framework code (LangGraph 1.2 with the
- * OpenInference instrumentor, and the OpenAI Agents SDK 0.26 with its own tracing and OpenInference),
- * with a scripted model instead of an LLM. The scripts that produced them are next to them. Only
+ * The fixtures in __imports__ were produced by running real framework code with a scripted model
+ * instead of an LLM: LangGraph 1.2 (OpenInference), the OpenAI Agents SDK 0.26 (its own tracing and
+ * OpenInference), CrewAI 1.15 (OpenInference, function calling and text/ReAct agents), and the Claude
+ * Agent SDK 0.2 with its bundled Claude Code CLI (OpenInference; a scripted Messages API stand-in). The scripts that produced them are next to them. Only
  * local file paths in stack traces were shortened.
  */
 const fixture = (f: string) => readFileSync(join(__dirname, "__imports__", f), "utf8");
@@ -93,5 +94,47 @@ describe("OpenHands events and format detection", () => {
     const out = JSON.stringify(buildReport(importExecutionFile("t.json", JSON.stringify(doc), AT).runs[0]));
     expect(out).not.toMatch(/abcdefghijklmnop/);
     expect(out).toMatch(/\[REDACTED\]/);
+  });
+});
+
+describe("OpenTelemetry (CrewAI + OpenInference, a two-agent crew)", () => {
+  it("attributes each tool call to its agent and finds the unresolved failures", () => {
+    const { format, runs, reports } = report("crewai.otlp.json");
+    expect(format).toBe("opentelemetry");
+    const r = reports[0];
+    expect(runs[0].graph?.agents).toEqual(["Incident researcher", "Digest writer"]);
+    const tools = r.timeline.filter((s) => s.type === "tool");
+    expect(tools.map((s) => s.type === "tool" && `${s.actor}|${s.tool}:${s.status}`)).toEqual([
+      "Incident researcher|fetch_status_page:failed",
+      "Incident researcher|fetch_status_page:failed",
+      "Incident researcher|search_incidents:succeeded",
+      "Digest writer|save_digest:failed",
+      "Digest writer|save_digest:succeeded",
+    ]);
+    expect(r.stats.retries).toBe(1);
+    expect(r.findings.find((f) => f.category === "timeout")).toMatchObject({ rule: "unresolved-failure" });
+    expect(r.limitations.join(" ")).toMatch(/no model-call spans/);
+    expect(JSON.stringify(r)).not.toMatch(/Traceback|site-packages/);
+  });
+
+  it("a crew whose instrumentation recorded no tool calls says so instead of reporting a clean run", () => {
+    const { reports } = report("crewai-react.otlp.json");
+    expect(reports[0].stats.toolCalls).toBe(0);
+    expect(reports[0].limitations.join(" ")).toMatch(/2 agent spans but no tool spans.*does not mean no tool failed/);
+  });
+});
+
+describe("OpenTelemetry (Claude Agent SDK + OpenInference)", () => {
+  it("reconstructs built-in and MCP tool calls, keeps the failing command's message, and detects parallel calls", () => {
+    const { reports } = report("claude-agent-sdk.otlp.json");
+    const r = reports[0];
+    expect(r.conversation.executionStatus).toBe("completed");
+    const tools = r.timeline.filter((s) => s.type === "tool");
+    expect(tools.map((s) => s.type === "tool" && `${s.tool}:${s.status}`)).toEqual(["Bash:failed", "mcp__ops__lookup_deploy:failed", "Read:succeeded", "Read:succeeded"]);
+    const bash = tools[0];
+    expect(bash.type === "tool" && bash.failure).toMatch(/Exit code 1: cat: \/work\/deploy\/config.yaml: No such file/);
+    expect(r.findings.find((f) => f.category === "not-found")).toBeTruthy();
+    // The two reads were issued in one model turn and overlapped.
+    expect(r.timeline.some((s) => s.type === "message" && /ran concurrently/.test(s.text))).toBe(true);
   });
 });

@@ -31,6 +31,8 @@ export interface Identifier {
 
 /** The ERC-8004 Identity Registry: the same address on every mainnet (CREATE2), verified on Robinhood Chain on 2026-12-05. */
 export const ERC8004_IDENTITY_REGISTRY = "0x8004a169fb4a3325136eb29fa0ceb6d2e539a432";
+/** The official Identity Registry deployments (github.com/erc-8004/erc-8004-contracts), per network. */
+export const ERC8004_REGISTRIES: Record<string, string> = { mainnet: ERC8004_IDENTITY_REGISTRY, testnet: "0x8004a818bfb912233c491871b3d84c89a494bd9e" };
 const CHAIN_NETWORK: Record<string, NetworkId> = { "4663": "mainnet", "46630": "testnet" };
 
 const ADDRESS = /^0x[0-9a-fA-F]{40}$/;
@@ -67,6 +69,10 @@ export function identify(raw: string): Identifier {
   if (caip) {
     const network = CHAIN_NETWORK[caip[1]];
     if (!network) return { kind: "unsupported", value: input, input, reason: `ERC-8004 identities on chain ${caip[1]} are not supported yet: Solace reads Robinhood Chain (4663, and testnet 46630).` };
+    // Only the official Identity Registry: any contract can answer ownerOf/tokenURI, so an unknown
+    // address would let a contract author make Solace report an identity as verified.
+    if (caip[2].toLowerCase() !== ERC8004_REGISTRIES[network])
+      return { kind: "unsupported", value: input, input, reason: `${caip[2]} on chain ${caip[1]} is not a known ERC-8004 Identity Registry. Solace reads the official registry only (${ERC8004_REGISTRIES[network]} on this chain).` };
     return { kind: "erc8004-agent", value: `eip155:${caip[1]}:${caip[2].toLowerCase()}:${BigInt(caip[3])}`, input, network, agentId: BigInt(caip[3]).toString(), registry: caip[2].toLowerCase() };
   }
 

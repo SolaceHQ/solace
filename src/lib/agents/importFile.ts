@@ -23,7 +23,8 @@ export const IMPORT_FORMAT_LABEL: Record<ImportFormat, string> = {
   openhands: "OpenHands conversation events",
 };
 
-export const IMPORT_MAX_BYTES = 5_000_000;
+/** Vercel rejects function request bodies over 4.5 MB, so uploads stay under it with room for the form encoding. */
+export const IMPORT_MAX_BYTES = 4_000_000;
 export const IMPORT_MAX_SPANS = 20_000;
 export const IMPORT_MAX_RUNS = 10;
 

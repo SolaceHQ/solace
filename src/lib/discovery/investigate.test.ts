@@ -78,6 +78,27 @@ describe("identifiers on the chain (real data)", () => {
     expect(c.findings.find((f) => /not visible/.test(f.title))?.detail).toMatch(/nonce is 8/);
   });
 
+  it("with an explorer index: indexed history replaces the scan-gap finding, labelled as a third-party listing", async () => {
+    const deps = replay();
+    const real = deps.walletEvidence;
+    deps.walletEvidence = async (...a) => {
+      const ev = await real(...a);
+      return { ...ev, index: { available: true, source: "explorer.example", listed: 8, sentListed: 8, more: false, reason: null } };
+    };
+    const c = await run("0xF965596B6b9e76Ec08c2DD2147AC88f72E9eBA4a", deps);
+    expect(c.findings.find((f) => /not visible/.test(f.title))).toBeUndefined();
+    expect(c.sources.find((s) => /Explorer transaction index/.test(s.label))).toMatchObject({ status: "ok", records: 8 });
+  });
+
+  it("an explorer that refuses (bot protection) is reported and the scan still runs", async () => {
+    const deps = replay();
+    const real = deps.walletEvidence;
+    deps.walletEvidence = async (...a) => ({ ...(await real(...a)), index: { available: false, source: "robinhoodchain.blockscout.com", listed: 0, sentListed: 0, more: false, reason: "Explorer API refused the request from this server (HTTP 403, likely bot protection)." } });
+    const c = await run("0xF965596B6b9e76Ec08c2DD2147AC88f72E9eBA4a", deps);
+    expect(c.sources.find((s) => /Explorer transaction index/.test(s.label))).toMatchObject({ status: "error" });
+    expect(c.findings.find((f) => /not visible/.test(f.title))?.detail).toMatch(/nonce is 8/);
+  });
+
   it("a reverted transaction is an observed failure, reported once", async () => {
     const c = await run("0x026507179d0d5dbddf89ffe9693683e7247fc22982ef01a14337881cbdd543ac");
     expect(c.findings.filter((f) => /reverted/.test(f.title))).toHaveLength(1);

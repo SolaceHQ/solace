@@ -19,21 +19,25 @@ const arr = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
 const str = (v: unknown) => (typeof v === "string" && v !== "" ? v : null);
 
 /** An OTLP AnyValue as a plain value. */
-function anyValue(v: unknown): unknown {
+/** Attribute values nest (arrays, key-value lists); deeper than this is not read (hostile files). */
+const MAX_VALUE_DEPTH = 16;
+function anyValue(v: unknown, depth = 0): unknown {
+  if (depth > MAX_VALUE_DEPTH) return "[nested value not read]";
   const o = obj(v);
   if ("stringValue" in o) return o.stringValue;
   if ("boolValue" in o) return o.boolValue;
   if ("intValue" in o) return Number(o.intValue);
   if ("doubleValue" in o) return Number(o.doubleValue);
-  if ("arrayValue" in o) return arr(obj(o.arrayValue).values).map(anyValue);
-  if ("kvlistValue" in o) return attrs(obj(o.kvlistValue).values);
+  if ("arrayValue" in o) return arr(obj(o.arrayValue).values).slice(0, 1000).map((x) => anyValue(x, depth + 1));
+  if ("kvlistValue" in o) return attrs(obj(o.kvlistValue).values, depth + 1);
   return null;
 }
-function attrs(list: unknown): Obj {
-  const out: Obj = {};
+function attrs(list: unknown, depth = 0): Obj {
+  // No prototype: keys come from the file ("__proto__", "constructor" are ordinary keys here).
+  const out: Obj = Object.create(null);
   for (const kv of arr(list)) {
     const k = str(obj(kv).key);
-    if (k) out[k] = anyValue(obj(kv).value);
+    if (k) out[k] = anyValue(obj(kv).value, depth);
   }
   return out;
 }
@@ -99,7 +103,7 @@ export function parseOtlp(docs: unknown[], maxSpans: number): OtlpParse {
           const subject =
             role === "tool" ? (str(a["tool.name"]) ?? str(a["gen_ai.tool.name"]) ?? name)
             : role === "model" ? (str(a["llm.model_name"]) ?? str(a["gen_ai.response.model"]) ?? str(a["gen_ai.request.model"]))
-            : role === "agent" ? (str(a["agent.name"]) ?? str(a["gen_ai.agent.name"]) ?? name)
+            : role === "agent" ? (str(a["agent.name"]) ?? str(a["gen_ai.agent.name"]) ?? str(a["graph.node.id"]) ?? name)
             : role === "handoff" ? name.replace(/^handoff to /i, "")
             : name;
           const span: Span = {
@@ -142,12 +146,18 @@ export function normalizeOtlp(docs: unknown[], opts: { fetchedAt: string; fileNa
     const limitations = [
       `Built only from the ${t.spans.length.toLocaleString("en-US")} spans of this trace in the imported file (${opts.fileName}). Work that was not instrumented produced no span and is not visible.`,
       "What each span is comes from its OpenInference or OpenTelemetry GenAI attributes. " +
-        (tree.other ? `${tree.other.toLocaleString("en-US")} spans had neither a tool, model, agent, handoff nor guardrail kind (framework internals such as chains and graph nodes) and are not shown as steps.` : "Every span had a recognised kind."),
-      `Model calls are not shown as steps (${tree.modelCalls.toLocaleString("en-US")} succeeded); a failed model call is shown as an error. Prompts and completions are not kept.`,
+        (tree.other ? `${tree.other.toLocaleString("en-US")} span${tree.other === 1 ? "" : "s"} had neither a tool, model, agent, handoff nor guardrail kind (framework internals such as chains and graph nodes) and are not shown as steps.` : "Every span had a recognised kind."),
+      t.spans.some((s) => s.role === "model")
+        ? `Model calls are not shown as steps (${tree.modelCalls.toLocaleString("en-US")} succeeded); a failed model call is shown as an error. Prompts and completions are not kept.`
+        : "The trace has no model-call spans (this instrumentation does not record them), so model errors and model latency are not visible.",
       "Timestamps come from the instrumented process's clock. Concurrency is derived from overlapping recorded times.",
       "Text from the trace (inputs, outputs, errors) was redacted by pattern matching on import and shortened; stack traces are not kept. Pattern matching can miss secrets.",
       "A retry is inferred when the same tool runs again with the same input after a failure. Failure categories come from the recorded error text; root causes are inferred from the order of events.",
     ];
+    if (!toolSteps && tree.agents.length)
+      limitations.push(
+        `The trace has ${tree.agents.length} agent span${tree.agents.length === 1 ? "" : "s"} but no tool spans. Either the agents called no tools, or the instrumentation did not record their tool calls (for example, OpenInference's CrewAI instrumentor records none for agents that act through text rather than function calling). No failures found here does not mean no tool failed.`,
+      );
     if (toolSteps && withInput < toolSteps) limitations.push(`${toolSteps - withInput} of ${toolSteps} tool calls have no recorded input, so identical retries of those cannot be told apart from different calls.`);
     if (!tree.root) limitations.push(tree.orphans ? `${tree.orphans} spans reference a parent span that is not in the file: the trace is incomplete and its outcome is unknown.` : "The trace has more than one root span; its outcome is unknown.");
     if (parsed.truncated) limitations.push(`The file had more than ${opts.maxSpans.toLocaleString("en-US")} spans; the rest were not read.`);

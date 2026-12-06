@@ -21,6 +21,9 @@ export function IdentifierForm({ initial }: { initial: string }) {
   );
 }
 
+/** Same as IMPORT_MAX_BYTES (lib/agents/importFile.ts), kept here so the importer is not bundled for the browser. */
+const UPLOAD_MAX_BYTES = 4_000_000;
+
 export function ImportForm() {
   const [state, action] = useActionState(importExecutionAction, {});
   const id = useId();
@@ -28,11 +31,19 @@ export function ImportForm() {
     <form action={action} data-testid="import-form">
       <label htmlFor={id} className="block text-[14px] font-medium text-ink">Execution record</label>
       <div className="mt-1.5 flex flex-col gap-2 sm:flex-row">
-        <input id={id} name="file" type="file" required accept=".json,.jsonl,.ndjson,application/json" className={`${input} py-2 file:mr-3 file:rounded file:border-0 file:bg-surface-2 file:px-2 file:py-1 file:text-[13px]`} />
+        <input
+          id={id}
+          name="file"
+          type="file"
+          required
+          accept=".json,.jsonl,.ndjson,application/json"
+          // Checked here too: a body over the platform's limit is refused before the server can explain why.
+          onChange={(e) => e.currentTarget.setCustomValidity((e.currentTarget.files?.[0]?.size ?? 0) > UPLOAD_MAX_BYTES ? "The file is larger than 4 MB." : "")}
+          className={`${input} py-2 file:mr-3 file:rounded file:border-0 file:bg-surface-2 file:px-2 file:py-1 file:text-[13px]`} />
         <PendingButton pendingLabel="Reading…" className="shrink-0">Investigate file</PendingButton>
       </div>
       {state.error && <p role="alert" className="mt-2 text-[13px] text-danger" data-testid="import-error">{state.error}</p>}
-      <p className="mt-2 text-[12.5px] text-ink-3">Up to 5 MB. Secrets are redacted by pattern before anything is stored; only the investigation is kept, not the file.</p>
+      <p className="mt-2 text-[12.5px] text-ink-3">Up to 4 MB. Secrets are redacted by pattern before anything is stored; only the investigation is kept, not the file.</p>
     </form>
   );
 }

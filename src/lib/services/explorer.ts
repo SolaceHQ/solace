@@ -61,10 +61,15 @@ export async function explorerAddressTxs(
   const source = new URL(NETWORKS[network].explorerApiUrl).host;
   const qs = page ? `?${new URLSearchParams(page).toString()}` : "";
   const key = `explorer:${network}:${address}:${qs}`;
+  // Optional free-tier key (e.g. Blockscout PRO API) for deployments whose IPs the public explorer
+  // challenges. Server-side only; never logged or returned.
+  const apiKey = process.env.SOLACE_EXPLORER_API_KEY?.trim();
+  const keyQs = apiKey ? `${qs ? "&" : "?"}apikey=${encodeURIComponent(apiKey)}` : "";
   return cache.wrap(key, 15_000, async (): Promise<ExplorerResult> => {
     let res: Response;
     try {
-      res = await fetch(`${base}/addresses/${address}/transactions${qs}`, {
+      res = await fetch(`${base}/addresses/${address}/transactions${qs}${keyQs}`, {
+        redirect: "error",
         headers: { accept: "application/json" },
         signal: AbortSignal.timeout(10_000),
         cache: "no-store",

@@ -1,6 +1,6 @@
 # Agent investigations: discovery, sources and the case model
 
-Status on 2026-12-05: **built on the branch, not deployed.** Experimental.
+Status on 2026-12-06: **built on the branch, not deployed.** Experimental. Validation results: see the end of this document.
 
 A developer gives Solace an agent identifier or an execution record. Solace retrieves the evidence
 it can reach, normalises each execution into one model, runs the same diagnostics on all of them,
@@ -70,22 +70,33 @@ through Nomad's cited claim plus the on-chain ownership check, and says so.
 | Source | Status | What it cannot show |
 | --- | --- | --- |
 | Robinhood Chain (public RPC) | Available | A list of every transaction a wallet sent. The wallet scan finds transactions through token-transfer logs in the most recent ~60,000 blocks; transactions that moved no token (most reverted ones) are invisible to it. No archive state. The nonce is compared with what was observed. |
+| Explorer transaction index (Blockscout API) | Built, currently refused | Lists every transaction of a wallet; each one used is re-read from the RPC, so status and sender stay verified. The public API answers Solace's servers (and production) with a bot-protection page (HTTP 403), so today the case records the refusal and falls back to the scan. `SOLACE_EXPLORER_API_URL_<NETWORK>` and `SOLACE_EXPLORER_API_KEY` point it at a keyed endpoint. |
 | ERC-8004 registry | Experimental | Remote registration files (https:, ipfs:) are not fetched; inline `data:` files are parsed. Registration and transfer history comes from the registry's events over the whole chain (address-filtered queries of 10M blocks). |
 | Public agent directory | Experimental | One entry (Nomad AI), read from Nomad's own documentation on 2026-12-05. Claims are not verified beyond what the chain can check. |
 | Public feeds | Experimental | Only feeds in the directory are fetched (timeout, 64 KB cap, no redirects). Nomad AI's feed holds plain lines for the latest run, without timestamps: self-reported, not matched to transactions. |
 | OpenTelemetry OTLP/JSON | Experimental | Spans without OpenInference or GenAI kinds are counted, not shown. Model calls are counted; prompts and completions are not kept. Stack traces are dropped. |
 | OpenAI Agents SDK export | Experimental | The SDK redacts tool error details by default, so failures show that a tool failed, not why. |
 | OpenHands event files | Experimental | Without the conversation record, the final status is unknown. |
+| CrewAI (through OpenTelemetry) | Experimental | OpenInference's CrewAI instrumentor (1.1.31, CrewAI 1.15) records tool calls only for agents using function calling; text (ReAct) agents produce agent spans only, and the case says so. No model-call spans. |
+| Claude Agent SDK (through OpenTelemetry) | Experimental | OpenInference's instrumentor records tool calls (built-in and MCP) through the SDK's hooks, with errors; no model-call spans. |
 
-Planned (not built): LangSmith and Langfuse APIs, live OTLP ingestion, CrewAI/AutoGen/LlamaIndex and
-Claude Agent SDK traces verified through OpenTelemetry, other EVM chains, remote ERC-8004
-registration files, platform profiles such as Rushr.
+Planned (not built): LangSmith and Langfuse APIs, live OTLP ingestion, AutoGen and LlamaIndex traces
+verified through OpenTelemetry, other EVM chains, remote ERC-8004 registration files, platform profiles
+such as Rushr.
 
 ## Safety and limits
 
 - Cases live in the visitor's anonymous workspace (`agent_cases`, deleted with it; latest 50 kept).
-- Uploaded files: 5 MB, 20,000 spans, 10 executions; redacted by pattern (the ingestion patterns)
-  before storage; the file is not kept. Server actions accept bodies up to 6 MB (`next.config.ts`).
+- Uploaded files: 4 MB (Vercel refuses function request bodies over 4.5 MB; the browser checks the
+  size before sending), 20,000 spans, 10 executions; redacted by pattern (the ingestion patterns)
+  before storage; the file is not kept. Server actions accept bodies up to 4.5 MB (`next.config.ts`).
+  Attribute values nested deeper than 16 levels are not read; attribute maps have no prototype.
+- Outbound requests: feeds only from the directory's allowlist (no redirects, 8 s, 64 KB read as a
+  stream and cut off); the explorer API only at its configured host (redirects refused); chain RPC only
+  at configured endpoints. No URL a user types is ever fetched.
+- ERC-8004: only the official Identity Registry of each network is read (any other contract could
+  answer `ownerOf`/`tokenURI` with anything); inline registration files over 256 KB are not parsed.
+- Cases are read with both the case id and the caller's workspace id; another browser gets a 404.
 - Identifier investigations: 10 per client per 15 minutes; at most 900 upstream RPC calls and 50 s;
   at most 2 wallets scanned and 8 transactions reconstructed per wallet.
 - The discovery API makes no upstream call.
@@ -106,3 +117,53 @@ registration files, platform profiles such as Rushr.
   ```
 - `e2e/investigate.spec.ts`: uploads, isolation between browsers, the ERC-8004 case (chain responses
   in `e2e/cassettes/e2e.json`), refusals, and the discovery API.
+
+## Validation (2026-12-06)
+
+Different ecosystems, one pipeline. Each was run for real with a scripted model (no LLM key), and the
+output went through the same import, analysis and case model:
+
+| Ecosystem | Record | Result |
+| --- | --- | --- |
+| LangGraph (OpenInference) | OTLP/JSON | 4 tool calls, retry, unresolved network failure |
+| OpenAI Agents SDK (own tracing, and OpenInference) | native export and OTLP/JSON | same calls in both formats; handoff between two agents |
+| CrewAI, two-agent crew (OpenInference) | OTLP/JSON | 5 tool calls attributed to the right agent, timeout retried then unresolved, refused write |
+| CrewAI, ReAct agents (OpenInference) | OTLP/JSON | agent spans only: the case says tool calls were not recorded rather than reporting a clean run |
+| Claude Agent SDK with its bundled CLI (OpenInference) | OTLP/JSON | Bash and MCP tool failures with their messages, two Read calls detected as parallel |
+| OpenHands | event file | unchanged |
+| Robinhood Chain, ERC-8004, public feed | live identifiers | 7 live identifiers through the UI (directory agent, two identities, a missing identity, two wallets, a reverted transaction): every source attempt shown on the case page |
+
+The Claude Agent SDK run used a local stand-in for the Messages API (`fake_messages_api.py`); the
+SDK, CLI, tools, hooks and instrumentation are the real ones.
+
+## Architectural limits found
+
+1. **Instrumentation decides what is visible.** Solace reads OpenInference and GenAI attributes; it
+   cannot recover what an instrumentor did not record (CrewAI ReAct tool calls; model calls for CrewAI
+   and the Claude Agent SDK). Each gap is reported in the case, but fixing it needs upstream
+   instrumentors or a framework-specific adapter (for CrewAI, its event bus).
+2. **Recovery linking needs a target.** Incidents group calls by tool and target. For generic traces the
+   target is the input, so a failure fixed with a different input (CrewAI's refused write to /srv, then
+   a write to /tmp) is reported as unresolved. A per-tool "resource" key (path, URL, service) would fix
+   this; it is not inferred today.
+3. **Flat execution model.** Steps carry an actor, and agents and handoffs are kept, but span nesting
+   (sub-agents inside tools, nested chains) is flattened. Deep multi-agent hierarchies need a parent
+   reference on steps.
+4. **One trace at a time.** There is no correlation across traces or services (an agent calling another
+   agent's API produces two unrelated cases), and no live OTLP endpoint.
+5. **One chain, one registry.** Chain code is configured for Robinhood Chain only. Other EVM chains
+   need per-chain RPC, explorer and registry configuration; the code paths are otherwise generic.
+6. **Synchronous investigations.** An identifier investigation runs inside one request (50 s, 900
+   upstream calls). Full wallet histories or large API pulls need background jobs.
+7. **Hand-curated directory.** Directory entries live in code with citations. A data-driven directory
+   needs a review process so claims stay cited.
+
+## Wallet history options (no new infrastructure)
+
+| Option | Cost | Covers | Status |
+| --- | --- | --- | --- |
+| Public RPC scan (today) | $0 | Token transfers in ~60,000 recent blocks; nonce | Built |
+| Blockscout public API | $0 | Every transaction | Built; refused by bot protection from servers, including production (`/api/v1/health`) |
+| Blockscout PRO API, free key | $0 (free tier: 5 requests/s, 100,000 credits/day) | Every transaction, if Robinhood Chain is indexed there | Needs a key and a check that chain 4663 is covered; then only configuration |
+| Alchemy, free tier | $0 under 30M compute units/month | Transfers (tokens, ETH, internal); not zero-value calls | Built (`SOLACE_ALCHEMY_*`); needs a key |
+| Own indexer | Paid infrastructure | Everything | Not proposed |

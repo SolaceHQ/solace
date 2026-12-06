@@ -112,11 +112,14 @@ async function walletIntoCase(b: CaseBuilder, deps: Deps, network: NetworkId, ad
     const w = ev.wallet!;
     b.node({ id: walletId, kind: "wallet", label: shortAddr(address), attrs: { kind: w.kind, nonce: w.nonce, balanceWei: w.balanceWei, transfersInRange: w.totals.transfers, scanFromBlock: w.scan.fromBlock, scanToBlock: w.scan.toBlock }, provenance: [] });
     b.source({ connector: "robinhood-chain", label: `Wallet scan (${why})`, target: address, status: w.transfers.length ? "ok" : "empty", detail: w.transfers.length ? `${w.totals.transfers} token transfers in blocks ${w.scan.fromBlock}–${w.scan.toBlock}; ${ev.txs.length} transactions reconstructed.` : `No token transfers in blocks ${w.scan.fromBlock}–${w.scan.toBlock}. The nonce shows ${w.nonce ?? "an unknown number of"} transactions sent in total.`, records: w.transfers.length });
+    const ix = ev.index ?? null;
+    if (ix)
+      b.source({ connector: "robinhood-chain", label: `Explorer transaction index (${why})`, target: address, status: !ix.available ? "error" : ix.listed ? "ok" : "empty", detail: ix.available ? `${ix.source} listed ${ix.listed} transactions${ix.more ? " (first page; more exist)" : ""}, ${ix.sentListed} sent by the wallet. Each one used was re-read from the RPC.` : `${ix.source}: ${ix.reason} Fell back to the RPC scan.`, records: ix.listed });
     for (const f of ev.failed) b.limit(`Transaction ${f.hash} could not be reconstructed: ${f.reason}`);
     txsIntoCase(b, network, ev);
-    const run = onchainRun(network, address, ev.txs, w, b.now);
+    const run = onchainRun(network, address, ev.txs, w, b.now, ix);
     if (run) addExecution(b, "robinhood-chain", run, prov(b, "robinhood-chain", `${RPC(network)} · wallet ${address}`, "verified"));
-    if (w.nonce !== null && w.nonce > 0 && ev.txs.filter((t) => t.from.toLowerCase() === address).length === 0)
+    if (w.nonce !== null && w.nonce > 0 && !(ix?.available && ix.sentListed > 0) && ev.txs.filter((t) => t.from.toLowerCase() === address).length === 0)
       b.finding({ severity: "low", basis: "derived", confidence: "high", title: `Sent transactions of ${shortAddr(address)} are not visible in the scanned range`, detail: `The wallet's nonce is ${w.nonce} (transactions sent, ever), but none of them moved a token within blocks ${w.scan.fromBlock}–${w.scan.toBlock}. Older activity, and transactions that moved no token (including reverted ones), are not found by the public RPC scan.`, evidence: [walletId], recommendation: "Investigate a specific transaction hash, or enable the optional indexed history provider for full history." });
     return walletId;
   } catch (e) {

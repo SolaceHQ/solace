@@ -52,6 +52,26 @@ test("an OpenAI Agents SDK trace shows both agents, the handoff and who called e
   await expect(page.getByTestId("case-execution").first()).toContainText("redacted tool error details");
 });
 
+test("a CrewAI crew and a Claude Agent SDK run investigate through the same pipeline", async ({ page }) => {
+  await page.goto("/app/investigate");
+  await expect(page.getByTestId("connectors-table").locator('[data-connector="crewai"]')).toHaveAttribute("data-status", "experimental");
+  await page.getByTestId("import-form").getByLabel("Execution record").setInputFiles(join(IMPORTS, "crewai.otlp.json"));
+  await page.getByRole("button", { name: "Investigate file" }).click();
+  await expect(page).toHaveURL(/\/app\/cases\/case_/, { timeout: 30_000 });
+  await expect(page.getByTestId("case-findings")).toContainText("fetch_status_page call failed twice (timed out)");
+  await expect(page.getByTestId("step-actor").first()).toHaveText("by Incident researcher");
+  await expect(page.getByTestId("case-nodes")).toContainText("Digest writer");
+
+  await page.goto("/app/investigate");
+  await page.getByTestId("import-form").getByLabel("Execution record").setInputFiles(join(IMPORTS, "claude-agent-sdk.otlp.json"));
+  await page.getByRole("button", { name: "Investigate file" }).click();
+  await expect(page).toHaveURL(/\/app\/cases\/case_/, { timeout: 30_000 });
+  const exec = page.getByTestId("case-execution").first();
+  await expect(exec).toContainText("mcp__ops__lookup_deploy");
+  await expect(exec).toContainText("ran concurrently");
+  await expect(page.getByTestId("case-findings")).toContainText("Bash call failed (not found)");
+});
+
 test("a file Solace does not recognise is refused with a reason, and nothing is stored", async ({ page }) => {
   await page.goto("/app/investigate");
   await page.getByTestId("import-form").getByLabel("Execution record").setInputFiles({ name: "notes.json", mimeType: "application/json", buffer: Buffer.from('{"hello": "world"}') });

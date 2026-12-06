@@ -7,6 +7,7 @@ import type { Hex, TxReconstruction } from "@/lib/reconstruct/types";
 import type { WalletReport } from "@/lib/reconstruct/wallet";
 import { reconstructTransaction } from "@/lib/services/transaction";
 import { walletReport } from "@/lib/services/wallet";
+import { explorerAddressTxs } from "@/lib/services/explorer";
 
 /**
  * On-chain evidence: a wallet's recent activity, or one transaction, read from the chain's public RPC
@@ -59,15 +60,29 @@ export function txStep(tx: TxReconstruction, seq: number): ToolStep {
   };
 }
 
+/** What an indexer (block explorer API) listed for the wallet. Listing only: every transaction used
+ *  from it is then read by hash from the RPC, so its status and sender are verified from receipts. */
+export interface IndexEvidence {
+  available: boolean;
+  source: string;
+  /** Transactions the index listed on its first page, and how many of them the wallet sent. */
+  listed: number;
+  sentListed: number;
+  /** More pages exist. */
+  more: boolean;
+  reason: string | null;
+}
+
 export interface OnchainEvidence {
   wallet: WalletReport | null;
+  index?: IndexEvidence | null;
   txs: TxReconstruction[];
   /** Transactions that could not be read, with the reason. */
   failed: { hash: string; reason: string }[];
 }
 
 /** Build the run of transactions `sender` sent (or all of `txs` when sender is null). */
-export function onchainRun(network: NetworkId, sender: string | null, txs: TxReconstruction[], wallet: WalletReport | null, fetchedAt: string): NormalizedRun | null {
+export function onchainRun(network: NetworkId, sender: string | null, txs: TxReconstruction[], wallet: WalletReport | null, fetchedAt: string, index: IndexEvidence | null = null): NormalizedRun | null {
   const sorted = [...txs].sort((a, b) => a.block.number - b.block.number || a.position - b.position);
   const steps: ToolStep[] = [];
   const notes: NoteStep[] = [];
@@ -92,8 +107,13 @@ export function onchainRun(network: NetworkId, sender: string | null, txs: TxRec
     `Read from ${net} through its public RPC. Transaction status, sender, block and time are verified from receipts; method names are inferred from 4-byte selectors (they can collide) and interpretations are inferred from logs.`,
   ];
   if (wallet) {
-    limitations.push(
-      `The wallet scan covers blocks ${wallet.scan.fromBlock.toLocaleString("en-US")}–${wallet.scan.toBlock.toLocaleString("en-US")} and finds transactions through token transfer logs only. Transactions that moved no token, including most reverted ones, are not visible to it.`,
+    if (index?.available)
+      limitations.push(
+        `The explorer index (${index.source}) listed ${index.listed} transaction${index.listed === 1 ? "" : "s"} involving the wallet${index.more ? " on its first page (more exist)" : ""}, ${index.sentListed} sent by it. The index is a third party: each transaction shown was re-read from the RPC, so its status and sender are verified.`,
+      );
+    else
+      limitations.push(
+        `The wallet scan covers blocks ${wallet.scan.fromBlock.toLocaleString("en-US")}–${wallet.scan.toBlock.toLocaleString("en-US")} and finds transactions through token transfer logs only. Transactions that moved no token, including most reverted ones, are not visible to it.`,
     );
     if (wallet.nonce !== null) {
       const sent = steps.length;
@@ -124,19 +144,32 @@ export function onchainRun(network: NetworkId, sender: string | null, txs: TxRec
   };
 }
 
-/** A wallet's recent activity: the scan, then a bounded number of its transactions reconstructed. */
+/**
+ * A wallet's activity: the RPC scan (always), plus the explorer index when it answers (it lists every
+ * transaction, including ones that moved no token). A bounded number of transactions is then
+ * reconstructed from the RPC: those the wallet sent first, most recent first.
+ */
 export async function walletEvidence(network: NetworkId, address: Hex): Promise<OnchainEvidence> {
-  const wallet = await walletReport(network, address, { windows: 2, before: null });
-  // Most recent first; transactions where the wallet sent tokens first (more likely sent by it).
+  const [wallet, idx] = await Promise.all([
+    walletReport(network, address, { windows: 2, before: null }),
+    explorerAddressTxs(network, address, null).catch((): Awaited<ReturnType<typeof explorerAddressTxs>> => ({ available: false, source: "explorer", reason: "Explorer API could not be reached." })),
+  ]);
   const byTx = new Map<string, { block: number; out: boolean }>();
-  for (const t of wallet.transfers) {
-    const cur = byTx.get(t.txHash) ?? { block: t.blockNumber, out: false };
-    cur.out ||= t.direction !== "in";
-    byTx.set(t.txHash, cur);
-  }
+  const note = (h: string, block: number, out: boolean) => {
+    const cur = byTx.get(h) ?? { block, out: false };
+    cur.out ||= out;
+    byTx.set(h, cur);
+  };
+  let index: IndexEvidence;
+  if (idx.available) {
+    const sent = idx.items.filter((t) => t.from === address.toLowerCase());
+    for (const t of idx.items) note(t.hash, t.blockNumber ?? 0, t.from === address.toLowerCase());
+    index = { available: true, source: idx.source, listed: idx.items.length, sentListed: sent.length, more: !!idx.nextPageParams, reason: null };
+  } else index = { available: false, source: idx.source, listed: 0, sentListed: 0, more: false, reason: idx.reason };
+  for (const t of wallet.transfers) note(t.txHash, t.blockNumber, t.direction !== "in");
   const hashes = [...byTx.entries()].sort((a, b) => Number(b[1].out) - Number(a[1].out) || b[1].block - a[1].block).slice(0, MAX_TX_RECONSTRUCTIONS).map(([h]) => h as Hex);
   const { txs, failed } = await reconstructAll(network, hashes);
-  return { wallet, txs, failed };
+  return { wallet, index, txs, failed };
 }
 
 export async function txEvidence(network: NetworkId, hash: Hex): Promise<OnchainEvidence> {

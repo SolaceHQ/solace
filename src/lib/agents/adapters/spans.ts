@@ -41,7 +41,10 @@ export const msBetween = (a: bigint | null, b: bigint | null) => (a !== null && 
 /** First line of an error, without stack traces (they carry local paths and are not needed). */
 export function errorLine(s: string | null): string | null {
   if (!s) return null;
-  const line = s.split(/\r?\n|Traceback \(most recent call last\)/)[0].trim();
+  const lines = s.split(/\r?\n|Traceback \(most recent call last\)/).map((l) => l.trim());
+  let line = lines[0];
+  // A bare status line ("Exit code 1") says little: keep the line after it unless it starts a stack trace.
+  if (line && line.length <= 40 && lines[1] && !/^(File "|at |Traceback|\s*$)/.test(lines[1])) line = `${line}: ${lines[1]}`;
   return safeText(line || s.trim().split("\n")[0], 300);
 }
 

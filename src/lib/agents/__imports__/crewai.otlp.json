@@ -1,0 +1,763 @@
+{
+ "resourceSpans": [
+  {
+   "resource": {
+    "attributes": [
+     {
+      "key": "telemetry.sdk.language",
+      "value": {
+       "stringValue": "python"
+      }
+     },
+     {
+      "key": "telemetry.sdk.name",
+      "value": {
+       "stringValue": "opentelemetry"
+      }
+     },
+     {
+      "key": "telemetry.sdk.version",
+      "value": {
+       "stringValue": "1.46.1"
+      }
+     },
+     {
+      "key": "service.instance.id",
+      "value": {
+       "stringValue": "2b0d117f-b6cf-47c1-9c44-c9659f7311a7"
+      }
+     },
+     {
+      "key": "service.name",
+      "value": {
+       "stringValue": "incident-digest-crew"
+      }
+     }
+    ]
+   },
+   "scopeSpans": [
+    {
+     "scope": {
+      "name": "openinference.instrumentation.crewai",
+      "version": "1.1.31"
+     },
+     "spans": [
+      {
+       "traceId": "1c8b46627ccb208e0b967d92de0e0218",
+       "spanId": "81545509417ff77c",
+       "parentSpanId": "cc926ea55ac1bd12",
+       "name": "fetch_status_page.run",
+       "kind": 1,
+       "startTimeUnixNano": "1796516496745734889",
+       "endTimeUnixNano": "1796516496747086323",
+       "attributes": [
+        {
+         "key": "input.value",
+         "value": {
+          "stringValue": "{\"url\": \"https://status.example.com\"}"
+         }
+        },
+        {
+         "key": "input.mime_type",
+         "value": {
+          "stringValue": "application/json"
+         }
+        },
+        {
+         "key": "tool.name",
+         "value": {
+          "stringValue": "fetch_status_page"
+         }
+        },
+        {
+         "key": "tool.description",
+         "value": {
+          "stringValue": "Tool Name: fetch_status_page\nTool Arguments: {\n  \"properties\": {\n    \"url\": {\n      \"title\": \"Url\",\n      \"type\": \"string\"\n    }\n  },\n  \"required\": [\n    \"url\"\n  ],\n  \"title\": \"Fetch_Status_Page\",\n  \"type\": \"object\",\n  \"additionalProperties\": false\n}\nTool Description: Fetch a public status page."
+         }
+        },
+        {
+         "key": "tool.parameters",
+         "value": {
+          "stringValue": "{\"properties\": {\"url\": {\"title\": \"Url\", \"type\": \"string\"}}, \"required\": [\"url\"], \"title\": \"Fetch_Status_Page\", \"type\": \"object\"}"
+         }
+        },
+        {
+         "key": "tool.description_updated",
+         "value": {
+          "boolValue": false
+         }
+        },
+        {
+         "key": "tool.cache_function",
+         "value": {
+          "stringValue": "_default_cache_function"
+         }
+        },
+        {
+         "key": "tool.result_as_answer",
+         "value": {
+          "boolValue": false
+         }
+        },
+        {
+         "key": "tool.current_usage_count",
+         "value": {
+          "intValue": "0"
+         }
+        },
+        {
+         "key": "openinference.span.kind",
+         "value": {
+          "stringValue": "TOOL"
+         }
+        }
+       ],
+       "events": [
+        {
+         "timeUnixNano": "1796516496747052664",
+         "name": "exception",
+         "attributes": [
+          {
+           "key": "exception.type",
+           "value": {
+            "stringValue": "TimeoutError"
+           }
+          },
+          {
+           "key": "exception.message",
+           "value": {
+            "stringValue": "timed out after 10s fetching https://status.example.com"
+           }
+          },
+          {
+           "key": "exception.stacktrace",
+           "value": {
+            "stringValue": "Traceback (most recent call last):\n  File \"/venv/lib/python3.13/site-packages/openinference/instrumentation/crewai/_wrappers.py\", line 1079, in _run_with_span\n    response = wrapped(*args, **kwargs)\n  File \"/venv/lib/python3.13/site-packages/crewai/tools/base_tool.py\", line 584, in run\n    result = self.func(*args, **kwargs)\n  File \"/work/crewai_crew.py\", line 27, in fetch_status_page\n    raise TimeoutError(f\"timed out after 10s fetching {url}\")\nTimeoutError: timed out after 10s fetching https://status.example.com\n"
+           }
+          },
+          {
+           "key": "exception.escaped",
+           "value": {
+            "stringValue": "False"
+           }
+          }
+         ]
+        }
+       ],
+       "status": {
+        "code": 2,
+        "message": "timed out after 10s fetching https://status.example.com"
+       }
+      },
+      {
+       "traceId": "1c8b46627ccb208e0b967d92de0e0218",
+       "spanId": "4d323daa038707bc",
+       "parentSpanId": "cc926ea55ac1bd12",
+       "name": "fetch_status_page.run",
+       "kind": 1,
+       "startTimeUnixNano": "1796516496750177392",
+       "endTimeUnixNano": "1796516496751112403",
+       "attributes": [
+        {
+         "key": "input.value",
+         "value": {
+          "stringValue": "{\"url\": \"https://status.example.com\"}"
+         }
+        },
+        {
+         "key": "input.mime_type",
+         "value": {
+          "stringValue": "application/json"
+         }
+        },
+        {
+         "key": "tool.name",
+         "value": {
+          "stringValue": "fetch_status_page"
+         }
+        },
+        {
+         "key": "tool.description",
+         "value": {
+          "stringValue": "Tool Name: fetch_status_page\nTool Arguments: {\n  \"properties\": {\n    \"url\": {\n      \"title\": \"Url\",\n      \"type\": \"string\"\n    }\n  },\n  \"required\": [\n    \"url\"\n  ],\n  \"title\": \"Fetch_Status_Page\",\n  \"type\": \"object\",\n  \"additionalProperties\": false\n}\nTool Description: Fetch a public status page."
+         }
+        },
+        {
+         "key": "tool.parameters",
+         "value": {
+          "stringValue": "{\"properties\": {\"url\": {\"title\": \"Url\", \"type\": \"string\"}}, \"required\": [\"url\"], \"title\": \"Fetch_Status_Page\", \"type\": \"object\"}"
+         }
+        },
+        {
+         "key": "tool.description_updated",
+         "value": {
+          "boolValue": false
+         }
+        },
+        {
+         "key": "tool.cache_function",
+         "value": {
+          "stringValue": "_default_cache_function"
+         }
+        },
+        {
+         "key": "tool.result_as_answer",
+         "value": {
+          "boolValue": false
+         }
+        },
+        {
+         "key": "tool.current_usage_count",
+         "value": {
+          "intValue": "1"
+         }
+        },
+        {
+         "key": "openinference.span.kind",
+         "value": {
+          "stringValue": "TOOL"
+         }
+        }
+       ],
+       "events": [
+        {
+         "timeUnixNano": "1796516496751077386",
+         "name": "exception",
+         "attributes": [
+          {
+           "key": "exception.type",
+           "value": {
+            "stringValue": "TimeoutError"
+           }
+          },
+          {
+           "key": "exception.message",
+           "value": {
+            "stringValue": "timed out after 10s fetching https://status.example.com"
+           }
+          },
+          {
+           "key": "exception.stacktrace",
+           "value": {
+            "stringValue": "Traceback (most recent call last):\n  File \"/venv/lib/python3.13/site-packages/openinference/instrumentation/crewai/_wrappers.py\", line 1079, in _run_with_span\n    response = wrapped(*args, **kwargs)\n  File \"/venv/lib/python3.13/site-packages/crewai/tools/base_tool.py\", line 584, in run\n    result = self.func(*args, **kwargs)\n  File \"/work/crewai_crew.py\", line 27, in fetch_status_page\n    raise TimeoutError(f\"timed out after 10s fetching {url}\")\nTimeoutError: timed out after 10s fetching https://status.example.com\n"
+           }
+          },
+          {
+           "key": "exception.escaped",
+           "value": {
+            "stringValue": "False"
+           }
+          }
+         ]
+        }
+       ],
+       "status": {
+        "code": 2,
+        "message": "timed out after 10s fetching https://status.example.com"
+       }
+      },
+      {
+       "traceId": "1c8b46627ccb208e0b967d92de0e0218",
+       "spanId": "2c91fd979924ffd4",
+       "parentSpanId": "cc926ea55ac1bd12",
+       "name": "search_incidents.run",
+       "kind": 1,
+       "startTimeUnixNano": "1796516496753834524",
+       "endTimeUnixNano": "1796516496754242038",
+       "attributes": [
+        {
+         "key": "input.value",
+         "value": {
+          "stringValue": "{\"query\": \"last 24h\"}"
+         }
+        },
+        {
+         "key": "input.mime_type",
+         "value": {
+          "stringValue": "application/json"
+         }
+        },
+        {
+         "key": "tool.name",
+         "value": {
+          "stringValue": "search_incidents"
+         }
+        },
+        {
+         "key": "tool.description",
+         "value": {
+          "stringValue": "Tool Name: search_incidents\nTool Arguments: {\n  \"properties\": {\n    \"query\": {\n      \"title\": \"Query\",\n      \"type\": \"string\"\n    }\n  },\n  \"required\": [\n    \"query\"\n  ],\n  \"title\": \"Search_Incidents\",\n  \"type\": \"object\",\n  \"additionalProperties\": false\n}\nTool Description: Search the incident tracker."
+         }
+        },
+        {
+         "key": "tool.parameters",
+         "value": {
+          "stringValue": "{\"properties\": {\"query\": {\"title\": \"Query\", \"type\": \"string\"}}, \"required\": [\"query\"], \"title\": \"Search_Incidents\", \"type\": \"object\"}"
+         }
+        },
+        {
+         "key": "tool.description_updated",
+         "value": {
+          "boolValue": false
+         }
+        },
+        {
+         "key": "tool.cache_function",
+         "value": {
+          "stringValue": "_default_cache_function"
+         }
+        },
+        {
+         "key": "tool.result_as_answer",
+         "value": {
+          "boolValue": false
+         }
+        },
+        {
+         "key": "tool.current_usage_count",
+         "value": {
+          "intValue": "0"
+         }
+        },
+        {
+         "key": "output.value",
+         "value": {
+          "stringValue": "INC-4121 (resolved): elevated 502s on api gateway, 14:02-14:31 UTC; INC-4122 (open): queue backlog"
+         }
+        },
+        {
+         "key": "output.mime_type",
+         "value": {
+          "stringValue": "text/plain"
+         }
+        },
+        {
+         "key": "openinference.span.kind",
+         "value": {
+          "stringValue": "TOOL"
+         }
+        }
+       ],
+       "events": [],
+       "status": {
+        "code": 1
+       }
+      },
+      {
+       "traceId": "1c8b46627ccb208e0b967d92de0e0218",
+       "spanId": "cc926ea55ac1bd12",
+       "parentSpanId": "c01a7a038252f5b5",
+       "name": "Incident researcher._execute_core",
+       "kind": 1,
+       "startTimeUnixNano": "1796516496737191332",
+       "endTimeUnixNano": "1796516496762160532",
+       "attributes": [
+        {
+         "key": "input.value",
+         "value": {
+          "stringValue": "{\"agent\": {\"role\": \"Incident researcher\", \"goal\": \"Find today's incidents\", \"backstory\": \"SRE on call\", \"verbose\": false, \"allow_delegation\": false, \"max_iter\": 6, \"max_rpm\": null, \"id\": \"d45366b2-0ef4-424c-b58c-25ffce456aac\", \"key\": \"5d4c150e9e4adb7c340f6c6816dc3fe7\"}, \"context\": \"\", \"tools\": [\"name='fetch_status_page' description='Fetch a public status page.' env_vars=[] args_schema=<class 'crewai.tools.base_tool.Fetch_Status_Page'> result_schema=None description_updated=False cache_function=<function _default_cache_function at 0x7f622d2aafc0> result_as_answer=False max_usage_count=None keep_across_turns=True tool_failure_policy=None current_usage_count=0 func=<function fetch_status_page at 0x7f62302c7ec0> tool_type='crewai.tools.base_tool.Tool'\", \"name='search_incidents' description='Search the incident tracker.' env_vars=[] args_schema=<class 'crewai.tools.base_tool.Search_Incidents'> result_schema=None description_updated=False cache_function=<function _default_cache_function at 0x7f622d2aafc0> result_as_answer=False max_usage_count=None keep_across_turns=True tool_failure_policy=None current_usage_count=0 func=<function search_incidents at 0x7f621b0bfe20> tool_type='crewai.tools.base_tool.Tool'\"]}"
+         }
+        },
+        {
+         "key": "input.mime_type",
+         "value": {
+          "stringValue": "application/json"
+         }
+        },
+        {
+         "key": "task_key",
+         "value": {
+          "stringValue": "bac2c058af6ebcc3e1d32dc1b688de63"
+         }
+        },
+        {
+         "key": "task_id",
+         "value": {
+          "stringValue": "360ebda6-5ef2-4034-a3de-ec57c8d80886"
+         }
+        },
+        {
+         "key": "graph.node.id",
+         "value": {
+          "stringValue": "Incident researcher"
+         }
+        },
+        {
+         "key": "crew_key",
+         "value": {
+          "stringValue": "1c879226e4f11367e62a9c612ba24d6a"
+         }
+        },
+        {
+         "key": "crew_id",
+         "value": {
+          "stringValue": "44e2463a-a0d7-430b-ace2-18b09d9dfcf0"
+         }
+        },
+        {
+         "key": "output.value",
+         "value": {
+          "stringValue": "{\"description\": \"List today's incidents.\", \"name\": \"List today's incidents.\", \"expected_output\": \"A list of incidents\", \"summary\": \"List today's incidents....\", \"raw\": \"INC-4121 resolved (502s, 29 min); INC-4122 open (queue backlog). Status page unreachable.\", \"pydantic\": null, \"json_dict\": null, \"agent\": \"Incident researcher\", \"output_format\": \"raw\", \"messages\": [{\"role\": \"system\", \"content\": \"You are Incident researcher. SRE on call\\nYour personal goal is: Find today's incidents\"}, {\"role\": \"user\", \"content\": \"\\nCurrent Task: List today's incidents.\\n\\nThis is the expected criteria for your final answer: A list of incidents\\nyou MUST return the actual complete content as the final answer, not a summary.\"}, {\"role\": \"assistant\", \"content\": \"\", \"tool_calls\": [{\"id\": \"call_1\", \"type\": \"function\", \"function\": {\"name\": \"fetch_status_page\", \"arguments\": \"{\\\"url\\\": \\\"https://status.example.com\\\"}\"}}]}, {\"role\": \"tool\", \"content\": \"Error executing tool: timed out after 10s fetching https://status.example.com\", \"tool_call_id\": \"call_1\", \"name\": \"fetch_status_page\"}, {\"role\": \"assistant\", \"content\": \"\", \"tool_calls\": [{\"id\": \"call_2\", \"type\": \"function\", \"function\": {\"name\": \"fetch_status_page\", \"arguments\": \"{\\\"url\\\": \\\"https://status.example.com\\\"}\"}}]}, {\"role\": \"tool\", \"content\": \"Error executing tool: timed out after 10s fetching https://status.example.com\", \"tool_call_id\": \"call_2\", \"name\": \"fetch_status_page\"}, {\"role\": \"assistant\", \"content\": \"\", \"tool_calls\": [{\"id\": \"call_3\", \"type\": \"function\", \"function\": {\"name\": \"search_incidents\", \"arguments\": \"{\\\"query\\\": \\\"last 24h\\\"}\"}}]}, {\"role\": \"tool\", \"content\": \"INC-4121 (resolved): elevated 502s on api gateway, 14:02-14:31 UTC; INC-4122 (open): queue backlog\", \"tool_call_id\": \"call_3\", \"name\": \"search_incidents\"}, {\"role\": \"assistant\", \"content\": \"INC-4121 resolved (502s, 29 min); INC-4122 open (queue backlog). Status page unreachable.\"}], \"artifact\": null, \"tool_failures\": [{\"tool_name\": \"fetch_status_page\", \"failure\": {\"message\": \"timed out after 10s fetching https://status.example.com\", \"reason\": \"exception\", \"code\": \"TimeoutError\", \"retryable\": false, \"details\": {}}, \"tool_args\": {\"url\": \"https://status.example.com\"}, \"agent_role\": \"Incident researcher\", \"task_name\": \"List today's incidents.\", \"task_id\": \"360ebda6-5ef2-4034-a3de-ec57c8d80886\"}, {\"tool_name\": \"fetch_status_page\", \"failure\": {\"message\": \"timed out after 10s fetching https://status.example.com\", \"reason\": \"exception\", \"code\": \"TimeoutError\", \"retryable\": false, \"details\": {}}, \"tool_args\": {\"url\": \"https://status.example.com\"}, \"agent_role\": \"Incident researcher\", \"task_name\": \"List today's incidents.\", \"task_id\": \"360ebda6-5ef2-4034-a3de-ec57c8d80886\"}]}"
+         }
+        },
+        {
+         "key": "output.mime_type",
+         "value": {
+          "stringValue": "application/json"
+         }
+        },
+        {
+         "key": "openinference.span.kind",
+         "value": {
+          "stringValue": "AGENT"
+         }
+        }
+       ],
+       "events": [],
+       "status": {
+        "code": 1
+       }
+      },
+      {
+       "traceId": "1c8b46627ccb208e0b967d92de0e0218",
+       "spanId": "ce3c503b5245995b",
+       "parentSpanId": "00e7ac52637cd548",
+       "name": "save_digest.run",
+       "kind": 1,
+       "startTimeUnixNano": "1796516496768916886",
+       "endTimeUnixNano": "1796516496769725573",
+       "attributes": [
+        {
+         "key": "input.value",
+         "value": {
+          "stringValue": "{\"path\": \"/srv/digests/today.md\", \"text\": \"INC-4121 resolved; INC-4122 open\"}"
+         }
+        },
+        {
+         "key": "input.mime_type",
+         "value": {
+          "stringValue": "application/json"
+         }
+        },
+        {
+         "key": "tool.name",
+         "value": {
+          "stringValue": "save_digest"
+         }
+        },
+        {
+         "key": "tool.description",
+         "value": {
+          "stringValue": "Tool Name: save_digest\nTool Arguments: {\n  \"properties\": {\n    \"path\": {\n      \"title\": \"Path\",\n      \"type\": \"string\"\n    },\n    \"text\": {\n      \"title\": \"Text\",\n      \"type\": \"string\"\n    }\n  },\n  \"required\": [\n    \"path\",\n    \"text\"\n  ],\n  \"title\": \"Save_Digest\",\n  \"type\": \"object\",\n  \"additionalProperties\": false\n}\nTool Description: Save the digest to a file."
+         }
+        },
+        {
+         "key": "tool.parameters",
+         "value": {
+          "stringValue": "{\"properties\": {\"path\": {\"title\": \"Path\", \"type\": \"string\"}, \"text\": {\"title\": \"Text\", \"type\": \"string\"}}, \"required\": [\"path\", \"text\"], \"title\": \"Save_Digest\", \"type\": \"object\"}"
+         }
+        },
+        {
+         "key": "tool.description_updated",
+         "value": {
+          "boolValue": false
+         }
+        },
+        {
+         "key": "tool.cache_function",
+         "value": {
+          "stringValue": "_default_cache_function"
+         }
+        },
+        {
+         "key": "tool.result_as_answer",
+         "value": {
+          "boolValue": false
+         }
+        },
+        {
+         "key": "tool.current_usage_count",
+         "value": {
+          "intValue": "0"
+         }
+        },
+        {
+         "key": "openinference.span.kind",
+         "value": {
+          "stringValue": "TOOL"
+         }
+        }
+       ],
+       "events": [
+        {
+         "timeUnixNano": "1796516496769706345",
+         "name": "exception",
+         "attributes": [
+          {
+           "key": "exception.type",
+           "value": {
+            "stringValue": "PermissionError"
+           }
+          },
+          {
+           "key": "exception.message",
+           "value": {
+            "stringValue": "write outside /tmp refused: /srv/digests/today.md"
+           }
+          },
+          {
+           "key": "exception.stacktrace",
+           "value": {
+            "stringValue": "Traceback (most recent call last):\n  File \"/venv/lib/python3.13/site-packages/openinference/instrumentation/crewai/_wrappers.py\", line 1079, in _run_with_span\n    response = wrapped(*args, **kwargs)\n  File \"/venv/lib/python3.13/site-packages/crewai/tools/base_tool.py\", line 584, in run\n    result = self.func(*args, **kwargs)\n  File \"/work/crewai_crew.py\", line 38, in save_digest\n    raise PermissionError(f\"write outside /tmp refused: {path}\")\nPermissionError: write outside /tmp refused: /srv/digests/today.md\n"
+           }
+          },
+          {
+           "key": "exception.escaped",
+           "value": {
+            "stringValue": "False"
+           }
+          }
+         ]
+        }
+       ],
+       "status": {
+        "code": 2,
+        "message": "write outside /tmp refused: /srv/digests/today.md"
+       }
+      },
+      {
+       "traceId": "1c8b46627ccb208e0b967d92de0e0218",
+       "spanId": "0908dae22862c18e",
+       "parentSpanId": "00e7ac52637cd548",
+       "name": "save_digest.run",
+       "kind": 1,
+       "startTimeUnixNano": "1796516496772237957",
+       "endTimeUnixNano": "1796516496772680951",
+       "attributes": [
+        {
+         "key": "input.value",
+         "value": {
+          "stringValue": "{\"path\": \"/tmp/digest.md\", \"text\": \"INC-4121 resolved; INC-4122 open\"}"
+         }
+        },
+        {
+         "key": "input.mime_type",
+         "value": {
+          "stringValue": "application/json"
+         }
+        },
+        {
+         "key": "tool.name",
+         "value": {
+          "stringValue": "save_digest"
+         }
+        },
+        {
+         "key": "tool.description",
+         "value": {
+          "stringValue": "Tool Name: save_digest\nTool Arguments: {\n  \"properties\": {\n    \"path\": {\n      \"title\": \"Path\",\n      \"type\": \"string\"\n    },\n    \"text\": {\n      \"title\": \"Text\",\n      \"type\": \"string\"\n    }\n  },\n  \"required\": [\n    \"path\",\n    \"text\"\n  ],\n  \"title\": \"Save_Digest\",\n  \"type\": \"object\",\n  \"additionalProperties\": false\n}\nTool Description: Save the digest to a file."
+         }
+        },
+        {
+         "key": "tool.parameters",
+         "value": {
+          "stringValue": "{\"properties\": {\"path\": {\"title\": \"Path\", \"type\": \"string\"}, \"text\": {\"title\": \"Text\", \"type\": \"string\"}}, \"required\": [\"path\", \"text\"], \"title\": \"Save_Digest\", \"type\": \"object\"}"
+         }
+        },
+        {
+         "key": "tool.description_updated",
+         "value": {
+          "boolValue": false
+         }
+        },
+        {
+         "key": "tool.cache_function",
+         "value": {
+          "stringValue": "_default_cache_function"
+         }
+        },
+        {
+         "key": "tool.result_as_answer",
+         "value": {
+          "boolValue": false
+         }
+        },
+        {
+         "key": "tool.current_usage_count",
+         "value": {
+          "intValue": "1"
+         }
+        },
+        {
+         "key": "output.value",
+         "value": {
+          "stringValue": "saved 32 bytes to /tmp/digest.md"
+         }
+        },
+        {
+         "key": "output.mime_type",
+         "value": {
+          "stringValue": "text/plain"
+         }
+        },
+        {
+         "key": "openinference.span.kind",
+         "value": {
+          "stringValue": "TOOL"
+         }
+        }
+       ],
+       "events": [],
+       "status": {
+        "code": 1
+       }
+      },
+      {
+       "traceId": "1c8b46627ccb208e0b967d92de0e0218",
+       "spanId": "00e7ac52637cd548",
+       "parentSpanId": "c01a7a038252f5b5",
+       "name": "Digest writer._execute_core",
+       "kind": 1,
+       "startTimeUnixNano": "1796516496764354520",
+       "endTimeUnixNano": "1796516496778201951",
+       "attributes": [
+        {
+         "key": "input.value",
+         "value": {
+          "stringValue": "{\"agent\": {\"role\": \"Digest writer\", \"goal\": \"Write and save the incident digest\", \"backstory\": \"Technical writer\", \"verbose\": false, \"allow_delegation\": false, \"max_iter\": 6, \"max_rpm\": null, \"id\": \"53a7e73c-1c2f-4d34-ba5a-353c6b8809a3\", \"key\": \"af1c85f1dcb91f80b48b1d7cb0f321ce\"}, \"context\": \"INC-4121 resolved (502s, 29 min); INC-4122 open (queue backlog). Status page unreachable.\", \"tools\": [\"name='save_digest' description='Save the digest to a file.' env_vars=[] args_schema=<class 'crewai.tools.base_tool.Save_Digest'> result_schema=None description_updated=False cache_function=<function _default_cache_function at 0x7f622d2aafc0> result_as_answer=False max_usage_count=None keep_across_turns=True tool_failure_policy=None current_usage_count=0 func=<function save_digest at 0x7f622f8e8040> tool_type='crewai.tools.base_tool.Tool'\"]}"
+         }
+        },
+        {
+         "key": "input.mime_type",
+         "value": {
+          "stringValue": "application/json"
+         }
+        },
+        {
+         "key": "task_key",
+         "value": {
+          "stringValue": "01b5a50c1001f7df6d7c24d596bbb40b"
+         }
+        },
+        {
+         "key": "task_id",
+         "value": {
+          "stringValue": "99bd2a53-ef1f-4abb-ae7b-489ea82427b7"
+         }
+        },
+        {
+         "key": "graph.node.id",
+         "value": {
+          "stringValue": "Digest writer"
+         }
+        },
+        {
+         "key": "crew_key",
+         "value": {
+          "stringValue": "1c879226e4f11367e62a9c612ba24d6a"
+         }
+        },
+        {
+         "key": "crew_id",
+         "value": {
+          "stringValue": "44e2463a-a0d7-430b-ace2-18b09d9dfcf0"
+         }
+        },
+        {
+         "key": "graph.node.parent_id",
+         "value": {
+          "stringValue": "Incident researcher"
+         }
+        },
+        {
+         "key": "output.value",
+         "value": {
+          "stringValue": "{\"description\": \"Write a short digest and save it.\", \"name\": \"Write a short digest and save it.\", \"expected_output\": \"Where the digest was saved\", \"summary\": \"Write a short digest and save it....\", \"raw\": \"Digest saved to /tmp/digest.md.\", \"pydantic\": null, \"json_dict\": null, \"agent\": \"Digest writer\", \"output_format\": \"raw\", \"messages\": [{\"role\": \"system\", \"content\": \"You are Digest writer. Technical writer\\nYour personal goal is: Write and save the incident digest\"}, {\"role\": \"user\", \"content\": \"\\nCurrent Task: Write a short digest and save it.\\n\\nThis is the expected criteria for your final answer: Where the digest was saved\\nyou MUST return the actual complete content as the final answer, not a summary.\\n\\nThis is the context you're working with:\\nINC-4121 resolved (502s, 29 min); INC-4122 open (queue backlog). Status page unreachable.\"}, {\"role\": \"assistant\", \"content\": \"\", \"tool_calls\": [{\"id\": \"call_4\", \"type\": \"function\", \"function\": {\"name\": \"save_digest\", \"arguments\": \"{\\\"path\\\": \\\"/srv/digests/today.md\\\", \\\"text\\\": \\\"INC-4121 resolved; INC-4122 open\\\"}\"}}]}, {\"role\": \"tool\", \"content\": \"Error executing tool: write outside /tmp refused: /srv/digests/today.md\", \"tool_call_id\": \"call_4\", \"name\": \"save_digest\"}, {\"role\": \"assistant\", \"content\": \"\", \"tool_calls\": [{\"id\": \"call_5\", \"type\": \"function\", \"function\": {\"name\": \"save_digest\", \"arguments\": \"{\\\"path\\\": \\\"/tmp/digest.md\\\", \\\"text\\\": \\\"INC-4121 resolved; INC-4122 open\\\"}\"}}]}, {\"role\": \"tool\", \"content\": \"saved 32 bytes to /tmp/digest.md\", \"tool_call_id\": \"call_5\", \"name\": \"save_digest\"}, {\"role\": \"assistant\", \"content\": \"Digest saved to /tmp/digest.md.\"}], \"artifact\": null, \"tool_failures\": [{\"tool_name\": \"save_digest\", \"failure\": {\"message\": \"write outside /tmp refused: /srv/digests/today.md\", \"reason\": \"exception\", \"code\": \"PermissionError\", \"retryable\": false, \"details\": {}}, \"tool_args\": {\"path\": \"/srv/digests/today.md\", \"text\": \"INC-4121 resolved; INC-4122 open\"}, \"agent_role\": \"Digest writer\", \"task_name\": \"Write a short digest and save it.\", \"task_id\": \"99bd2a53-ef1f-4abb-ae7b-489ea82427b7\"}]}"
+         }
+        },
+        {
+         "key": "output.mime_type",
+         "value": {
+          "stringValue": "application/json"
+         }
+        },
+        {
+         "key": "openinference.span.kind",
+         "value": {
+          "stringValue": "AGENT"
+         }
+        }
+       ],
+       "events": [],
+       "status": {
+        "code": 1
+       }
+      },
+      {
+       "traceId": "1c8b46627ccb208e0b967d92de0e0218",
+       "spanId": "c01a7a038252f5b5",
+       "name": "Crew_44e2463a-a0d7-430b-ace2-18b09d9dfcf0.kickoff",
+       "kind": 1,
+       "startTimeUnixNano": "1796516496682938746",
+       "endTimeUnixNano": "1796516496780532904",
+       "attributes": [
+        {
+         "key": "crew_key",
+         "value": {
+          "stringValue": "1c879226e4f11367e62a9c612ba24d6a"
+         }
+        },
+        {
+         "key": "crew_id",
+         "value": {
+          "stringValue": "44e2463a-a0d7-430b-ace2-18b09d9dfcf0"
+         }
+        },
+        {
+         "key": "crew_inputs",
+         "value": {
+          "stringValue": ""
+         }
+        },
+        {
+         "key": "crew_agents",
+         "value": {
+          "stringValue": "[{\"key\": \"5d4c150e9e4adb7c340f6c6816dc3fe7\", \"id\": \"d45366b2-0ef4-424c-b58c-25ffce456aac\", \"role\": \"Incident researcher\", \"goal\": \"Find today's incidents\", \"backstory\": \"SRE on call\", \"verbose?\": false, \"max_iter\": 6, \"max_rpm\": null, \"delegation_enabled\": false, \"tools_names\": [\"fetch_status_page\", \"search_incidents\"]}, {\"key\": \"af1c85f1dcb91f80b48b1d7cb0f321ce\", \"id\": \"53a7e73c-1c2f-4d34-ba5a-353c6b8809a3\", \"role\": \"Digest writer\", \"goal\": \"Write and save the incident digest\", \"backstory\": \"Technical writer\", \"verbose?\": false, \"max_iter\": 6, \"max_rpm\": null, \"delegation_enabled\": false, \"tools_names\": [\"save_digest\"]}]"
+         }
+        },
+        {
+         "key": "crew_tasks",
+         "value": {
+          "stringValue": "[{\"id\": \"360ebda6-5ef2-4034-a3de-ec57c8d80886\", \"description\": \"List today's incidents.\", \"expected_output\": \"A list of incidents\", \"async_execution?\": false, \"human_input?\": false, \"agent_role\": \"Incident researcher\", \"agent_key\": \"5d4c150e9e4adb7c340f6c6816dc3fe7\", \"context\": null, \"tools_names\": [\"fetch_status_page\", \"search_incidents\"]}, {\"id\": \"99bd2a53-ef1f-4abb-ae7b-489ea82427b7\", \"description\": \"Write a short digest and save it.\", \"expected_output\": \"Where the digest was saved\", \"async_execution?\": false, \"human_input?\": false, \"agent_role\": \"Digest writer\", \"agent_key\": \"af1c85f1dcb91f80b48b1d7cb0f321ce\", \"context\": null, \"tools_names\": [\"save_digest\"]}]"
+         }
+        },
+        {
+         "key": "output.value",
+         "value": {
+          "stringValue": "{\"raw\": \"Digest saved to /tmp/digest.md.\", \"pydantic\": null, \"json_dict\": null, \"tasks_output\": [{\"description\": \"List today's incidents.\", \"name\": \"List today's incidents.\", \"expected_output\": \"A list of incidents\", \"summary\": \"List today's incidents....\", \"raw\": \"INC-4121 resolved (502s, 29 min); INC-4122 open (queue backlog). Status page unreachable.\", \"pydantic\": null, \"json_dict\": null, \"agent\": \"Incident researcher\", \"output_format\": \"raw\", \"messages\": [{\"role\": \"system\", \"content\": \"You are Incident researcher. SRE on call\\nYour personal goal is: Find today's incidents\"}, {\"role\": \"user\", \"content\": \"\\nCurrent Task: List today's incidents.\\n\\nThis is the expected criteria for your final answer: A list of incidents\\nyou MUST return the actual complete content as the final answer, not a summary.\"}, {\"role\": \"assistant\", \"content\": \"\", \"tool_calls\": [{\"id\": \"call_1\", \"type\": \"function\", \"function\": {\"name\": \"fetch_status_page\", \"arguments\": \"{\\\"url\\\": \\\"https://status.example.com\\\"}\"}}]}, {\"role\": \"tool\", \"content\": \"Error executing tool: timed out after 10s fetching https://status.example.com\", \"tool_call_id\": \"call_1\", \"name\": \"fetch_status_page\"}, {\"role\": \"assistant\", \"content\": \"\", \"tool_calls\": [{\"id\": \"call_2\", \"type\": \"function\", \"function\": {\"name\": \"fetch_status_page\", \"arguments\": \"{\\\"url\\\": \\\"https://status.example.com\\\"}\"}}]}, {\"role\": \"tool\", \"content\": \"Error executing tool: timed out after 10s fetching https://status.example.com\", \"tool_call_id\": \"call_2\", \"name\": \"fetch_status_page\"}, {\"role\": \"assistant\", \"content\": \"\", \"tool_calls\": [{\"id\": \"call_3\", \"type\": \"function\", \"function\": {\"name\": \"search_incidents\", \"arguments\": \"{\\\"query\\\": \\\"last 24h\\\"}\"}}]}, {\"role\": \"tool\", \"content\": \"INC-4121 (resolved): elevated 502s on api gateway, 14:02-14:31 UTC; INC-4122 (open): queue backlog\", \"tool_call_id\": \"call_3\", \"name\": \"search_incidents\"}, {\"role\": \"assistant\", \"content\": \"INC-4121 resolved (502s, 29 min); INC-4122 open (queue backlog). Status page unreachable.\"}], \"artifact\": null, \"tool_failures\": [{\"tool_name\": \"fetch_status_page\", \"failure\": {\"message\": \"timed out after 10s fetching https://status.example.com\", \"reason\": \"exception\", \"code\": \"TimeoutError\", \"retryable\": false, \"details\": {}}, \"tool_args\": {\"url\": \"https://status.example.com\"}, \"agent_role\": \"Incident researcher\", \"task_name\": \"List today's incidents.\", \"task_id\": \"360ebda6-5ef2-4034-a3de-ec57c8d80886\"}, {\"tool_name\": \"fetch_status_page\", \"failure\": {\"message\": \"timed out after 10s fetching https://status.example.com\", \"reason\": \"exception\", \"code\": \"TimeoutError\", \"retryable\": false, \"details\": {}}, \"tool_args\": {\"url\": \"https://status.example.com\"}, \"agent_role\": \"Incident researcher\", \"task_name\": \"List today's incidents.\", \"task_id\": \"360ebda6-5ef2-4034-a3de-ec57c8d80886\"}]}, {\"description\": \"Write a short digest and save it.\", \"name\": \"Write a short digest and save it.\", \"expected_output\": \"Where the digest was saved\", \"summary\": \"Write a short digest and save it....\", \"raw\": \"Digest saved to /tmp/digest.md.\", \"pydantic\": null, \"json_dict\": null, \"agent\": \"Digest writer\", \"output_format\": \"raw\", \"messages\": [{\"role\": \"system\", \"content\": \"You are Digest writer. Technical writer\\nYour personal goal is: Write and save the incident digest\"}, {\"role\": \"user\", \"content\": \"\\nCurrent Task: Write a short digest and save it.\\n\\nThis is the expected criteria for your final answer: Where the digest was saved\\nyou MUST return the actual complete content as the final answer, not a summary.\\n\\nThis is the context you're working with:\\nINC-4121 resolved (502s, 29 min); INC-4122 open (queue backlog). Status page unreachable.\"}, {\"role\": \"assistant\", \"content\": \"\", \"tool_calls\": [{\"id\": \"call_4\", \"type\": \"function\", \"function\": {\"name\": \"save_digest\", \"arguments\": \"{\\\"path\\\": \\\"/srv/digests/today.md\\\", \\\"text\\\": \\\"INC-4121 resolved; INC-4122 open\\\"}\"}}]}, {\"role\": \"tool\", \"content\": \"Error executing tool: write outside /tmp refused: /srv/digests/today.md\", \"tool_call_id\": \"call_4\", \"name\": \"save_digest\"}, {\"role\": \"assistant\", \"content\": \"\", \"tool_calls\": [{\"id\": \"call_5\", \"type\": \"function\", \"function\": {\"name\": \"save_digest\", \"arguments\": \"{\\\"path\\\": \\\"/tmp/digest.md\\\", \\\"text\\\": \\\"INC-4121 resolved; INC-4122 open\\\"}\"}}]}, {\"role\": \"tool\", \"content\": \"saved 32 bytes to /tmp/digest.md\", \"tool_call_id\": \"call_5\", \"name\": \"save_digest\"}, {\"role\": \"assistant\", \"content\": \"Digest saved to /tmp/digest.md.\"}], \"artifact\": null, \"tool_failures\": [{\"tool_name\": \"save_digest\", \"failure\": {\"message\": \"write outside /tmp refused: /srv/digests/today.md\", \"reason\": \"exception\", \"code\": \"PermissionError\", \"retryable\": false, \"details\": {}}, \"tool_args\": {\"path\": \"/srv/digests/today.md\", \"text\": \"INC-4121 resolved; INC-4122 open\"}, \"agent_role\": \"Digest writer\", \"task_name\": \"Write a short digest and save it.\", \"task_id\": \"99bd2a53-ef1f-4abb-ae7b-489ea82427b7\"}]}], \"token_usage\": {\"total_tokens\": 0, \"prompt_tokens\": 0, \"cached_prompt_tokens\": 0, \"completion_tokens\": 0, \"reasoning_tokens\": 0, \"cache_creation_tokens\": 0, \"successful_requests\": 0}}"
+         }
+        },
+        {
+         "key": "output.mime_type",
+         "value": {
+          "stringValue": "application/json"
+         }
+        },
+        {
+         "key": "openinference.span.kind",
+         "value": {
+          "stringValue": "CHAIN"
+         }
+        }
+       ],
+       "events": [],
+       "status": {
+        "code": 1
+       }
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

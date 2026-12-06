@@ -48,9 +48,11 @@ export function parseRegistration(json: unknown): Registration {
   };
 }
 
-function decodeDataUri(uri: string): unknown {
+export function decodeDataUri(uri: string): unknown {
   const m = /^data:application\/json(;base64)?,(.*)$/is.exec(uri);
   if (!m) return null;
+  // Registration files are small; a larger one is not parsed (a contract can return any amount of data).
+  if (m[2].length > MAX_REGISTRATION_CHARS) throw new Error(`The inline registration file is larger than ${MAX_REGISTRATION_CHARS / 1000} KB and was not read.`);
   const body = m[1] ? Buffer.from(m[2], "base64").toString("utf8") : decodeURIComponent(m[2]);
   return JSON.parse(body);
 }
@@ -87,8 +89,8 @@ export async function resolveErc8004(network: NetworkId, registry: string, agent
   else if (scheme === "data") {
     try {
       registration = parseRegistration(decodeDataUri(uriStr));
-    } catch {
-      registrationNote = "The inline registration file is not valid JSON.";
+    } catch (e) {
+      registrationNote = e instanceof SyntaxError || !(e instanceof Error) ? "The inline registration file is not valid JSON." : e.message;
     }
   } else registrationNote = `The registration file is hosted at a ${scheme ?? "remote"} URI. Solace does not fetch remote registration files yet.`;
   return { ok: true, owner: ownerAddr, uri: uriStr && scheme === "data" ? "data: (inline JSON)" : s(uriStr), uriScheme: scheme, registration, registrationNote, agentWallet };
@@ -99,6 +101,7 @@ const TRANSFER = "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523
 /** The public RPC allows 10,000,000 blocks per eth_getLogs query when it is filtered by contract address. */
 const LOG_SPAN = 10_000_000;
 const MAX_QUERIES = 40;
+const MAX_REGISTRATION_CHARS = 256_000;
 
 export interface IdentityTransfer {
   txHash: string;

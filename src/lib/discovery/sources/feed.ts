@@ -22,8 +22,8 @@ export async function readFeed(url: string, fetcher: typeof fetch = fetch): Prom
     const res = await fetcher(url, { redirect: "manual", signal: AbortSignal.timeout(8_000), headers: { accept: "application/json" }, cache: "no-store" });
     if (!res.ok) value = { ok: false, detail: `The feed answered HTTP ${res.status}.` };
     else {
-      const text = await res.text();
-      if (text.length > MAX_BYTES) value = { ok: false, detail: "The feed is larger than Solace reads (64 KB)." };
+      const text = await readCapped(res, MAX_BYTES);
+      if (text === null) value = { ok: false, detail: "The feed is larger than Solace reads (64 KB)." };
       else {
         const doc = JSON.parse(text) as unknown;
         const raw = Array.isArray(doc) ? doc : Array.isArray((doc as { moves?: unknown }).moves) ? (doc as { moves: unknown[] }).moves : null;
@@ -37,6 +37,30 @@ export async function readFeed(url: string, fetcher: typeof fetch = fetch): Prom
   }
   cache.set(url, { at: Date.now(), value });
   return value;
+}
+
+/** Read at most `max` bytes of the body; null when it is larger (the rest is never downloaded). */
+async function readCapped(res: Response, max: number): Promise<string | null> {
+  const declared = Number(res.headers.get("content-length"));
+  if (declared > max) {
+    await res.body?.cancel().catch(() => {});
+    return null;
+  }
+  if (!res.body) return "";
+  const reader = res.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.byteLength;
+    if (size > max) {
+      await reader.cancel().catch(() => {});
+      return null;
+    }
+    chunks.push(value);
+  }
+  return new TextDecoder().decode(Buffer.concat(chunks));
 }
 
 export const resetFeedCacheForTests = () => cache.clear();

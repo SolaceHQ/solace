@@ -49,7 +49,8 @@ export default function PrivacyPage() {
       <p><b className="text-ink">Investigations.</b> Reports built from SDK runs or OpenHands conversations: timelines, findings and the evidence they cite.</p>
       <p><b className="text-ink">Agent investigations from an identifier or a file.</b> When you investigate an identifier (a wallet, a transaction, an ERC-8004 identity
         or a directory agent), Solace stores the identifier and the investigation it built in your workspace. To build it, Solace reads public sources: the Robinhood
-        Chain RPC and, for agents in its directory, the public feeds their operators publish. When you upload an execution record (a trace or event file), Solace
+        Chain RPC, the chain&apos;s block explorer API (it receives the wallet address being investigated) and, for agents in its directory, the public feeds
+        their operators publish. When you upload an execution record (a trace or event file), Solace
         reads it in memory, redacts known secret patterns, and stores only the investigation built from it; the file itself is not kept. Uploaded text can include
         tool inputs and outputs: upload only what you are entitled to share. Solace keeps the latest 50 agent investigations per workspace.</p>
       <p><b className="text-ink">On-chain tools.</b> Saved investigations, notes and history in the on-chain tools are stored only in your browser&apos;s local storage. Lookups

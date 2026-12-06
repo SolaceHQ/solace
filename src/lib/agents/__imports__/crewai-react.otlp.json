@@ -1,0 +1,268 @@
+{
+ "resourceSpans": [
+  {
+   "resource": {
+    "attributes": [
+     {
+      "key": "telemetry.sdk.language",
+      "value": {
+       "stringValue": "python"
+      }
+     },
+     {
+      "key": "telemetry.sdk.name",
+      "value": {
+       "stringValue": "opentelemetry"
+      }
+     },
+     {
+      "key": "telemetry.sdk.version",
+      "value": {
+       "stringValue": "1.46.1"
+      }
+     },
+     {
+      "key": "service.instance.id",
+      "value": {
+       "stringValue": "d16113f9-1221-4905-81b2-924e520cd41a"
+      }
+     },
+     {
+      "key": "service.name",
+      "value": {
+       "stringValue": "incident-digest-crew"
+      }
+     }
+    ]
+   },
+   "scopeSpans": [
+    {
+     "scope": {
+      "name": "openinference.instrumentation.crewai",
+      "version": "1.1.31"
+     },
+     "spans": [
+      {
+       "traceId": "4bdc6c13d2c26c0562bad499fedd2d75",
+       "spanId": "ae7d5d9efed389a4",
+       "parentSpanId": "a8b217f39eb70397",
+       "name": "Incident researcher._execute_core",
+       "kind": 1,
+       "startTimeUnixNano": "1796516498589725603",
+       "endTimeUnixNano": "1796516498616304965",
+       "attributes": [
+        {
+         "key": "input.value",
+         "value": {
+          "stringValue": "{\"agent\": {\"role\": \"Incident researcher\", \"goal\": \"Find today's incidents\", \"backstory\": \"SRE on call\", \"verbose\": false, \"allow_delegation\": false, \"max_iter\": 6, \"max_rpm\": null, \"id\": \"6918c5aa-eff3-499a-9c76-f05057530e12\", \"key\": \"5d4c150e9e4adb7c340f6c6816dc3fe7\"}, \"context\": \"\", \"tools\": [\"name='fetch_status_page' description='Fetch a public status page.' env_vars=[] args_schema=<class 'crewai.tools.base_tool.Fetch_Status_Page'> result_schema=None description_updated=False cache_function=<function _default_cache_function at 0x7f0432a76fc0> result_as_answer=False max_usage_count=None keep_across_turns=True tool_failure_policy=None current_usage_count=0 func=<function fetch_status_page at 0x7f0439ae7ec0> tool_type='crewai.tools.base_tool.Tool'\", \"name='search_incidents' description='Search the incident tracker.' env_vars=[] args_schema=<class 'crewai.tools.base_tool.Search_Incidents'> result_schema=None description_updated=False cache_function=<function _default_cache_function at 0x7f0432a76fc0> result_as_answer=False max_usage_count=None keep_across_turns=True tool_failure_policy=None current_usage_count=0 func=<function search_incidents at 0x7f042489be20> tool_type='crewai.tools.base_tool.Tool'\"]}"
+         }
+        },
+        {
+         "key": "input.mime_type",
+         "value": {
+          "stringValue": "application/json"
+         }
+        },
+        {
+         "key": "task_key",
+         "value": {
+          "stringValue": "bac2c058af6ebcc3e1d32dc1b688de63"
+         }
+        },
+        {
+         "key": "task_id",
+         "value": {
+          "stringValue": "286e37c2-4576-4116-863f-47d3909d2e55"
+         }
+        },
+        {
+         "key": "graph.node.id",
+         "value": {
+          "stringValue": "Incident researcher"
+         }
+        },
+        {
+         "key": "crew_key",
+         "value": {
+          "stringValue": "1c879226e4f11367e62a9c612ba24d6a"
+         }
+        },
+        {
+         "key": "crew_id",
+         "value": {
+          "stringValue": "f4c3eb2c-3c08-48bb-ad7e-fdf98c5afe8a"
+         }
+        },
+        {
+         "key": "output.value",
+         "value": {
+          "stringValue": "{\"description\": \"List today's incidents.\", \"name\": \"List today's incidents.\", \"expected_output\": \"A list of incidents\", \"summary\": \"List today's incidents....\", \"raw\": \"INC-4121 resolved (502s, 29 min); INC-4122 open (queue backlog). Status page unreachable.\", \"pydantic\": null, \"json_dict\": null, \"agent\": \"Incident researcher\", \"output_format\": \"raw\", \"messages\": [{\"role\": \"system\", \"content\": \"You are Incident researcher. SRE on call\\nYour personal goal is: Find today's incidents\\nYou ONLY have access to the following tools, and should NEVER make up tools that are not listed here:\\n\\nTool Name: fetch_status_page\\nTool Arguments: {\\n  \\\"properties\\\": {\\n    \\\"url\\\": {\\n      \\\"title\\\": \\\"Url\\\",\\n      \\\"type\\\": \\\"string\\\"\\n    }\\n  },\\n  \\\"required\\\": [\\n    \\\"url\\\"\\n  ],\\n  \\\"title\\\": \\\"Fetch_Status_Page\\\",\\n  \\\"type\\\": \\\"object\\\",\\n  \\\"additionalProperties\\\": false\\n}\\nTool Description: Fetch a public status page.\\nTool Name: search_incidents\\nTool Arguments: {\\n  \\\"properties\\\": {\\n    \\\"query\\\": {\\n      \\\"title\\\": \\\"Query\\\",\\n      \\\"type\\\": \\\"string\\\"\\n    }\\n  },\\n  \\\"required\\\": [\\n    \\\"query\\\"\\n  ],\\n  \\\"title\\\": \\\"Search_Incidents\\\",\\n  \\\"type\\\": \\\"object\\\",\\n  \\\"additionalProperties\\\": false\\n}\\nTool Description: Search the incident tracker.\\n\\nIMPORTANT: Use the following format in your response:\\n\\n```\\nThought: you should always think about what to do\\nAction: the action to take, only one name of [fetch_status_page, search_incidents], just the name, exactly as it's written.\\nAction Input: the input to the action, just a simple JSON object, enclosed in curly braces, using \\\" to wrap keys and values.\\nObservation: the result of the action\\n```\\n\\nOnce all necessary information is gathered, return the following format:\\n\\n```\\nThought: I now know the final answer\\nFinal Answer: the final answer to the original input question\\n```\"}, {\"role\": \"user\", \"content\": \"\\nCurrent Task: List today's incidents.\\n\\nThis is the expected criteria for your final answer: A list of incidents\\nyou MUST return the actual complete content as the final answer, not a summary.\\n\\nBegin! This is VERY important to you, use the tools available and give your best Final Answer, your job depends on it!\\n\\nThought:\"}, {\"role\": \"assistant\", \"content\": \"Thought: next step.\\nAction: fetch_status_page\\nAction Input: {\\\"url\\\": \\\"https://status.example.com\\\"}\\nObservation: \\nI encountered an error while trying to use the tool. This was the error: timed out after 10s fetching https://status.example.com.\\n Tool fetch_status_page accepts these inputs: Tool Name: fetch_status_page\\nTool Arguments: {\\n  \\\"properties\\\": {\\n    \\\"url\\\": {\\n      \\\"title\\\": \\\"Url\\\",\\n      \\\"type\\\": \\\"string\\\"\\n    }\\n  },\\n  \\\"required\\\": [\\n    \\\"url\\\"\\n  ],\\n  \\\"title\\\": \\\"Fetch_Status_Page\\\",\\n  \\\"type\\\": \\\"object\\\",\\n  \\\"additionalProperties\\\": false\\n}\\nTool Description: Fetch a public status page..\\nMoving on then. Decide if you need a tool or can provide the final answer. Use one at a time.\\nTo use a tool, use:\\nThought: [reasoning]\\nAction: [name from fetch_status_page, search_incidents]\\nAction Input: [JSON object]\\n\\nTo provide the final answer, use:\\nThought: [reasoning]\\nFinal Answer: [complete response]\"}, {\"role\": \"user\", \"content\": \"Analyze the tool result. If requirements are met, provide the Final Answer. Otherwise, call the next tool. Deliver only the answer without meta-commentary.\"}, {\"role\": \"assistant\", \"content\": \"Thought: next step.\\nAction: fetch_status_page\\nAction Input: {\\\"url\\\": \\\"https://status.example.com\\\"}\\nObservation: \\nI encountered an error while trying to use the tool. This was the error: timed out after 10s fetching https://status.example.com.\\n Tool fetch_status_page accepts these inputs: Tool Name: fetch_status_page\\nTool Arguments: {\\n  \\\"properties\\\": {\\n    \\\"url\\\": {\\n      \\\"title\\\": \\\"Url\\\",\\n      \\\"type\\\": \\\"string\\\"\\n    }\\n  },\\n  \\\"required\\\": [\\n    \\\"url\\\"\\n  ],\\n  \\\"title\\\": \\\"Fetch_Status_Page\\\",\\n  \\\"type\\\": \\\"object\\\",\\n  \\\"additionalProperties\\\": false\\n}\\nTool Description: Fetch a public status page..\\nMoving on then. Decide if you need a tool or can provide the final answer. Use one at a time.\\nTo use a tool, use:\\nThought: [reasoning]\\nAction: [name from fetch_status_page, search_incidents]\\nAction Input: [JSON object]\\n\\nTo provide the final answer, use:\\nThought: [reasoning]\\nFinal Answer: [complete response]\"}, {\"role\": \"user\", \"content\": \"Analyze the tool result. If requirements are met, provide the Final Answer. Otherwise, call the next tool. Deliver only the answer without meta-commentary.\"}, {\"role\": \"assistant\", \"content\": \"Thought: next step.\\nAction: search_incidents\\nAction Input: {\\\"query\\\": \\\"last 24h\\\"}\\nObservation: INC-4121 (resolved): elevated 502s on api gateway, 14:02-14:31 UTC; INC-4122 (open): queue backlog\"}, {\"role\": \"user\", \"content\": \"Analyze the tool result. If requirements are met, provide the Final Answer. Otherwise, call the next tool. Deliver only the answer without meta-commentary.\"}], \"artifact\": null, \"tool_failures\": [{\"tool_name\": \"fetch_status_page\", \"failure\": {\"message\": \"timed out after 10s fetching https://status.example.com\", \"reason\": \"exception\", \"code\": \"TimeoutError\", \"retryable\": false, \"details\": {}}, \"tool_args\": {\"url\": \"https://status.example.com\"}, \"agent_role\": \"Incident researcher\", \"task_name\": \"List today's incidents.\", \"task_id\": \"286e37c2-4576-4116-863f-47d3909d2e55\"}, {\"tool_name\": \"fetch_status_page\", \"failure\": {\"message\": \"timed out after 10s fetching https://status.example.com\", \"reason\": \"exception\", \"code\": \"TimeoutError\", \"retryable\": false, \"details\": {}}, \"tool_args\": {\"url\": \"https://status.example.com\"}, \"agent_role\": \"Incident researcher\", \"task_name\": \"List today's incidents.\", \"task_id\": \"286e37c2-4576-4116-863f-47d3909d2e55\"}]}"
+         }
+        },
+        {
+         "key": "output.mime_type",
+         "value": {
+          "stringValue": "application/json"
+         }
+        },
+        {
+         "key": "openinference.span.kind",
+         "value": {
+          "stringValue": "AGENT"
+         }
+        }
+       ],
+       "events": [],
+       "status": {
+        "code": 1
+       }
+      },
+      {
+       "traceId": "4bdc6c13d2c26c0562bad499fedd2d75",
+       "spanId": "1f195cd12ddc9751",
+       "parentSpanId": "a8b217f39eb70397",
+       "name": "Digest writer._execute_core",
+       "kind": 1,
+       "startTimeUnixNano": "1796516498619360453",
+       "endTimeUnixNano": "1796516498634291333",
+       "attributes": [
+        {
+         "key": "input.value",
+         "value": {
+          "stringValue": "{\"agent\": {\"role\": \"Digest writer\", \"goal\": \"Write and save the incident digest\", \"backstory\": \"Technical writer\", \"verbose\": false, \"allow_delegation\": false, \"max_iter\": 6, \"max_rpm\": null, \"id\": \"cd30970d-cf96-4908-aeef-61e8dff8cd45\", \"key\": \"af1c85f1dcb91f80b48b1d7cb0f321ce\"}, \"context\": \"INC-4121 resolved (502s, 29 min); INC-4122 open (queue backlog). Status page unreachable.\", \"tools\": [\"name='save_digest' description='Save the digest to a file.' env_vars=[] args_schema=<class 'crewai.tools.base_tool.Save_Digest'> result_schema=None description_updated=False cache_function=<function _default_cache_function at 0x7f0432a76fc0> result_as_answer=False max_usage_count=None keep_across_turns=True tool_failure_policy=None current_usage_count=0 func=<function save_digest at 0x7f0439b04040> tool_type='crewai.tools.base_tool.Tool'\"]}"
+         }
+        },
+        {
+         "key": "input.mime_type",
+         "value": {
+          "stringValue": "application/json"
+         }
+        },
+        {
+         "key": "task_key",
+         "value": {
+          "stringValue": "01b5a50c1001f7df6d7c24d596bbb40b"
+         }
+        },
+        {
+         "key": "task_id",
+         "value": {
+          "stringValue": "1f1e541e-eb78-4936-a26d-147634fd842b"
+         }
+        },
+        {
+         "key": "graph.node.id",
+         "value": {
+          "stringValue": "Digest writer"
+         }
+        },
+        {
+         "key": "crew_key",
+         "value": {
+          "stringValue": "1c879226e4f11367e62a9c612ba24d6a"
+         }
+        },
+        {
+         "key": "crew_id",
+         "value": {
+          "stringValue": "f4c3eb2c-3c08-48bb-ad7e-fdf98c5afe8a"
+         }
+        },
+        {
+         "key": "graph.node.parent_id",
+         "value": {
+          "stringValue": "Incident researcher"
+         }
+        },
+        {
+         "key": "output.value",
+         "value": {
+          "stringValue": "{\"description\": \"Write a short digest and save it.\", \"name\": \"Write a short digest and save it.\", \"expected_output\": \"Where the digest was saved\", \"summary\": \"Write a short digest and save it....\", \"raw\": \"Digest saved to /tmp/digest.md.\", \"pydantic\": null, \"json_dict\": null, \"agent\": \"Digest writer\", \"output_format\": \"raw\", \"messages\": [{\"role\": \"system\", \"content\": \"You are Digest writer. Technical writer\\nYour personal goal is: Write and save the incident digest\\nYou ONLY have access to the following tools, and should NEVER make up tools that are not listed here:\\n\\nTool Name: save_digest\\nTool Arguments: {\\n  \\\"properties\\\": {\\n    \\\"path\\\": {\\n      \\\"title\\\": \\\"Path\\\",\\n      \\\"type\\\": \\\"string\\\"\\n    },\\n    \\\"text\\\": {\\n      \\\"title\\\": \\\"Text\\\",\\n      \\\"type\\\": \\\"string\\\"\\n    }\\n  },\\n  \\\"required\\\": [\\n    \\\"path\\\",\\n    \\\"text\\\"\\n  ],\\n  \\\"title\\\": \\\"Save_Digest\\\",\\n  \\\"type\\\": \\\"object\\\",\\n  \\\"additionalProperties\\\": false\\n}\\nTool Description: Save the digest to a file.\\n\\nIMPORTANT: Use the following format in your response:\\n\\n```\\nThought: you should always think about what to do\\nAction: the action to take, only one name of [save_digest], just the name, exactly as it's written.\\nAction Input: the input to the action, just a simple JSON object, enclosed in curly braces, using \\\" to wrap keys and values.\\nObservation: the result of the action\\n```\\n\\nOnce all necessary information is gathered, return the following format:\\n\\n```\\nThought: I now know the final answer\\nFinal Answer: the final answer to the original input question\\n```\"}, {\"role\": \"user\", \"content\": \"\\nCurrent Task: Write a short digest and save it.\\n\\nThis is the expected criteria for your final answer: Where the digest was saved\\nyou MUST return the actual complete content as the final answer, not a summary.\\n\\nThis is the context you're working with:\\nINC-4121 resolved (502s, 29 min); INC-4122 open (queue backlog). Status page unreachable.\\n\\nBegin! This is VERY important to you, use the tools available and give your best Final Answer, your job depends on it!\\n\\nThought:\"}, {\"role\": \"assistant\", \"content\": \"Thought: next step.\\nAction: save_digest\\nAction Input: {\\\"path\\\": \\\"/srv/digests/today.md\\\", \\\"text\\\": \\\"INC-4121 resolved; INC-4122 open\\\"}\\nObservation: \\nI encountered an error while trying to use the tool. This was the error: write outside /tmp refused: /srv/digests/today.md.\\n Tool save_digest accepts these inputs: Tool Name: save_digest\\nTool Arguments: {\\n  \\\"properties\\\": {\\n    \\\"path\\\": {\\n      \\\"title\\\": \\\"Path\\\",\\n      \\\"type\\\": \\\"string\\\"\\n    },\\n    \\\"text\\\": {\\n      \\\"title\\\": \\\"Text\\\",\\n      \\\"type\\\": \\\"string\\\"\\n    }\\n  },\\n  \\\"required\\\": [\\n    \\\"path\\\",\\n    \\\"text\\\"\\n  ],\\n  \\\"title\\\": \\\"Save_Digest\\\",\\n  \\\"type\\\": \\\"object\\\",\\n  \\\"additionalProperties\\\": false\\n}\\nTool Description: Save the digest to a file..\\nMoving on then. Decide if you need a tool or can provide the final answer. Use one at a time.\\nTo use a tool, use:\\nThought: [reasoning]\\nAction: [name from save_digest]\\nAction Input: [JSON object]\\n\\nTo provide the final answer, use:\\nThought: [reasoning]\\nFinal Answer: [complete response]\"}, {\"role\": \"user\", \"content\": \"Analyze the tool result. If requirements are met, provide the Final Answer. Otherwise, call the next tool. Deliver only the answer without meta-commentary.\"}, {\"role\": \"assistant\", \"content\": \"Thought: next step.\\nAction: save_digest\\nAction Input: {\\\"path\\\": \\\"/tmp/digest.md\\\", \\\"text\\\": \\\"INC-4121 resolved; INC-4122 open\\\"}\\nObservation: saved 32 bytes to /tmp/digest.md\"}, {\"role\": \"user\", \"content\": \"Analyze the tool result. If requirements are met, provide the Final Answer. Otherwise, call the next tool. Deliver only the answer without meta-commentary.\"}], \"artifact\": null, \"tool_failures\": [{\"tool_name\": \"save_digest\", \"failure\": {\"message\": \"write outside /tmp refused: /srv/digests/today.md\", \"reason\": \"exception\", \"code\": \"PermissionError\", \"retryable\": false, \"details\": {}}, \"tool_args\": {\"path\": \"/srv/digests/today.md\", \"text\": \"INC-4121 resolved; INC-4122 open\"}, \"agent_role\": \"Digest writer\", \"task_name\": \"Write a short digest and save it.\", \"task_id\": \"1f1e541e-eb78-4936-a26d-147634fd842b\"}]}"
+         }
+        },
+        {
+         "key": "output.mime_type",
+         "value": {
+          "stringValue": "application/json"
+         }
+        },
+        {
+         "key": "openinference.span.kind",
+         "value": {
+          "stringValue": "AGENT"
+         }
+        }
+       ],
+       "events": [],
+       "status": {
+        "code": 1
+       }
+      },
+      {
+       "traceId": "4bdc6c13d2c26c0562bad499fedd2d75",
+       "spanId": "a8b217f39eb70397",
+       "name": "Crew_f4c3eb2c-3c08-48bb-ad7e-fdf98c5afe8a.kickoff",
+       "kind": 1,
+       "startTimeUnixNano": "1796516498570214062",
+       "endTimeUnixNano": "1796516498636925069",
+       "attributes": [
+        {
+         "key": "crew_key",
+         "value": {
+          "stringValue": "1c879226e4f11367e62a9c612ba24d6a"
+         }
+        },
+        {
+         "key": "crew_id",
+         "value": {
+          "stringValue": "f4c3eb2c-3c08-48bb-ad7e-fdf98c5afe8a"
+         }
+        },
+        {
+         "key": "crew_inputs",
+         "value": {
+          "stringValue": ""
+         }
+        },
+        {
+         "key": "crew_agents",
+         "value": {
+          "stringValue": "[{\"key\": \"5d4c150e9e4adb7c340f6c6816dc3fe7\", \"id\": \"6918c5aa-eff3-499a-9c76-f05057530e12\", \"role\": \"Incident researcher\", \"goal\": \"Find today's incidents\", \"backstory\": \"SRE on call\", \"verbose?\": false, \"max_iter\": 6, \"max_rpm\": null, \"delegation_enabled\": false, \"tools_names\": [\"fetch_status_page\", \"search_incidents\"]}, {\"key\": \"af1c85f1dcb91f80b48b1d7cb0f321ce\", \"id\": \"cd30970d-cf96-4908-aeef-61e8dff8cd45\", \"role\": \"Digest writer\", \"goal\": \"Write and save the incident digest\", \"backstory\": \"Technical writer\", \"verbose?\": false, \"max_iter\": 6, \"max_rpm\": null, \"delegation_enabled\": false, \"tools_names\": [\"save_digest\"]}]"
+         }
+        },
+        {
+         "key": "crew_tasks",
+         "value": {
+          "stringValue": "[{\"id\": \"286e37c2-4576-4116-863f-47d3909d2e55\", \"description\": \"List today's incidents.\", \"expected_output\": \"A list of incidents\", \"async_execution?\": false, \"human_input?\": false, \"agent_role\": \"Incident researcher\", \"agent_key\": \"5d4c150e9e4adb7c340f6c6816dc3fe7\", \"context\": null, \"tools_names\": [\"fetch_status_page\", \"search_incidents\"]}, {\"id\": \"1f1e541e-eb78-4936-a26d-147634fd842b\", \"description\": \"Write a short digest and save it.\", \"expected_output\": \"Where the digest was saved\", \"async_execution?\": false, \"human_input?\": false, \"agent_role\": \"Digest writer\", \"agent_key\": \"af1c85f1dcb91f80b48b1d7cb0f321ce\", \"context\": null, \"tools_names\": [\"save_digest\"]}]"
+         }
+        },
+        {
+         "key": "output.value",
+         "value": {
+          "stringValue": "{\"raw\": \"Digest saved to /tmp/digest.md.\", \"pydantic\": null, \"json_dict\": null, \"tasks_output\": [{\"description\": \"List today's incidents.\", \"name\": \"List today's incidents.\", \"expected_output\": \"A list of incidents\", \"summary\": \"List today's incidents....\", \"raw\": \"INC-4121 resolved (502s, 29 min); INC-4122 open (queue backlog). Status page unreachable.\", \"pydantic\": null, \"json_dict\": null, \"agent\": \"Incident researcher\", \"output_format\": \"raw\", \"messages\": [{\"role\": \"system\", \"content\": \"You are Incident researcher. SRE on call\\nYour personal goal is: Find today's incidents\\nYou ONLY have access to the following tools, and should NEVER make up tools that are not listed here:\\n\\nTool Name: fetch_status_page\\nTool Arguments: {\\n  \\\"properties\\\": {\\n    \\\"url\\\": {\\n      \\\"title\\\": \\\"Url\\\",\\n      \\\"type\\\": \\\"string\\\"\\n    }\\n  },\\n  \\\"required\\\": [\\n    \\\"url\\\"\\n  ],\\n  \\\"title\\\": \\\"Fetch_Status_Page\\\",\\n  \\\"type\\\": \\\"object\\\",\\n  \\\"additionalProperties\\\": false\\n}\\nTool Description: Fetch a public status page.\\nTool Name: search_incidents\\nTool Arguments: {\\n  \\\"properties\\\": {\\n    \\\"query\\\": {\\n      \\\"title\\\": \\\"Query\\\",\\n      \\\"type\\\": \\\"string\\\"\\n    }\\n  },\\n  \\\"required\\\": [\\n    \\\"query\\\"\\n  ],\\n  \\\"title\\\": \\\"Search_Incidents\\\",\\n  \\\"type\\\": \\\"object\\\",\\n  \\\"additionalProperties\\\": false\\n}\\nTool Description: Search the incident tracker.\\n\\nIMPORTANT: Use the following format in your response:\\n\\n```\\nThought: you should always think about what to do\\nAction: the action to take, only one name of [fetch_status_page, search_incidents], just the name, exactly as it's written.\\nAction Input: the input to the action, just a simple JSON object, enclosed in curly braces, using \\\" to wrap keys and values.\\nObservation: the result of the action\\n```\\n\\nOnce all necessary information is gathered, return the following format:\\n\\n```\\nThought: I now know the final answer\\nFinal Answer: the final answer to the original input question\\n```\"}, {\"role\": \"user\", \"content\": \"\\nCurrent Task: List today's incidents.\\n\\nThis is the expected criteria for your final answer: A list of incidents\\nyou MUST return the actual complete content as the final answer, not a summary.\\n\\nBegin! This is VERY important to you, use the tools available and give your best Final Answer, your job depends on it!\\n\\nThought:\"}, {\"role\": \"assistant\", \"content\": \"Thought: next step.\\nAction: fetch_status_page\\nAction Input: {\\\"url\\\": \\\"https://status.example.com\\\"}\\nObservation: \\nI encountered an error while trying to use the tool. This was the error: timed out after 10s fetching https://status.example.com.\\n Tool fetch_status_page accepts these inputs: Tool Name: fetch_status_page\\nTool Arguments: {\\n  \\\"properties\\\": {\\n    \\\"url\\\": {\\n      \\\"title\\\": \\\"Url\\\",\\n      \\\"type\\\": \\\"string\\\"\\n    }\\n  },\\n  \\\"required\\\": [\\n    \\\"url\\\"\\n  ],\\n  \\\"title\\\": \\\"Fetch_Status_Page\\\",\\n  \\\"type\\\": \\\"object\\\",\\n  \\\"additionalProperties\\\": false\\n}\\nTool Description: Fetch a public status page..\\nMoving on then. Decide if you need a tool or can provide the final answer. Use one at a time.\\nTo use a tool, use:\\nThought: [reasoning]\\nAction: [name from fetch_status_page, search_incidents]\\nAction Input: [JSON object]\\n\\nTo provide the final answer, use:\\nThought: [reasoning]\\nFinal Answer: [complete response]\"}, {\"role\": \"user\", \"content\": \"Analyze the tool result. If requirements are met, provide the Final Answer. Otherwise, call the next tool. Deliver only the answer without meta-commentary.\"}, {\"role\": \"assistant\", \"content\": \"Thought: next step.\\nAction: fetch_status_page\\nAction Input: {\\\"url\\\": \\\"https://status.example.com\\\"}\\nObservation: \\nI encountered an error while trying to use the tool. This was the error: timed out after 10s fetching https://status.example.com.\\n Tool fetch_status_page accepts these inputs: Tool Name: fetch_status_page\\nTool Arguments: {\\n  \\\"properties\\\": {\\n    \\\"url\\\": {\\n      \\\"title\\\": \\\"Url\\\",\\n      \\\"type\\\": \\\"string\\\"\\n    }\\n  },\\n  \\\"required\\\": [\\n    \\\"url\\\"\\n  ],\\n  \\\"title\\\": \\\"Fetch_Status_Page\\\",\\n  \\\"type\\\": \\\"object\\\",\\n  \\\"additionalProperties\\\": false\\n}\\nTool Description: Fetch a public status page..\\nMoving on then. Decide if you need a tool or can provide the final answer. Use one at a time.\\nTo use a tool, use:\\nThought: [reasoning]\\nAction: [name from fetch_status_page, search_incidents]\\nAction Input: [JSON object]\\n\\nTo provide the final answer, use:\\nThought: [reasoning]\\nFinal Answer: [complete response]\"}, {\"role\": \"user\", \"content\": \"Analyze the tool result. If requirements are met, provide the Final Answer. Otherwise, call the next tool. Deliver only the answer without meta-commentary.\"}, {\"role\": \"assistant\", \"content\": \"Thought: next step.\\nAction: search_incidents\\nAction Input: {\\\"query\\\": \\\"last 24h\\\"}\\nObservation: INC-4121 (resolved): elevated 502s on api gateway, 14:02-14:31 UTC; INC-4122 (open): queue backlog\"}, {\"role\": \"user\", \"content\": \"Analyze the tool result. If requirements are met, provide the Final Answer. Otherwise, call the next tool. Deliver only the answer without meta-commentary.\"}], \"artifact\": null, \"tool_failures\": [{\"tool_name\": \"fetch_status_page\", \"failure\": {\"message\": \"timed out after 10s fetching https://status.example.com\", \"reason\": \"exception\", \"code\": \"TimeoutError\", \"retryable\": false, \"details\": {}}, \"tool_args\": {\"url\": \"https://status.example.com\"}, \"agent_role\": \"Incident researcher\", \"task_name\": \"List today's incidents.\", \"task_id\": \"286e37c2-4576-4116-863f-47d3909d2e55\"}, {\"tool_name\": \"fetch_status_page\", \"failure\": {\"message\": \"timed out after 10s fetching https://status.example.com\", \"reason\": \"exception\", \"code\": \"TimeoutError\", \"retryable\": false, \"details\": {}}, \"tool_args\": {\"url\": \"https://status.example.com\"}, \"agent_role\": \"Incident researcher\", \"task_name\": \"List today's incidents.\", \"task_id\": \"286e37c2-4576-4116-863f-47d3909d2e55\"}]}, {\"description\": \"Write a short digest and save it.\", \"name\": \"Write a short digest and save it.\", \"expected_output\": \"Where the digest was saved\", \"summary\": \"Write a short digest and save it....\", \"raw\": \"Digest saved to /tmp/digest.md.\", \"pydantic\": null, \"json_dict\": null, \"agent\": \"Digest writer\", \"output_format\": \"raw\", \"messages\": [{\"role\": \"system\", \"content\": \"You are Digest writer. Technical writer\\nYour personal goal is: Write and save the incident digest\\nYou ONLY have access to the following tools, and should NEVER make up tools that are not listed here:\\n\\nTool Name: save_digest\\nTool Arguments: {\\n  \\\"properties\\\": {\\n    \\\"path\\\": {\\n      \\\"title\\\": \\\"Path\\\",\\n      \\\"type\\\": \\\"string\\\"\\n    },\\n    \\\"text\\\": {\\n      \\\"title\\\": \\\"Text\\\",\\n      \\\"type\\\": \\\"string\\\"\\n    }\\n  },\\n  \\\"required\\\": [\\n    \\\"path\\\",\\n    \\\"text\\\"\\n  ],\\n  \\\"title\\\": \\\"Save_Digest\\\",\\n  \\\"type\\\": \\\"object\\\",\\n  \\\"additionalProperties\\\": false\\n}\\nTool Description: Save the digest to a file.\\n\\nIMPORTANT: Use the following format in your response:\\n\\n```\\nThought: you should always think about what to do\\nAction: the action to take, only one name of [save_digest], just the name, exactly as it's written.\\nAction Input: the input to the action, just a simple JSON object, enclosed in curly braces, using \\\" to wrap keys and values.\\nObservation: the result of the action\\n```\\n\\nOnce all necessary information is gathered, return the following format:\\n\\n```\\nThought: I now know the final answer\\nFinal Answer: the final answer to the original input question\\n```\"}, {\"role\": \"user\", \"content\": \"\\nCurrent Task: Write a short digest and save it.\\n\\nThis is the expected criteria for your final answer: Where the digest was saved\\nyou MUST return the actual complete content as the final answer, not a summary.\\n\\nThis is the context you're working with:\\nINC-4121 resolved (502s, 29 min); INC-4122 open (queue backlog). Status page unreachable.\\n\\nBegin! This is VERY important to you, use the tools available and give your best Final Answer, your job depends on it!\\n\\nThought:\"}, {\"role\": \"assistant\", \"content\": \"Thought: next step.\\nAction: save_digest\\nAction Input: {\\\"path\\\": \\\"/srv/digests/today.md\\\", \\\"text\\\": \\\"INC-4121 resolved; INC-4122 open\\\"}\\nObservation: \\nI encountered an error while trying to use the tool. This was the error: write outside /tmp refused: /srv/digests/today.md.\\n Tool save_digest accepts these inputs: Tool Name: save_digest\\nTool Arguments: {\\n  \\\"properties\\\": {\\n    \\\"path\\\": {\\n      \\\"title\\\": \\\"Path\\\",\\n      \\\"type\\\": \\\"string\\\"\\n    },\\n    \\\"text\\\": {\\n      \\\"title\\\": \\\"Text\\\",\\n      \\\"type\\\": \\\"string\\\"\\n    }\\n  },\\n  \\\"required\\\": [\\n    \\\"path\\\",\\n    \\\"text\\\"\\n  ],\\n  \\\"title\\\": \\\"Save_Digest\\\",\\n  \\\"type\\\": \\\"object\\\",\\n  \\\"additionalProperties\\\": false\\n}\\nTool Description: Save the digest to a file..\\nMoving on then. Decide if you need a tool or can provide the final answer. Use one at a time.\\nTo use a tool, use:\\nThought: [reasoning]\\nAction: [name from save_digest]\\nAction Input: [JSON object]\\n\\nTo provide the final answer, use:\\nThought: [reasoning]\\nFinal Answer: [complete response]\"}, {\"role\": \"user\", \"content\": \"Analyze the tool result. If requirements are met, provide the Final Answer. Otherwise, call the next tool. Deliver only the answer without meta-commentary.\"}, {\"role\": \"assistant\", \"content\": \"Thought: next step.\\nAction: save_digest\\nAction Input: {\\\"path\\\": \\\"/tmp/digest.md\\\", \\\"text\\\": \\\"INC-4121 resolved; INC-4122 open\\\"}\\nObservation: saved 32 bytes to /tmp/digest.md\"}, {\"role\": \"user\", \"content\": \"Analyze the tool result. If requirements are met, provide the Final Answer. Otherwise, call the next tool. Deliver only the answer without meta-commentary.\"}], \"artifact\": null, \"tool_failures\": [{\"tool_name\": \"save_digest\", \"failure\": {\"message\": \"write outside /tmp refused: /srv/digests/today.md\", \"reason\": \"exception\", \"code\": \"PermissionError\", \"retryable\": false, \"details\": {}}, \"tool_args\": {\"path\": \"/srv/digests/today.md\", \"text\": \"INC-4121 resolved; INC-4122 open\"}, \"agent_role\": \"Digest writer\", \"task_name\": \"Write a short digest and save it.\", \"task_id\": \"1f1e541e-eb78-4936-a26d-147634fd842b\"}]}], \"token_usage\": {\"total_tokens\": 0, \"prompt_tokens\": 0, \"cached_prompt_tokens\": 0, \"completion_tokens\": 0, \"reasoning_tokens\": 0, \"cache_creation_tokens\": 0, \"successful_requests\": 0}}"
+         }
+        },
+        {
+         "key": "output.mime_type",
+         "value": {
+          "stringValue": "application/json"
+         }
+        },
+        {
+         "key": "openinference.span.kind",
+         "value": {
+          "stringValue": "CHAIN"
+         }
+        }
+       ],
+       "events": [],
+       "status": {
+        "code": 1
+       }
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

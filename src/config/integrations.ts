@@ -39,10 +39,10 @@ export const INTEGRATIONS: Integration[] = [
   {
     id: "opentelemetry",
     name: "OpenTelemetry traces",
-    framework: "LangChain, LangGraph, OpenAI Agents and other instrumented frameworks",
+    framework: "LangGraph, OpenAI Agents SDK, CrewAI, Claude Agent SDK and other instrumented frameworks",
     status: "experimental",
     icon: Waypoints,
-    description: "Upload an OTLP/JSON trace with OpenInference or GenAI attributes on the Investigate page. Tested with LangGraph and the OpenAI Agents SDK; other instrumentors are untested.",
+    description: "Upload an OTLP/JSON trace with OpenInference or GenAI attributes on the Investigate page. Tested with traces from LangGraph, the OpenAI Agents SDK, CrewAI and the Claude Agent SDK; other instrumentors are untested.",
   },
   {
     id: "openai-agents",

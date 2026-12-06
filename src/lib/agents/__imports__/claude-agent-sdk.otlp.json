@@ -1,0 +1,542 @@
+{
+ "resourceSpans": [
+  {
+   "resource": {
+    "attributes": [
+     {
+      "key": "telemetry.sdk.language",
+      "value": {
+       "stringValue": "python"
+      }
+     },
+     {
+      "key": "telemetry.sdk.name",
+      "value": {
+       "stringValue": "opentelemetry"
+      }
+     },
+     {
+      "key": "telemetry.sdk.version",
+      "value": {
+       "stringValue": "1.46.1"
+      }
+     },
+     {
+      "key": "service.instance.id",
+      "value": {
+       "stringValue": "62dd2427-d231-49e7-ac43-4e6e96fb012d"
+      }
+     },
+     {
+      "key": "service.name",
+      "value": {
+       "stringValue": "deploy-triage-agent"
+      }
+     }
+    ]
+   },
+   "scopeSpans": [
+    {
+     "scope": {
+      "name": "openinference.instrumentation.claude_agent_sdk",
+      "version": "0.1.33"
+     },
+     "spans": [
+      {
+       "traceId": "c6cafa15581c8776d44e7211c7ed647c",
+       "spanId": "b2e203f684196409",
+       "parentSpanId": "6656057b2a7398aa",
+       "name": "Bash",
+       "kind": 1,
+       "startTimeUnixNano": "1796516539011713671",
+       "endTimeUnixNano": "1796516539112500715",
+       "attributes": [
+        {
+         "key": "tool.id",
+         "value": {
+          "stringValue": "toolu_1_0"
+         }
+        },
+        {
+         "key": "tool.name",
+         "value": {
+          "stringValue": "Bash"
+         }
+        },
+        {
+         "key": "tool.parameters",
+         "value": {
+          "stringValue": "{\"command\": \"cat /work/deploy/config.yaml\", \"description\": \"Read deploy config\"}"
+         }
+        },
+        {
+         "key": "input.value",
+         "value": {
+          "stringValue": "{\"command\": \"cat /work/deploy/config.yaml\", \"description\": \"Read deploy config\"}"
+         }
+        },
+        {
+         "key": "input.mime_type",
+         "value": {
+          "stringValue": "application/json"
+         }
+        },
+        {
+         "key": "openinference.span.kind",
+         "value": {
+          "stringValue": "TOOL"
+         }
+        }
+       ],
+       "events": [
+        {
+         "timeUnixNano": "1796516539112454229",
+         "name": "exception",
+         "attributes": [
+          {
+           "key": "exception.type",
+           "value": {
+            "stringValue": "Exception"
+           }
+          },
+          {
+           "key": "exception.message",
+           "value": {
+            "stringValue": "Exit code 1\ncat: /work/deploy/config.yaml: No such file or directory"
+           }
+          },
+          {
+           "key": "exception.stacktrace",
+           "value": {
+            "stringValue": "Exception: Exit code 1\ncat: /work/deploy/config.yaml: No such file or directory\n"
+           }
+          },
+          {
+           "key": "exception.escaped",
+           "value": {
+            "stringValue": "False"
+           }
+          }
+         ]
+        }
+       ],
+       "status": {
+        "code": 2,
+        "message": "Exit code 1\ncat: /work/deploy/config.yaml: No such file or directory"
+       }
+      },
+      {
+       "traceId": "c6cafa15581c8776d44e7211c7ed647c",
+       "spanId": "ad552f01216deb73",
+       "parentSpanId": "6656057b2a7398aa",
+       "name": "mcp__ops__lookup_deploy",
+       "kind": 1,
+       "startTimeUnixNano": "1796516539140288238",
+       "endTimeUnixNano": "1796516539157898520",
+       "attributes": [
+        {
+         "key": "tool.id",
+         "value": {
+          "stringValue": "toolu_2_0"
+         }
+        },
+        {
+         "key": "tool.name",
+         "value": {
+          "stringValue": "mcp__ops__lookup_deploy"
+         }
+        },
+        {
+         "key": "tool.parameters",
+         "value": {
+          "stringValue": "{\"service\": \"checkout\"}"
+         }
+        },
+        {
+         "key": "input.value",
+         "value": {
+          "stringValue": "{\"service\": \"checkout\"}"
+         }
+        },
+        {
+         "key": "input.mime_type",
+         "value": {
+          "stringValue": "application/json"
+         }
+        },
+        {
+         "key": "openinference.span.kind",
+         "value": {
+          "stringValue": "TOOL"
+         }
+        }
+       ],
+       "events": [
+        {
+         "timeUnixNano": "1796516539157862921",
+         "name": "exception",
+         "attributes": [
+          {
+           "key": "exception.type",
+           "value": {
+            "stringValue": "Exception"
+           }
+          },
+          {
+           "key": "exception.message",
+           "value": {
+            "stringValue": "deploy API returned 503 for checkout"
+           }
+          },
+          {
+           "key": "exception.stacktrace",
+           "value": {
+            "stringValue": "Exception: deploy API returned 503 for checkout\n"
+           }
+          },
+          {
+           "key": "exception.escaped",
+           "value": {
+            "stringValue": "False"
+           }
+          }
+         ]
+        }
+       ],
+       "status": {
+        "code": 2,
+        "message": "deploy API returned 503 for checkout"
+       }
+      },
+      {
+       "traceId": "c6cafa15581c8776d44e7211c7ed647c",
+       "spanId": "17cfefb9cf88f6eb",
+       "parentSpanId": "6656057b2a7398aa",
+       "name": "Read",
+       "kind": 1,
+       "startTimeUnixNano": "1796516539174943564",
+       "endTimeUnixNano": "1796516539222379579",
+       "attributes": [
+        {
+         "key": "tool.id",
+         "value": {
+          "stringValue": "toolu_3_0"
+         }
+        },
+        {
+         "key": "tool.name",
+         "value": {
+          "stringValue": "Read"
+         }
+        },
+        {
+         "key": "tool.parameters",
+         "value": {
+          "stringValue": "{\"file_path\": \"/work/runbook.md\"}"
+         }
+        },
+        {
+         "key": "input.value",
+         "value": {
+          "stringValue": "{\"file_path\": \"/work/runbook.md\"}"
+         }
+        },
+        {
+         "key": "input.mime_type",
+         "value": {
+          "stringValue": "application/json"
+         }
+        },
+        {
+         "key": "output.value",
+         "value": {
+          "stringValue": "{\"type\": \"text\", \"file\": {\"filePath\": \"/work/runbook.md\", \"content\": \"# Runbook: roll back, then page on-call.\\n\", \"numLines\": 2, \"startLine\": 1, \"totalLines\": 2}}"
+         }
+        },
+        {
+         "key": "output.mime_type",
+         "value": {
+          "stringValue": "application/json"
+         }
+        },
+        {
+         "key": "openinference.span.kind",
+         "value": {
+          "stringValue": "TOOL"
+         }
+        }
+       ],
+       "events": [],
+       "status": {
+        "code": 1
+       }
+      },
+      {
+       "traceId": "c6cafa15581c8776d44e7211c7ed647c",
+       "spanId": "058bf974747d04d5",
+       "parentSpanId": "6656057b2a7398aa",
+       "name": "Read",
+       "kind": 1,
+       "startTimeUnixNano": "1796516539178734393",
+       "endTimeUnixNano": "1796516539223472551",
+       "attributes": [
+        {
+         "key": "tool.id",
+         "value": {
+          "stringValue": "toolu_3_1"
+         }
+        },
+        {
+         "key": "tool.name",
+         "value": {
+          "stringValue": "Read"
+         }
+        },
+        {
+         "key": "tool.parameters",
+         "value": {
+          "stringValue": "{\"file_path\": \"/work/oncall.md\"}"
+         }
+        },
+        {
+         "key": "input.value",
+         "value": {
+          "stringValue": "{\"file_path\": \"/work/oncall.md\"}"
+         }
+        },
+        {
+         "key": "input.mime_type",
+         "value": {
+          "stringValue": "application/json"
+         }
+        },
+        {
+         "key": "output.value",
+         "value": {
+          "stringValue": "{\"type\": \"text\", \"file\": {\"filePath\": \"/work/oncall.md\", \"content\": \"checkout: team-payments\\n\", \"numLines\": 2, \"startLine\": 1, \"totalLines\": 2}}"
+         }
+        },
+        {
+         "key": "output.mime_type",
+         "value": {
+          "stringValue": "application/json"
+         }
+        },
+        {
+         "key": "openinference.span.kind",
+         "value": {
+          "stringValue": "TOOL"
+         }
+        }
+       ],
+       "events": [],
+       "status": {
+        "code": 1
+       }
+      },
+      {
+       "traceId": "c6cafa15581c8776d44e7211c7ed647c",
+       "spanId": "6656057b2a7398aa",
+       "name": "ClaudeAgentSDK.query",
+       "kind": 1,
+       "startTimeUnixNano": "1796516538016954318",
+       "endTimeUnixNano": "1796516539296858972",
+       "attributes": [
+        {
+         "key": "llm.system",
+         "value": {
+          "stringValue": "anthropic"
+         }
+        },
+        {
+         "key": "llm.provider",
+         "value": {
+          "stringValue": "anthropic"
+         }
+        },
+        {
+         "key": "input.value",
+         "value": {
+          "stringValue": "The checkout deploy is failing. Triage it."
+         }
+        },
+        {
+         "key": "input.mime_type",
+         "value": {
+          "stringValue": "text/plain"
+         }
+        },
+        {
+         "key": "llm.output_messages.0.message.tool_calls.0.tool_call.id",
+         "value": {
+          "stringValue": "toolu_1_0"
+         }
+        },
+        {
+         "key": "llm.output_messages.0.message.tool_calls.0.tool_call.function.name",
+         "value": {
+          "stringValue": "Bash"
+         }
+        },
+        {
+         "key": "llm.output_messages.0.message.tool_calls.0.tool_call.function.arguments",
+         "value": {
+          "stringValue": "{\"command\": \"cat /work/deploy/config.yaml\", \"description\": \"Read deploy config\"}"
+         }
+        },
+        {
+         "key": "llm.output_messages.0.message.role",
+         "value": {
+          "stringValue": "assistant"
+         }
+        },
+        {
+         "key": "llm.output_messages.1.message.tool_calls.0.tool_call.id",
+         "value": {
+          "stringValue": "toolu_2_0"
+         }
+        },
+        {
+         "key": "llm.output_messages.1.message.tool_calls.0.tool_call.function.name",
+         "value": {
+          "stringValue": "mcp__ops__lookup_deploy"
+         }
+        },
+        {
+         "key": "llm.output_messages.1.message.tool_calls.0.tool_call.function.arguments",
+         "value": {
+          "stringValue": "{\"service\": \"checkout\"}"
+         }
+        },
+        {
+         "key": "llm.output_messages.1.message.role",
+         "value": {
+          "stringValue": "assistant"
+         }
+        },
+        {
+         "key": "llm.output_messages.2.message.tool_calls.0.tool_call.id",
+         "value": {
+          "stringValue": "toolu_3_0"
+         }
+        },
+        {
+         "key": "llm.output_messages.2.message.tool_calls.0.tool_call.function.name",
+         "value": {
+          "stringValue": "Read"
+         }
+        },
+        {
+         "key": "llm.output_messages.2.message.tool_calls.0.tool_call.function.arguments",
+         "value": {
+          "stringValue": "{\"file_path\": \"/work/runbook.md\"}"
+         }
+        },
+        {
+         "key": "llm.output_messages.2.message.role",
+         "value": {
+          "stringValue": "assistant"
+         }
+        },
+        {
+         "key": "llm.output_messages.3.message.tool_calls.0.tool_call.id",
+         "value": {
+          "stringValue": "toolu_3_1"
+         }
+        },
+        {
+         "key": "llm.output_messages.3.message.tool_calls.0.tool_call.function.name",
+         "value": {
+          "stringValue": "Read"
+         }
+        },
+        {
+         "key": "llm.output_messages.3.message.tool_calls.0.tool_call.function.arguments",
+         "value": {
+          "stringValue": "{\"file_path\": \"/work/oncall.md\"}"
+         }
+        },
+        {
+         "key": "llm.output_messages.3.message.role",
+         "value": {
+          "stringValue": "assistant"
+         }
+        },
+        {
+         "key": "llm.output_messages.4.message.content.0",
+         "value": {
+          "stringValue": "The deploy config is missing and the deploy lookup failed; per the runbook, roll back checkout and page the on-call owner."
+         }
+        },
+        {
+         "key": "llm.output_messages.4.message.role",
+         "value": {
+          "stringValue": "assistant"
+         }
+        },
+        {
+         "key": "llm.finish_reason",
+         "value": {
+          "stringValue": "end_turn"
+         }
+        },
+        {
+         "key": "output.value",
+         "value": {
+          "stringValue": "The deploy config is missing and the deploy lookup failed; per the runbook, roll back checkout and page the on-call owner."
+         }
+        },
+        {
+         "key": "output.mime_type",
+         "value": {
+          "stringValue": "text/plain"
+         }
+        },
+        {
+         "key": "llm.model_name",
+         "value": {
+          "stringValue": "claude-sonnet-5-5"
+         }
+        },
+        {
+         "key": "llm.token_count.prompt",
+         "value": {
+          "intValue": "200"
+         }
+        },
+        {
+         "key": "llm.token_count.completion",
+         "value": {
+          "intValue": "4"
+         }
+        },
+        {
+         "key": "llm.token_count.total",
+         "value": {
+          "intValue": "204"
+         }
+        },
+        {
+         "key": "session.id",
+         "value": {
+          "stringValue": "feb59d0c-42b1-48de-9137-c33683347152"
+         }
+        },
+        {
+         "key": "openinference.span.kind",
+         "value": {
+          "stringValue": "AGENT"
+         }
+        }
+       ],
+       "events": [],
+       "status": {
+        "code": 1
+       }
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}
