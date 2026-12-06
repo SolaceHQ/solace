@@ -46,12 +46,21 @@ A later non-production deployment of `9997e1f` (`dpl_GtNKMRYJoDLZW9owupmABCHE1gJ
 
 ### What the next deployment changes
 
-The release branch adds, relative to the deployed `9997e1f`, only one visible application change: the
-SDK page's **Quickstart** shows the tagged install command (`sdk-v0.1.0rc2`), the PowerShell variables
-and a link to the tutorial (`src/app/app/sdk/page.tsx`, values from `src/lib/ingest/sdkRelease.ts`). The page is shown
-only when ingestion is enabled. Everything else is the Python SDK, its tests, documentation and
-release tooling, which are not part of the web deployment's behaviour. No schema change, no new
-variable. Deploying it still needs the owner's approval.
+The release branch (agent investigations, prepared for release, not deployed) adds, relative to the
+deployed `fbd71e2`: identifier and uploaded-record investigations (`/app/investigate`), the
+`agent_cases` table and its storage limits. Deploying it needs the owner's approval.
+
+- **Schema (additive, applied at cold start):** `CREATE TABLE IF NOT EXISTS agent_cases`,
+  `ALTER TABLE agent_cases ADD COLUMN IF NOT EXISTS bytes`, `CREATE INDEX IF NOT EXISTS
+  agent_cases_workspace`. Older code ignores the table, so a rollback to `fbd71e2`
+  (`dpl_B1eqHgzoMoqqdMq5Q5JdGhvPYyLi`) needs no database change.
+- **New optional variables** (defaults apply when unset; no change is needed to deploy):
+  `SOLACE_CASE_MAX_BYTES` (1,000,000), `SOLACE_CASES_WORKSPACE_BYTES` (5,000,000),
+  `SOLACE_CASES_GLOBAL_BYTES` (50,000,000), and `SOLACE_EXPLORER_API_KEY` (optional free Blockscout
+  key for wallet history; without it the public API is used, which refuses server requests today).
+  The 50 MB default keeps saved cases well inside the Neon free plan's storage; check the database's
+  current size in the Neon console before raising it.
+- Limits and their behaviour: [agent-investigations.md](agent-investigations.md#safety-and-limits).
 
 ## What the `9997e1f` deployment changed (relative to `381a8c9`; deployed 2026-12-04)
 

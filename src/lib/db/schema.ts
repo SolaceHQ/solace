@@ -204,5 +204,7 @@ export const SCHEMA: string[] = [
     report JSONB NOT NULL,
     created_at TIMESTAMPTZ NOT NULL DEFAULT now()
   )`,
+  // Stored size of the case's JSON in bytes, counted against the storage limits (lib/discovery/cases).
+  `ALTER TABLE agent_cases ADD COLUMN IF NOT EXISTS bytes INTEGER NOT NULL DEFAULT 0`,
   `CREATE INDEX IF NOT EXISTS agent_cases_workspace ON agent_cases(workspace_id, created_at DESC)`,
 ];

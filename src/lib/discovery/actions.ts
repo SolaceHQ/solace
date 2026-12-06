@@ -8,7 +8,7 @@ import { logActivity } from "@/lib/workspace/service";
 import { ImportError, IMPORT_MAX_BYTES } from "@/lib/agents/importFile";
 import { identify } from "./identify";
 import { defaultDeps, investigateFile, investigateIdentifier } from "./investigate";
-import { CaseTooLarge, saveCase, workspaceRuns } from "./cases";
+import { CaseStorageFull, CaseTooLarge, saveCase, workspaceRuns } from "./cases";
 
 /**
  * Start an investigation from an identifier or an uploaded execution record. Each runs in the
@@ -43,7 +43,7 @@ async function store(c: Parameters<typeof saveCase>[1], what: string): Promise<s
 function failure(e: unknown): string | null {
   if (e instanceof DatabaseNotConfigured) return "Workspaces are not available on this deployment yet: no database is configured.";
   if (e instanceof WorkspaceLimit) return "Too many new workspaces from this network. Try again later.";
-  if (e instanceof CaseTooLarge || e instanceof ImportError) return e.message;
+  if (e instanceof CaseTooLarge || e instanceof CaseStorageFull || e instanceof ImportError) return e.message;
   return null;
 }
 

@@ -86,7 +86,19 @@ such as Rushr.
 
 ## Safety and limits
 
-- Cases live in the visitor's anonymous workspace (`agent_cases`, deleted with it; latest 50 kept).
+- Cases live in the visitor's anonymous workspace (`agent_cases`, deleted with it). Storage limits,
+  checked inside one transaction under an advisory lock before anything is written (so parallel
+  requests cannot pass them together; tested on PGlite and on a real Postgres with parallel
+  connections, `cases.pg.test.ts`):
+  - **1 MB per case** (`SOLACE_CASE_MAX_BYTES`, default 1,000,000 bytes of stored JSON): a larger case
+    is refused with a message naming its size and the limit; nothing is stored.
+  - **5 MB per workspace** (`SOLACE_CASES_WORKSPACE_BYTES`, default 5,000,000) and **50 cases per
+    workspace**: a new case makes room by removing that workspace's own oldest cases, never another
+    workspace's.
+  - **50 MB for the whole service** (`SOLACE_CASES_GLOBAL_BYTES`, default 50,000,000): when a new case
+    would pass it, the case is refused ("storage for saved investigations is full") and nothing is
+    removed. Counted from the `bytes` column; cases stored before the column existed count as 0.
+  - Typical cases measured 12.5 to 16 KB; the 4 MB upload limit alone allowed cases of about 18 MB.
 - Uploaded files: 4 MB (Vercel refuses function request bodies over 4.5 MB; the browser checks the
   size before sending), 20,000 spans, 10 executions; redacted by pattern (the ingestion patterns)
   before storage; the file is not kept. Server actions accept bodies up to 4.5 MB (`next.config.ts`).
