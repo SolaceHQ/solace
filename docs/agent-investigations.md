@@ -245,12 +245,19 @@ What each claim rests on:
 | --- | --- | --- |
 | Token #n exists, its name, package hash, creator and holder | Verified | `agent(n)`, `ownerOf(n)` and the `Minted` event |
 | The creator account, its owner and its role (main account or agent wallet) | Verified | The factory's `SemiModularAccountDeployed` event; salt 0 is a main account (Nomad's convention) |
-| Token #n runs from agent wallet W | Inferred (high or medium confidence) | Not recorded on-chain. W's salt holds its set-up time; the same owner's main account minted #n within 300 seconds after it (2 to 40 seconds in every case seen). High when it is the only candidate within 120 seconds |
+| Token #n runs from agent wallet W | Inferred (high or medium confidence) | Not recorded on-chain. W's salt holds its set-up time; the same owner's main account minted #n within 300 seconds after it (2 to 40 seconds in every case seen). High when it is the only mint within the window and at most 120 seconds after. All the owner's wallets are linked together: a token two wallets would claim is linked to neither, whether the investigation starts from the token or from a wallet |
 | What an operation did | Verified | The operation's calldata, decoded (approve, Stoa swap, transfer, ETH send, mint), and its share of the receipt's logs |
-| Who signed it: the owner or Nomad's runner | Derived | The nonce key's validation entity: 0 is the owner; another is the runner's session key, and flag 2 means the operation installed it |
+| Which key signed it: the owner key or a session key | Derived | The nonce key's validation entity: 0 is the owner key; another is a session key, and flag 2 means the operation installed it |
+| A session key on an agent wallet is Nomad's runner | Inferred | Nomad's wallet code installs one for its hosted runner, limited to approvals and Stoa swaps. The chain records the key, not who holds it. On a main account a non-owner key is shown only by its entity number |
+| The account's owner | Verified, at deployment | The factory event records the owner when the account was deployed; a later change of owner is not checked |
 | A swap is consistent | Verified | Amount paid equals `amountIn`, amount received ≥ `minOut`, and the router's own event reports the same amounts |
+| A swap could not be reconciled | Derived (medium) | One of the three checks fails on a successful operation. Fee-on-transfer tokens or a route that pays out from a pool also cause this, so it is not reported as a loss. Failed operations are reported once, as failed: their transfers were undone, so no swap check or payout finding is made for them |
 
 Every operation is one step of an "On-chain activity" record. Steps are operations, not runs.
+A bundle can carry several operations of one account; each `UserOperationEvent` is matched to its operation by
+sender and nonce, and only the logs after the EntryPoint's `BeforeExecution` event are split between them.
+If the operations cannot be read (an RPC failure or rate limit), the token and account evidence is kept, the
+operations source is marked as an error, and the case says the gap is not evidence of inactivity.
 
 **Validation (2026-12-07, chain head 131,871,134).** All 120 operations Nomad's paymaster had paid for
 (16 accounts: 9 main accounts and 7 agent wallets; 14 tokens minted) were decoded; every one succeeded.
@@ -260,7 +267,9 @@ NOMAD → USDG from a main account to Nomad's treasury. Agent wallets: 31 runner
 installations (one per wallet), and 7 owner operations, each a transfer to the same owner's main
 account. One main-account operation sent 0.0001 ETH while deploying the account; it is shown as an
 ETH send, not as an account set-up. 7 of the 14 tokens
-were linked to a wallet by the rule above; the others have no agent wallet of the same owner close
+were linked to a wallet by the rule above (re-checked on 2026-12-07 at head 132,095,747: 122 operations, all
+decoded, none failed, no bundle with more than one operation; 9 tokens now link one-to-one to 9 wallets, the
+nearest competing mint 3,053 seconds away and the owner's wallets at least 12,094 seconds apart); the others have no agent wallet of the same owner close
 before the mint (uploaded packages, or wallets not yet deployed).
 
 **RPC limits.** The public RPC has no historical state (`eth_call` and `eth_getCode` at past blocks

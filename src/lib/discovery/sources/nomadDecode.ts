@@ -21,7 +21,7 @@
  *    only by inference: the wallet's salt is the creation time in milliseconds (wallet.ts newSalt) and
  *    the token is minted by the same owner's main account moments later. See linkWalletToMint.
  */
-import { decodeAbiParameters, decodeEventLog, decodeFunctionData, parseAbi, type Hex } from "viem";
+import { decodeAbiParameters, decodeEventLog, decodeFunctionData, parseAbi, toEventSelector, type Hex } from "viem";
 
 export const NOMAD = {
   /** NomadAgents (ERC-721 "Nomad Agents", NOMADAGENT). Deployed in block 121,600,350 (its OwnershipTransferred event). */
@@ -62,6 +62,8 @@ export const TOPICS = {
   userOperation: "0x49628fd1471006c1482da88028e9ce4dbb080b815c9b0344d39e5a8e6ec1419f",
   /** UserOperationRevertReason(bytes32 indexed userOpHash, address indexed sender, uint256 nonce, bytes revertReason) */
   userOperationRevert: "0x1c4fada7374c0a9ee8841fc38afe82932dc0f8e69012e927f061a8bae611a201",
+  /** BeforeExecution(): the EntryPoint emits it once, after validating every operation and before executing the first. */
+  beforeExecution: toEventSelector("event BeforeExecution()"),
   transfer: "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef",
   /** Stoa router's swap event (unnamed in public sources). Layout checked on 76 swaps: tokenIn, tokenOut, amountIn, amountOut, ... */
   stoaSwap: "0x2bbce25631e8fa58",
@@ -163,6 +165,26 @@ export function linkWalletToMint(wallet: NomadAccount, mintsByMain: NomadMint[],
   return { mint: near[0].m, deltaSec, confidence: near.length === 1 && deltaSec <= 120 ? "high" : "medium" };
 }
 
+export type WalletLink = ReturnType<typeof linkWalletToMint>;
+
+/**
+ * Link all of one owner's agent wallets at once. A token that two or more wallets would each link to is
+ * linked to none of them (Solace cannot tell which wallet is the token's), whether the investigation
+ * started from the token or from one of the wallets. `claimants` lists, per token id, every wallet whose
+ * nearest following mint it is.
+ */
+export function linkOwnerWallets(wallets: NomadAccount[], mintsByMain: NomadMint[], blockTime: (block: number) => number | null): { byWallet: Map<string, WalletLink>; claimants: Map<string, NomadAccount[]> } {
+  const raw = wallets.filter((w) => w.role === "agent").map((w) => ({ w, l: linkWalletToMint(w, mintsByMain, blockTime) }));
+  const claimants = new Map<string, NomadAccount[]>();
+  for (const { w, l } of raw) if (l.mint) claimants.set(l.mint.tokenId, [...(claimants.get(l.mint.tokenId) ?? []), w]);
+  const byWallet = new Map<string, WalletLink>();
+  for (const { w, l } of raw) {
+    const n = l.mint ? claimants.get(l.mint.tokenId)!.length : 0;
+    byWallet.set(w.address, l.mint && n > 1 ? { mint: null, reason: `${n} agent wallets of this owner were set up just before token #${l.mint.tokenId} was minted, so Solace cannot tell which one belongs to it.` } : l);
+  }
+  return { byWallet, claimants };
+}
+
 // ------------------------------------------------------------------ sponsored operations
 
 export type Signer = "owner" | "session-key" | "session-key-install";
@@ -183,7 +205,12 @@ export interface SwapCheck {
   tokenOut: string;
   amountIn: string;
   minOut: string;
-  /** What the recipient received from the router, read from the receipt's Transfer logs. */
+  /**
+   * What the recipient received from the router, read from the receipt's Transfer logs. `paid` and
+   * `received` total every such transfer in the operation, so two swaps of the same pair in one operation
+   * cannot be told apart (none seen in Nomad's 120 operations). Meaningless when the operation failed:
+   * its transfers were undone, so both are 0.
+   */
   received: string;
   recipient: string;
   /** What the account paid the router, from the receipt. */
@@ -227,50 +254,66 @@ export interface NomadOp {
 }
 
 /**
- * Decode the operation `account` sent in an EntryPoint v0.7 handleOps transaction, checked against the
- * receipt. Returns null when the transaction holds no operation from the account sponsored by Nomad's
- * paymaster (so a stray hash cannot be passed off as Nomad activity).
+ * Decode the first operation `account` sent in an EntryPoint v0.7 handleOps transaction (see
+ * decodeSponsoredOps). Returns null when the transaction holds no operation from the account sponsored
+ * by Nomad's paymaster (so a stray hash cannot be passed off as Nomad activity).
  */
 export function decodeSponsoredOp(tx: RawTx, receipt: RawReceipt, account: string): NomadOp | null {
+  return decodeSponsoredOps(tx, receipt, account)[0] ?? null;
+}
+
+/**
+ * Every operation `account` sent in an EntryPoint v0.7 handleOps transaction that Nomad's paymaster paid
+ * for, each checked against its own part of the receipt. A bundle can hold several operations of one
+ * account (consecutive nonces): each UserOperationEvent is matched to its operation by sender AND nonce,
+ * never by position, so no operation is decoded twice or attributed another's logs.
+ */
+export function decodeSponsoredOps(tx: RawTx, receipt: RawReceipt, account: string): NomadOp[] {
   const acc = lc(account);
-  if (!tx.to || lc(tx.to) !== NOMAD.entryPoint) return null;
+  if (!tx.to || lc(tx.to) !== NOMAD.entryPoint) return [];
   let ops: readonly { sender: string; nonce: bigint; initCode: Hex; callData: Hex; paymasterAndData: Hex }[];
   try {
     ops = decodeFunctionData({ abi: ABI.handleOps, data: tx.input as Hex }).args[0];
   } catch {
-    return null;
+    return [];
   }
-  // The receipt's logs, cut into each operation's part: an operation's logs end with its UserOperationEvent.
+  // The receipt's logs, cut into each operation's part: execution starts after BeforeExecution (the logs
+  // before it belong to validation, e.g. account deployment and paymaster deposits), and each operation's
+  // logs end with its UserOperationEvent.
+  const start = receipt.logs.findIndex((l) => lc(l.address) === NOMAD.entryPoint && l.topics[0] === TOPICS.beforeExecution);
   const parts: { event: RawLog; logs: RawLog[] }[] = [];
   let cur: RawLog[] = [];
-  for (const l of receipt.logs) {
+  for (const l of receipt.logs.slice(start + 1)) {
     if (lc(l.address) === NOMAD.entryPoint && l.topics[0] === TOPICS.userOperation) {
       parts.push({ event: l, logs: cur });
       cur = [];
     } else cur.push(l);
   }
-  const idx = ops.findIndex((o) => lc(o.sender) === acc);
-  const part = parts.find((p) => addrTopic(p.event.topics[2]) === acc && addrTopic(p.event.topics[3]) === NOMAD.paymaster);
-  if (idx < 0 || !part || !lc(ops[idx].paymasterAndData).startsWith(NOMAD.paymaster)) return null;
-  const op = ops[idx];
-  const ev = decodeEventLog({ abi: ABI.userOperation, data: part.event.data as Hex, topics: part.event.topics as [Hex, ...Hex[]] }).args;
-  const moves: TokenMove[] = part.logs
-    .filter((l) => l.topics[0] === TOPICS.transfer && l.topics.length === 3)
-    .map((l) => ({ token: lc(l.address), from: addrTopic(l.topics[1]), to: addrTopic(l.topics[2]), amount: BigInt(l.data).toString() }));
-  const revertLog = receipt.logs.find((l) => l.topics[0] === TOPICS.userOperationRevert && l.topics[1] === ev.userOpHash);
-  return {
-    txHash: lc(tx.hash),
-    block: parseInt(receipt.blockNumber, 16),
-    userOpHash: ev.userOpHash,
-    sender: acc,
-    ...signerOf(op.nonce),
-    success: ev.success,
-    actualGasCostWei: ev.actualGasCost.toString(),
-    deploysAccount: op.initCode !== "0x",
-    calls: decodeCalls(op.callData, acc, part.logs, moves),
-    moves: moves.filter((m) => m.from === acc || m.to === acc),
-    revertReason: revertLog ? revertLog.data.slice(0, 200) : null,
-  };
+  const out: NomadOp[] = [];
+  for (const part of parts) {
+    if (addrTopic(part.event.topics[2]) !== acc || addrTopic(part.event.topics[3]) !== NOMAD.paymaster) continue;
+    const ev = decodeEventLog({ abi: ABI.userOperation, data: part.event.data as Hex, topics: part.event.topics as [Hex, ...Hex[]] }).args;
+    const op = ops.find((o) => lc(o.sender) === acc && o.nonce === ev.nonce);
+    if (!op || !lc(op.paymasterAndData).startsWith(NOMAD.paymaster)) continue;
+    const moves: TokenMove[] = part.logs
+      .filter((l) => l.topics[0] === TOPICS.transfer && l.topics.length === 3)
+      .map((l) => ({ token: lc(l.address), from: addrTopic(l.topics[1]), to: addrTopic(l.topics[2]), amount: BigInt(l.data).toString() }));
+    const revertLog = receipt.logs.find((l) => l.topics[0] === TOPICS.userOperationRevert && l.topics[1] === ev.userOpHash);
+    out.push({
+      txHash: lc(tx.hash),
+      block: parseInt(receipt.blockNumber, 16),
+      userOpHash: ev.userOpHash,
+      sender: acc,
+      ...signerOf(op.nonce),
+      success: ev.success,
+      actualGasCostWei: ev.actualGasCost.toString(),
+      deploysAccount: op.initCode !== "0x",
+      calls: decodeCalls(op.callData, acc, part.logs, moves),
+      moves: moves.filter((m) => m.from === acc || m.to === acc),
+      revertReason: revertLog ? revertLog.data.slice(0, 200) : null,
+    });
+  }
+  return out;
 }
 
 function decodeCalls(callData: Hex, account: string, logs: RawLog[], moves: TokenMove[]): NomadCall[] {
@@ -316,14 +359,22 @@ function checkSwap(data: Hex, account: string, logs: RawLog[], moves: TokenMove[
   const sum = (f: (m: TokenMove) => boolean) => moves.filter(f).reduce((a, m) => a + BigInt(m.amount), 0n);
   const paid = sum((m) => m.token === tokenIn && m.from === account && m.to === NOMAD.stoaRouter);
   const received = sum((m) => m.token === tokenOut && m.from === NOMAD.stoaRouter && m.to === recipient);
+  // The router's own event for THIS swap (an operation can batch several): the one naming the same
+  // tokens and input amount. With router events present but none for this swap, it does not match.
   let routerEventMatches: boolean | null = null;
-  const ev = logs.find((l) => lc(l.address) === NOMAD.stoaRouter && l.topics[0]?.startsWith(TOPICS.stoaSwap));
-  if (ev) {
-    try {
-      const [ti, to, ai, ao] = decodeAbiParameters([{ type: "address" }, { type: "address" }, { type: "uint256" }, { type: "uint256" }], ev.data as Hex);
-      routerEventMatches = lc(ti) === tokenIn && lc(to) === tokenOut && ai === p.amountIn && ao === received;
-    } catch {
-      routerEventMatches = false;
+  const evs = logs.filter((l) => lc(l.address) === NOMAD.stoaRouter && l.topics[0]?.startsWith(TOPICS.stoaSwap));
+  if (evs.length) {
+    routerEventMatches = false;
+    for (const ev of evs) {
+      try {
+        const [ti, to, ai, ao] = decodeAbiParameters([{ type: "address" }, { type: "address" }, { type: "uint256" }, { type: "uint256" }], ev.data as Hex);
+        if (lc(ti) === tokenIn && lc(to) === tokenOut && ai === p.amountIn) {
+          routerEventMatches = ao === received;
+          break;
+        }
+      } catch {
+        /* not this swap's event */
+      }
     }
   }
   return {

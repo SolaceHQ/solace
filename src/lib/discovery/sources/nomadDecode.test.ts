@@ -1,7 +1,8 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { decodeFunctionData, encodeAbiParameters, encodeFunctionData, type Hex } from "viem";
 import { describe, expect, it } from "vitest";
-import { decodeAccountDeployed, decodeMinted, decodeSponsoredOp, linkWalletToMint, NOMAD, opKind, signerOf, TOPICS, type NomadAccount, type NomadMint, type RawLog, type RawReceipt, type RawTx } from "./nomadDecode";
+import { decodeAccountDeployed, decodeMinted, decodeSponsoredOp, decodeSponsoredOps, linkOwnerWallets, linkWalletToMint, NOMAD, NOMAD_ABI, opKind, signerOf, topicOfAddress, TOPICS, type NomadAccount, type NomadMint, type RawLog, type RawReceipt, type RawTx } from "./nomadDecode";
 
 /**
  * Real Robinhood Chain records (recorded from the public RPC during Nomad validation): 13 operations that
@@ -111,6 +112,41 @@ describe("Nomad sponsored operations (real transactions)", () => {
     expect(fees.sort()).toEqual(["0x000000000000000000000000000000000000dead", NOMAD.treasury].sort());
   });
 
+  it("a bundle with two operations of the same account decodes both, each matched to its own event by nonce", () => {
+    // Built from the real runner-buy transaction: a second operation of the same account, signed with the
+    // owner key and carrying no call, is added to the bundle AHEAD of the real one, and its
+    // UserOperationEvent follows the real one's. Matching by position would pair them wrongly.
+    const { o } = byName("runner-buy");
+    const real = decodeFunctionData({ abi: NOMAD_ABI.handleOps, data: o.tx.input as Hex }).args;
+    const op1 = real[0].find((x) => x.sender.toLowerCase() === o.sender)!;
+    const op2 = { ...op1, nonce: 7n, initCode: "0x" as Hex, callData: "0x" as Hex };
+    const input = encodeFunctionData({ abi: NOMAD_ABI.handleOps, args: [[op2, op1], real[1]] });
+    const ev1Index = o.receipt.logs.findIndex((l) => l.topics[0] === TOPICS.userOperation && l.topics[2] === topicOfAddress(o.sender));
+    const ev1 = o.receipt.logs[ev1Index];
+    const hash2 = `0x${"ab".repeat(32)}`;
+    const ev2: RawLog = { ...ev1, topics: [TOPICS.userOperation, hash2, topicOfAddress(o.sender), topicOfAddress(NOMAD.paymaster)], data: encodeAbiParameters([{ type: "uint256" }, { type: "bool" }, { type: "uint256" }, { type: "uint256" }], [7n, true, 1n, 1n]) };
+    const logs = [...o.receipt.logs.slice(0, ev1Index + 1), ev2, ...o.receipt.logs.slice(ev1Index + 1)];
+    const ops = decodeSponsoredOps({ ...o.tx, input }, { ...o.receipt, logs }, o.sender);
+    expect(ops).toHaveLength(2);
+    const [a, b] = ops;
+    expect(a.userOpHash).toBe(ev1.topics[1]);
+    expect(a.signer).toBe("session-key");
+    expect(opKind(a)).toBe("trade");
+    expect(a.calls.find((c) => c.swap)!.swap!.consistent).toBe(true);
+    // The added operation: its own hash, the owner key from its own nonce, no call and none of the swap's logs.
+    expect(b).toMatchObject({ userOpHash: hash2, signer: "owner", calls: [], moves: [] });
+    // The single-operation entry point still returns the first.
+    expect(decodeSponsoredOp({ ...o.tx, input }, { ...o.receipt, logs }, o.sender)!.userOpHash).toBe(ev1.topics[1]);
+  });
+
+  it("an event whose nonce matches no operation of the account in the bundle is not decoded", () => {
+    const { o } = byName("runner-buy");
+    const logs = o.receipt.logs.map((l) =>
+      l.topics[0] === TOPICS.userOperation && l.topics[2] === topicOfAddress(o.sender) ? { ...l, data: `0x${"0".repeat(63)}9${l.data.slice(66)}` } : l,
+    );
+    expect(decodeSponsoredOps(o.tx, { ...o.receipt, logs }, o.sender)).toEqual([]);
+  });
+
   it("an owner withdrawal from an agent wallet sends every token to the owner's main account", () => {
     const { op } = byName("withdrawal");
     const to = new Set(op.calls.map((c) => c.to));
@@ -152,5 +188,25 @@ describe("Nomad events and the token ↔ wallet link", () => {
     expect(linkWalletToMint(created("2026-12-06T20:00:00.000Z"), byMain, time).mint).toBeNull();
     // A main account (salt 0) is never linked to a token as its wallet.
     expect(linkWalletToMint({ ...created("2026-12-06T22:41:50.000Z"), role: "main", createdAt: null }, byMain as NomadMint[], time).mint).toBeNull();
+  });
+
+  it("a token two of the owner's wallets would claim is linked to neither, from either side", () => {
+    const main = "0x145ddee0c5a581a960f818a59d9a45d5d6067a5f";
+    const byMain = mints.filter((m) => m.creator === main);
+    const time = (b: number) => (b === 131_784_846 ? Date.parse("2026-12-06T22:42:14Z") / 1000 : null);
+    const w = (address: string, iso: string): NomadAccount => ({ address, owner: "0x3e23f6aa40fcd95adfae8497cf2eeaece93df318", salt: "1", role: "agent", createdAt: iso, deployTx: "0x", deployBlock: 0 });
+    const a = w("0x00000000000000000000000000000000000000a1", "2026-12-06T22:41:50.000Z");
+    const b = w("0x00000000000000000000000000000000000000b2", "2026-12-06T22:42:00.000Z");
+    const lone = linkOwnerWallets([a], byMain, time);
+    expect(lone.byWallet.get(a.address)!.mint?.tokenId).toBe("14");
+    const both = linkOwnerWallets([a, b], byMain, time);
+    expect(both.claimants.get("14")!.map((x) => x.address)).toEqual([a.address, b.address]);
+    for (const x of [a, b]) {
+      const l = both.byWallet.get(x.address)!;
+      expect(l.mint).toBeNull();
+      expect(!l.mint && l.reason).toMatch(/2 agent wallets of this owner were set up just before token #14/);
+    }
+    // Main accounts never take part.
+    expect(linkOwnerWallets([{ ...a, role: "main", createdAt: null }], byMain, time).byWallet.size).toBe(0);
   });
 });

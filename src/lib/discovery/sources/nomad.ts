@@ -6,9 +6,9 @@ import { DataSourceError } from "@/lib/chain/errors";
 import {
   decodeAccountDeployed,
   decodeMinted,
-  decodeSponsoredOp,
+  decodeSponsoredOps,
   KNOWN_TOKENS,
-  linkWalletToMint,
+  linkOwnerWallets,
   NOMAD,
   NOMAD_ABI,
   TOPICS,
@@ -33,8 +33,6 @@ import {
 const LOG_SPAN = 10_000_000;
 /** Newest sponsored operations decoded per account (each needs the transaction and its receipt). */
 export const MAX_OPS = 25;
-/** At most this many agent wallets of one owner are considered when linking a token to its wallet. */
-const MAX_OWNER_ACCOUNTS = 50;
 /**
  * Calls per batch request. The public RPC limits by calls, not requests, and refused bursts of 20
  * transaction-and-receipt reads while recording; small batches stay within its limit.
@@ -72,6 +70,8 @@ export type NomadAgentEvidence =
       /** Agent wallets of the same owner (the creator's Google wallet), including the linked one. */
       ownerAgentWallets: number;
       ops: NomadOpsEvidence | null;
+      /** Why the wallet's operations could not be read (RPC failure or rate limit), when they could not. The token evidence is kept. */
+      opsError: string | null;
       blockTimes: Record<string, number>;
       tokens: Record<string, NomadTokenMeta>;
       scan: NomadScan;
@@ -86,6 +86,8 @@ export interface NomadAccountEvidence {
   linkNote: string | null;
   mintedByAccount: NomadMint[];
   ops: NomadOpsEvidence | null;
+  /** Why the account's operations could not be read, when they could not. The account evidence is kept. */
+  opsError: string | null;
   blockTimes: Record<string, number>;
   tokens: Record<string, NomadTokenMeta>;
   scan: NomadScan;
@@ -121,8 +123,9 @@ async function accountOf(s: Scanner, address: string): Promise<NomadAccount | nu
   return logs.length ? decodeAccountDeployed(logs[0]) : null;
 }
 
+/** Every account the factory deployed for this owner. All are kept: linking is local work, and a cap could hide an ambiguity. */
 async function accountsOfOwner(s: Scanner, owner: string): Promise<NomadAccount[]> {
-  return (await s.logs(NOMAD.accountFactory, [TOPICS.accountDeployed, null, topicOfAddress(owner)])).slice(0, MAX_OWNER_ACCOUNTS).map(decodeAccountDeployed);
+  return (await s.logs(NOMAD.accountFactory, [TOPICS.accountDeployed, null, topicOfAddress(owner)])).map(decodeAccountDeployed);
 }
 
 async function mintsBy(s: Scanner, creator: string): Promise<NomadMint[]> {
@@ -143,7 +146,11 @@ async function blockTimes(network: NetworkId, blocks: number[]): Promise<Record<
 /** The account's operations paid by Nomad's paymaster: all counted, the newest MAX_OPS decoded. */
 async function sponsoredOps(network: NetworkId, s: Scanner, account: string): Promise<NomadOpsEvidence> {
   const events = await s.logs(NOMAD.entryPoint, [TOPICS.userOperation, null, topicOfAddress(account), topicOfAddress(NOMAD.paymaster)]);
-  const hashes = [...new Set(events.map((e) => e.transactionHash.toLowerCase()))].slice(-MAX_OPS);
+  // One event per operation (its userOpHash); a transaction can carry several operations of the account.
+  const uniq = [...new Map(events.map((e) => [e.topics[1], e])).values()];
+  const newest = uniq.slice(-MAX_OPS);
+  const want = new Set(newest.map((e) => e.topics[1]));
+  const hashes = [...new Set(newest.map((e) => e.transactionHash.toLowerCase()))];
   const calls = hashes.flatMap((h) => [
     { method: "eth_getTransactionByHash", params: [h] },
     { method: "eth_getTransactionReceipt", params: [h] },
@@ -154,11 +161,12 @@ async function sponsoredOps(network: NetworkId, s: Scanner, account: string): Pr
   hashes.forEach((h, i) => {
     const t = res[2 * i], r = res[2 * i + 1];
     if (!t.ok || !r.ok || !t.value || !r.value) return void failed.push({ hash: h, reason: !t.ok ? t.error : !r.ok ? r.error : "The RPC returned nothing for it." });
-    const op = decodeSponsoredOp(t.value as RawTx, r.value as RawReceipt, account);
-    if (op) ops.push(op);
-    else failed.push({ hash: h, reason: "The transaction does not hold an operation from this account paid by Nomad's paymaster." });
+    const expected = newest.filter((e) => e.transactionHash.toLowerCase() === h).length;
+    const got = decodeSponsoredOps(t.value as RawTx, r.value as RawReceipt, account).filter((o) => want.has(o.userOpHash));
+    ops.push(...got);
+    if (got.length < expected) failed.push({ hash: h, reason: got.length ? `Only ${got.length} of the ${expected} operations of this account in it could be decoded.` : "The transaction does not hold an operation from this account paid by Nomad's paymaster." });
   });
-  return { ops: ops.sort((a, b) => a.block - b.block), total: new Set(events.map((e) => e.topics[1])).size, failed };
+  return { ops: ops.sort((a, b) => a.block - b.block), total: uniq.length, failed };
 }
 
 const ERC20_META = parseAbi(["function symbol() view returns (string)", "function decimals() view returns (uint8)"]);
@@ -219,16 +227,28 @@ export async function nomadAgentEvidence(network: NetworkId, tokenId: string): P
     ownerAgentWallets = wallets.length;
     const mints = await mintsBy(s, creator);
     Object.assign(times, await blockTimes(network, mints.map((m) => m.block)));
-    const linked = wallets
-      .map((w) => ({ w, l: linkWalletToMint(w, mints, (b) => times[b] ?? null) }))
-      .filter((x): x is { w: NomadAccount; l: { mint: NomadMint; deltaSec: number; confidence: "high" | "medium" } } => x.l.mint !== null && x.l.mint.tokenId === tokenId);
-    if (linked.length === 1) wallet = { account: linked[0].w, deltaSec: linked[0].l.deltaSec, confidence: linked[0].l.confidence };
-    else if (linked.length > 1) walletNote = `${linked.length} agent wallets of this owner were set up just before this token was minted, so Solace cannot tell which one belongs to it.`;
+    const { byWallet, claimants } = linkOwnerWallets(wallets, mints, (b) => times[b] ?? null);
+    const claims = claimants.get(tokenId) ?? [];
+    const l = claims.length === 1 ? byWallet.get(claims[0].address) : undefined;
+    if (l?.mint) wallet = { account: claims[0], deltaSec: l.deltaSec, confidence: l.confidence };
+    else if (claims.length > 1) walletNote = `${claims.length} agent wallets of this owner were set up just before this token was minted, so Solace cannot tell which one belongs to it.`;
     else walletNote = wallets.length ? `None of the owner's ${wallets.length} agent wallets was set up just before this token was minted. It may be an uploaded agent package (no hosted wallet), or its wallet has not been deployed yet (wallets are deployed with their first operation).` : "The owner has no deployed agent wallet. The token may be an uploaded agent package, or its wallet has not been deployed yet.";
   }
-  const ops = wallet ? await sponsoredOps(network, s, wallet.account.address) : null;
-  if (ops) Object.assign(times, await blockTimes(network, ops.ops.map((o) => o.block)));
   if (mint) Object.assign(times, await blockTimes(network, [mint.block]));
+  // The wallet's operations are a separate, heavier read: if the RPC fails or rate-limits here, the token,
+  // creator and wallet evidence above is still returned, with the failure stated.
+  let ops: NomadOpsEvidence | null = null;
+  let opsError: string | null = null;
+  let tokens: Record<string, NomadTokenMeta> = {};
+  if (wallet) {
+    try {
+      ops = await sponsoredOps(network, s, wallet.account.address);
+      Object.assign(times, await blockTimes(network, ops.ops.map((o) => o.block)));
+      tokens = await tokenMeta(network, ops.ops);
+    } catch (e) {
+      if (!ops) opsError = errMessage(e);
+    }
+  }
   return {
     ok: true,
     tokenId,
@@ -241,15 +261,21 @@ export async function nomadAgentEvidence(network: NetworkId, tokenId: string): P
     walletNote,
     ownerAgentWallets,
     ops,
+    opsError,
     blockTimes: times,
-    tokens: ops ? await tokenMeta(network, ops.ops) : {},
+    tokens,
     scan: s.scan(),
   };
 }
 
+/** A safe one-line reason: DataSourceError messages are fixed public text; anything else is not echoed. */
+function errMessage(e: unknown): string {
+  return e instanceof DataSourceError ? e.message : "The RPC request failed.";
+}
+
 export async function nomadAccountEvidence(network: NetworkId, address: string): Promise<NomadAccountEvidence> {
   const s = await new Scanner(network).init();
-  const empty = { linkedMint: null, linkNote: null, mintedByAccount: [], ops: null, blockTimes: {}, tokens: {} };
+  const empty = { linkedMint: null, linkNote: null, mintedByAccount: [], ops: null, opsError: null, blockTimes: {}, tokens: {} };
   if (!supported(network)) return { account: null, ...empty, scan: s.scan() };
   const account = await accountOf(s, address.toLowerCase());
   if (!account) return { account: null, ...empty, scan: s.scan() };
@@ -259,17 +285,29 @@ export async function nomadAccountEvidence(network: NetworkId, address: string):
   let mintedByAccount: NomadMint[] = [];
   if (account.role === "main") mintedByAccount = await mintsBy(s, account.address);
   else {
-    const main = (await accountsOfOwner(s, account.owner)).find((x) => x.role === "main");
+    const owned = await accountsOfOwner(s, account.owner);
+    const main = owned.find((x) => x.role === "main");
     if (!main) linkNote = "The owner's main Nomad account was not found, so no agent token can be associated with this wallet.";
     else {
       const mints = await mintsBy(s, main.address);
       Object.assign(times, await blockTimes(network, mints.map((m) => m.block)));
-      const l = linkWalletToMint(account, mints, (b) => times[b] ?? null);
+      // Linked together with the owner's other wallets, so a token two wallets would claim goes to neither
+      // (the same rule as when the investigation starts from the token).
+      const wallets = owned.some((w) => w.address === account.address) ? owned : [...owned, account];
+      const l = linkOwnerWallets(wallets, mints, (b) => times[b] ?? null).byWallet.get(account.address)!;
       if (l.mint) linkedMint = l;
       else linkNote = l.reason;
     }
   }
-  const ops = await sponsoredOps(network, s, account.address);
-  Object.assign(times, await blockTimes(network, ops.ops.map((o) => o.block)));
-  return { account, linkedMint, linkNote, mintedByAccount, ops, blockTimes: times, tokens: await tokenMeta(network, ops.ops), scan: s.scan() };
+  let ops: NomadOpsEvidence | null = null;
+  let opsError: string | null = null;
+  let tokens: Record<string, NomadTokenMeta> = {};
+  try {
+    ops = await sponsoredOps(network, s, account.address);
+    Object.assign(times, await blockTimes(network, ops.ops.map((o) => o.block)));
+    tokens = await tokenMeta(network, ops.ops);
+  } catch (e) {
+    if (!ops) opsError = errMessage(e);
+  }
+  return { account, linkedMint, linkNote, mintedByAccount, ops, opsError, blockTimes: times, tokens, scan: s.scan() };
 }
