@@ -14,6 +14,7 @@ import { readFeed, type FeedResult } from "./sources/feed";
 import { ONCHAIN_PROFILE, onchainRun, txEvidence, walletEvidence, type OnchainEvidence } from "./sources/onchain";
 import { nomadAccountEvidence, nomadAgentEvidence, type NomadAccountEvidence, type NomadAgentEvidence, type NomadOpsEvidence, type NomadScan, type NomadTokenMeta } from "./sources/nomad";
 import { describeGaps } from "./sources/logScan";
+import { nomadEnabled } from "./nomadFlag";
 import { NOMAD, opKind, type NomadAccount, type NomadOp } from "./sources/nomadDecode";
 import type { ToolStep } from "@/lib/agents/types";
 import type { TxReconstruction } from "@/lib/reconstruct/types";
@@ -550,7 +551,8 @@ export async function investigateIdentifier(input: string, ctx: { workspaceId: s
     }
     if (!claims.length) b.source({ connector: "directory", label: "Public agent directory", target: id.value, status: "empty", detail: "No public agent in the directory claims this wallet.", records: 0 });
     // Nomad accounts are smart accounts: only a contract can be one, so EOAs cost no extra lookups.
-    if (network === "mainnet" && b.nodes.get(walletId)?.attrs.kind === "contract") await nomadAccountIntoCase(b, deps, network, id.value, walletId);
+    // Only with the experimental connector enabled: off, no Nomad lookup is made.
+    if (nomadEnabled() && network === "mainnet" && b.nodes.get(walletId)?.attrs.kind === "contract") await nomadAccountIntoCase(b, deps, network, id.value, walletId);
   } else if (id.kind === "evm-tx") {
     label = `Transaction ${shortAddr(id.value)}`;
     let ev: OnchainEvidence | null = null;
@@ -579,7 +581,7 @@ export async function investigateIdentifier(input: string, ctx: { workspaceId: s
     }
     const wallets = [...new Set([ident.owner, ident.agentWallet].filter((x): x is string => !!x))].slice(0, MAX_WALLETS);
     for (const w of wallets) await walletIntoCase(b, deps, network, w, w === ident.owner ? "identity owner" : "declared agent wallet");
-  } else if (id.kind === "nomad-agent") {
+  } else if (id.kind === "nomad-agent" && nomadEnabled()) {
     label = `Nomad agent #${id.agentId}`;
     label = (await nomadAgentIntoCase(b, deps, network, id.agentId!)) ?? label;
   } else if (id.kind === "directory") {

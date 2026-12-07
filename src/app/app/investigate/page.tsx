@@ -6,8 +6,9 @@ import { currentWorkspace } from "@/lib/workspace/identity";
 import { listCases, MAX_CASES_PER_WORKSPACE } from "@/lib/discovery/cases";
 import { FREE_CASE_RETENTION_HOURS } from "@/lib/discovery/caseRetention";
 import { CaseExpiry } from "@/components/workspace/CaseExpiry";
-import { CONNECTORS, STATUS_LABEL, type ConnectorStatus } from "@/lib/discovery/connectors";
+import { listConnectors, STATUS_LABEL, type ConnectorStatus } from "@/lib/discovery/connectors";
 import { cx } from "@/components/ui/cx";
+import { nomadEnabled } from "@/lib/discovery/nomadFlag";
 
 export const metadata: Metadata = { title: "Investigate an agent" };
 // The identifier investigation (a server action on this page, lib/discovery/actions) has a 50 s budget;
@@ -24,9 +25,11 @@ const STATUS_CLS: Record<ConnectorStatus, string> = {
 const EXAMPLES = [
   { q: "nomad:nomad-ai", what: "Nomad AI: a public trading agent, through what Nomad publishes about it" },
   { q: "erc8004:26287", what: "An ERC-8004 agent identity on Robinhood Chain" },
-  { q: "nomad:agent:5", what: "A Nomad agent token, its wallet (linked by inference) and the operations sent from it (experimental)" },
   { q: "0xF965596B6b9e76Ec08c2DD2147AC88f72E9eBA4a", what: "A wallet Nomad says Nomad AI trades from" },
 ];
+/** Shown only with the experimental Nomad connector enabled. */
+const NOMAD_EXAMPLE = { q: "nomad:agent:5", what: "A Nomad agent token, its wallet (linked by inference) and the operations sent from it (experimental)" };
+const examples = () => (nomadEnabled() ? [...EXAMPLES.slice(0, 2), NOMAD_EXAMPLE, ...EXAMPLES.slice(2)] : EXAMPLES);
 
 /** The server's clock when the page is rendered (the countdowns' starting point). */
 const renderedAt = () => Date.now();
@@ -48,7 +51,7 @@ export default async function InvestigatePage({ searchParams }: PageProps<"/app/
           <div className="mt-4 border-t border-line pt-3">
             <p className="text-[12.5px] font-medium text-ink-3">Examples (real public identifiers; results are live)</p>
             <ul className="mt-1.5 space-y-1.5">
-              {EXAMPLES.map((e) => (
+              {examples().map((e) => (
                 <li key={e.q} className="text-[13px] text-ink-2">
                   <Link href={`/app/investigate?q=${encodeURIComponent(e.q)}`} className="font-mono text-accent-text hover:underline wrap-anywhere">{e.q}</Link> · {e.what}
                 </li>
@@ -94,7 +97,7 @@ export default async function InvestigatePage({ searchParams }: PageProps<"/app/
               <tr><th className="px-5 py-2 font-medium">Source</th><th className="px-3 py-2 font-medium">Status</th><th className="px-3 py-2 font-medium">You give</th><th className="px-5 py-2 font-medium">Evidence</th></tr>
             </thead>
             <tbody className="divide-y divide-line">
-              {CONNECTORS.map((c) => (
+              {listConnectors().map((c) => (
                 <tr key={c.id} data-connector={c.id} data-status={c.status}>
                   <td className="px-5 py-2.5 font-medium text-ink">{c.name}</td>
                   <td className="px-3 py-2.5"><span className={cx("rounded px-1.5 py-0.5 text-[11.5px] font-medium", STATUS_CLS[c.status])}>{STATUS_LABEL[c.status]}</span></td>

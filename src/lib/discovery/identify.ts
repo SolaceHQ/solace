@@ -14,6 +14,7 @@
 import type { NetworkId } from "@/config/chains";
 import { directoryByRef, directoryByUrl } from "./directory";
 import { NOMAD } from "./sources/nomadDecode";
+import { nomadEnabled } from "./nomadFlag";
 
 export type IdentifierKind = "evm-address" | "evm-tx" | "erc8004-agent" | "nomad-agent" | "directory" | "workspace-ref" | "unsupported" | "unrecognised";
 
@@ -68,10 +69,12 @@ export function identify(raw: string): Identifier {
 
   const short = /^(?:erc-?8004|8004)[:#\s]\s*#?(\d{1,30})$/i.exec(input);
   if (short) return { kind: "erc8004-agent", value: `eip155:4663:${ERC8004_IDENTITY_REGISTRY}:${BigInt(short[1])}`, input, network: "mainnet", agentId: BigInt(short[1]).toString(), registry: ERC8004_IDENTITY_REGISTRY };
-  const nomad = /^nomad:agent:#?(\d{1,30})$/i.exec(input);
+  // The Nomad forms exist only with the experimental connector enabled; off, they fall through as before.
+  const nomadOn = nomadEnabled();
+  const nomad = nomadOn ? /^nomad:agent:#?(\d{1,30})$/i.exec(input) : null;
   if (nomad) return nomadAgent(BigInt(nomad[1]).toString(), input);
   const caip = /^eip155:(\d{1,12}):(0x[0-9a-fA-F]{40}):(\d{1,30})$/i.exec(input);
-  if (caip && caip[1] === String(NOMAD.chainId) && caip[2].toLowerCase() === NOMAD.agents) return nomadAgent(BigInt(caip[3]).toString(), input);
+  if (nomadOn && caip && caip[1] === String(NOMAD.chainId) && caip[2].toLowerCase() === NOMAD.agents) return nomadAgent(BigInt(caip[3]).toString(), input);
   if (caip) {
     const network = CHAIN_NETWORK[caip[1]];
     if (!network) return { kind: "unsupported", value: input, input, reason: `ERC-8004 identities on chain ${caip[1]} are not supported yet: Solace reads Robinhood Chain (4663, and testnet 46630).` };
@@ -86,7 +89,7 @@ export function identify(raw: string): Identifier {
   if (dir) return { kind: "directory", value: dir.ref, input, directoryId: dir.id };
 
   if (/^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$/.test(input)) return { kind: "workspace-ref", value: input, input };
-  return { kind: "unrecognised", value: input, input, reason: "Solace does not recognise this identifier. Try a wallet address, a transaction hash, an ERC-8004 agent id (erc8004:<id>), a Nomad agent token (nomad:agent:<id>), a directory agent (such as nomad:nomad-ai), or an SDK run or OpenHands conversation id from this workspace." };
+  return { kind: "unrecognised", value: input, input, reason: `Solace does not recognise this identifier. Try a wallet address, a transaction hash, an ERC-8004 agent id (erc8004:<id>), ${nomadOn ? "a Nomad agent token (nomad:agent:<id>), " : ""}a directory agent (such as nomad:nomad-ai), or an SDK run or OpenHands conversation id from this workspace.` };
 }
 
 function nomadAgent(tokenId: string, input: string): Identifier {

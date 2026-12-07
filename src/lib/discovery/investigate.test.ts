@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Deps } from "./investigate";
 import type { AgentCase } from "./model";
 
@@ -141,7 +141,41 @@ describe("workspace references and files", () => {
   });
 });
 
+describe("with the Nomad connector off (SOLACE_NOMAD_ENABLED unset: the default)", () => {
+  beforeEach(() => vi.stubEnv("SOLACE_NOMAD_ENABLED", undefined));
+  afterEach(() => vi.unstubAllEnvs());
+  const golden = JSON.parse(readFileSync(join(__dirname, "__fixtures__", "investigate-734f55f.json"), "utf8")) as { cases: Record<string, unknown> };
+  const sorted = (v: unknown): unknown => (Array.isArray(v) ? v.map(sorted) : v && typeof v === "object" ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, sorted((v as Record<string, unknown>)[k])])) : v);
+  const forbidden = () => { throw new Error("a Nomad lookup was made with the connector off"); };
+
+  it("every recorded subject, Nomad's own included, gives exactly the case commit 734f55f gave, with no Nomad lookup", async () => {
+    expect(Object.keys(golden.cases)).toHaveLength(14);
+    for (const [q, want] of Object.entries(golden.cases)) {
+      const c = await run(q, replay({ nomadAgent: forbidden, nomadAccount: forbidden }));
+      expect(sorted(JSON.parse(JSON.stringify(c))), q).toStrictEqual(want);
+    }
+  });
+
+  it("a Nomad agent wallet (a contract) is investigated as a plain wallet: no Nomad source, node, finding or execution", async () => {
+    for (const q of ["0xc3f45c63e97429bda97daddcc38269a26476a055", "0x145ddee0c5a581a960f818a59d9a45d5d6067a5f"]) {
+      const c = await run(q, replay({ nomadAgent: forbidden, nomadAccount: forbidden }));
+      expect(c.nodes.find((n) => n.kind === "wallet")?.attrs.kind).toBe("contract");
+      const text = JSON.stringify(c);
+      expect(text).not.toMatch(/nomad-onchain|Nomad agent|nomadRole|main account|agent wallet|session key/);
+      expect(c.sources.map((s) => s.connector)).not.toContain("nomad-onchain");
+    }
+  });
+
+  it("nomad:agent:<id> is a workspace reference, as before: nothing is fetched for it", async () => {
+    const c = await run("nomad:agent:5", replay({ nomadAgent: forbidden, nomadAccount: forbidden }));
+    expect(c.subject).toMatchObject({ kind: "workspace-ref", label: "nomad:agent:5" });
+    expect(c.sources.map((s) => `${s.connector}:${s.status}`)).toEqual(["workspace:empty"]);
+  });
+});
+
 describe("Nomad agents (experimental, real Robinhood Chain data)", () => {
+  beforeEach(() => vi.stubEnv("SOLACE_NOMAD_ENABLED", "1"));
+  afterEach(() => vi.unstubAllEnvs());
   const NOMAD_LIMIT = /run records .* are private to the agent's creator and are not read/;
 
   it("an agent token: creator verified, wallet inferred with its evidence, operations are not runs", async () => {

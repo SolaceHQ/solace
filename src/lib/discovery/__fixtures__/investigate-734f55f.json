@@ -1,0 +1,2019 @@
+{
+ "_note": "investigateIdentifier() cases from commit 734f55f (before the Nomad connector), replaying live-recording.json and nomad-recording.json, now 2026-12-05T23:45:00.000Z, keys sorted. With SOLACE_NOMAD_ENABLED unset, the same replay must produce exactly these.",
+ "cases": {
+  "0x026507179d0d5dbddf89ffe9693683e7247fc22982ef01a14337881cbdd543ac": {
+   "createdAt": "2026-12-05T23:45:00.000Z",
+   "edges": [
+    {
+     "from": "wallet:mainnet:0xed9997da9bd5d6fe1ce50aa7efc90e6bbb6bc64b",
+     "kind": "sent",
+     "provenance": {
+      "basis": "verified",
+      "ref": "Robinhood Chain public RPC \u00b7 eth_getTransactionReceipt 0x026507179d0d5dbddf89ffe9693683e7247fc22982ef01a14337881cbdd543ac",
+      "retrievedAt": "2026-12-05T23:45:00.000Z",
+      "source": "robinhood-chain"
+     },
+     "to": "transaction:mainnet:0x026507179d0d5dbddf89ffe9693683e7247fc22982ef01a14337881cbdd543ac"
+    },
+    {
+     "from": "execution:robinhood-chain:0x026507179d0d5dbddf89ffe9693683e7247fc22982ef01a14337881cbdd543ac",
+     "kind": "produced",
+     "provenance": {
+      "basis": "derived",
+      "ref": "Robinhood Chain public RPC \u00b7 0x026507179d0d5dbddf89ffe9693683e7247fc22982ef01a14337881cbdd543ac",
+      "retrievedAt": "2026-12-05T23:45:00.000Z",
+      "source": "robinhood-chain"
+     },
+     "to": "outcome:robinhood-chain:0x026507179d0d5dbddf89ffe9693683e7247fc22982ef01a14337881cbdd543ac"
+    }
+   ],
+   "executions": [
+    {
+     "key": "robinhood-chain:0x026507179d0d5dbddf89ffe9693683e7247fc22982ef01a14337881cbdd543ac",
+     "report": {
+      "conversation": {
+       "agent": null,
+       "createdAt": "2026-12-05T23:41:37.000Z",
+       "executionStatus": null,
+       "id": "0x026507179d0d5dbddf89ffe9693683e7247fc22982ef01a14337881cbdd543ac",
+       "model": null,
+       "repository": null,
+       "title": "Transaction 0x0265\u202643ac",
+       "updatedAt": "2026-12-05T23:41:37.000Z"
+      },
+      "fetchedAt": "2026-12-05T23:45:00.000Z",
+      "findings": [
+       {
+        "basis": "recorded",
+        "category": "tool-error",
+        "confidence": "high",
+        "detail": "`0x00000001 0x9d8c4fa3b893f20e6e0738abf90f958852532c7d` failed: \"Transaction reverted (interpretation, high confidence)\". Transaction reverted (receipt status 0). It was the last recorded tool call: nothing was attempted afterwards.",
+        "events": [
+         "0x026507179d0d5dbddf89ffe9693683e7247fc22982ef01a14337881cbdd543ac",
+         "0x026507179d0d5dbddf89ffe9693683e7247fc22982ef01a14337881cbdd543ac"
+        ],
+        "id": "f1",
+        "recommendation": "Read the tool output in step #0 to see what went wrong.",
+        "related": [],
+        "rule": "unresolved-failure",
+        "severity": "medium",
+        "steps": [
+         "0x026507179d0d5dbddf89ffe9693683e7247fc22982ef01a14337881cbdd543ac"
+        ],
+        "title": "`0x00000001 0x9d8c4fa3b893f20e6e0738abf90f958852532c7d` failed (tool error) and was never resolved"
+       }
+      ],
+      "framework": "onchain",
+      "limitations": [
+       "Read from Robinhood Chain through its public RPC. Transaction status, sender, block and time are verified from receipts; method names are inferred from 4-byte selectors (they can collide) and interpretations are inferred from logs."
+      ],
+      "outcome": {
+       "status": "unknown",
+       "text": "No outcome was recorded."
+      },
+      "rootCause": null,
+      "schema": "solace.agent-investigation.v2",
+      "stats": {
+       "durationMs": 0,
+       "events": 1,
+       "failures": 1,
+       "retries": 0,
+       "toolCalls": 1,
+       "unknownEventKinds": []
+      },
+      "summary": "No outcome was recorded. Unresolved: `0x00000001 0x9d8c4fa3b893f20e6e0738abf90f958852532c7d`. 1 tool call, 1 failed.",
+      "timeline": [
+       {
+        "actionEventId": "0x026507179d0d5dbddf89ffe9693683e7247fc22982ef01a14337881cbdd543ac",
+        "actor": "0xed9997da9bd5d6fe1ce50aa7efc90e6bbb6bc64b",
+        "durationMs": null,
+        "failure": "Transaction reverted (receipt status 0)",
+        "finishedAt": "2026-12-05T23:41:37.000Z",
+        "id": "0x026507179d0d5dbddf89ffe9693683e7247fc22982ef01a14337881cbdd543ac",
+        "input": "0x00000001 on 0x9d8c4fa3b893f20e6e0738abf90f958852532c7d, nonce 350441, value 0 wei",
+        "label": "0x00000001 \u2192 0x9d8c\u20262c7d",
+        "output": "Transaction reverted (interpretation, high confidence)",
+        "resultEventId": "0x026507179d0d5dbddf89ffe9693683e7247fc22982ef01a14337881cbdd543ac",
+        "retryOf": null,
+        "riskFlag": null,
+        "seq": 0,
+        "startedAt": "2026-12-05T23:41:37.000Z",
+        "status": "failed",
+        "target": "0x00000001 0x9d8c4fa3b893f20e6e0738abf90f958852532c7d",
+        "tool": "transaction",
+        "type": "tool"
+       }
+      ]
+     },
+     "source": "robinhood-chain"
+    }
+   ],
+   "findings": [
+    {
+     "basis": "verified",
+     "confidence": "high",
+     "detail": "Sent by 0xed9997da9bd5d6fe1ce50aa7efc90e6bbb6bc64b to 0x9d8c4fa3b893f20e6e0738abf90f958852532c7d in block 131034032; its receipt has status 0, so it changed nothing except paying the fee. Transaction reverted",
+     "evidence": [
+      "transaction:mainnet:0x026507179d0d5dbddf89ffe9693683e7247fc22982ef01a14337881cbdd543ac"
+     ],
+     "id": "cf-1",
+     "recommendation": "Check the call's inputs, allowances and slippage limits against the contract's revert conditions.",
+     "severity": "medium",
+     "title": "Transaction 0x0265\u202643ac reverted"
+    }
+   ],
+   "limitations": [],
+   "nodes": [
+    {
+     "attrs": {
+      "block": 131034032,
+      "from": "0xed9997da9bd5d6fe1ce50aa7efc90e6bbb6bc64b",
+      "hash": "0x026507179d0d5dbddf89ffe9693683e7247fc22982ef01a14337881cbdd543ac",
+      "interpretation": "Transaction reverted",
+      "method": null,
+      "status": "reverted",
+      "time": "2026-12-05T23:41:37.000Z",
+      "to": "0x9d8c4fa3b893f20e6e0738abf90f958852532c7d"
+     },
+     "id": "transaction:mainnet:0x026507179d0d5dbddf89ffe9693683e7247fc22982ef01a14337881cbdd543ac",
+     "kind": "transaction",
+     "label": "transaction 0x0265\u202643ac",
+     "provenance": [
+      {
+       "basis": "verified",
+       "ref": "Robinhood Chain public RPC \u00b7 eth_getTransactionReceipt 0x026507179d0d5dbddf89ffe9693683e7247fc22982ef01a14337881cbdd543ac",
+       "retrievedAt": "2026-12-05T23:45:00.000Z",
+       "source": "robinhood-chain"
+      }
+     ]
+    },
+    {
+     "attrs": {
+      "address": "0xed9997da9bd5d6fe1ce50aa7efc90e6bbb6bc64b",
+      "network": "mainnet"
+     },
+     "id": "wallet:mainnet:0xed9997da9bd5d6fe1ce50aa7efc90e6bbb6bc64b",
+     "kind": "wallet",
+     "label": "0xed99\u2026c64b",
+     "provenance": [
+      {
+       "basis": "verified",
+       "ref": "Robinhood Chain public RPC \u00b7 eth_getTransactionReceipt 0x026507179d0d5dbddf89ffe9693683e7247fc22982ef01a14337881cbdd543ac",
+       "retrievedAt": "2026-12-05T23:45:00.000Z",
+       "source": "robinhood-chain"
+      }
+     ]
+    },
+    {
+     "attrs": {
+      "endedAt": "2026-12-05T23:41:37.000Z",
+      "events": 1,
+      "failures": 1,
+      "framework": "onchain",
+      "startedAt": "2026-12-05T23:41:37.000Z",
+      "status": null,
+      "toolCalls": 1
+     },
+     "id": "execution:robinhood-chain:0x026507179d0d5dbddf89ffe9693683e7247fc22982ef01a14337881cbdd543ac",
+     "kind": "execution",
+     "label": "Transaction 0x0265\u202643ac",
+     "provenance": [
+      {
+       "basis": "verified",
+       "ref": "Robinhood Chain public RPC \u00b7 0x026507179d0d5dbddf89ffe9693683e7247fc22982ef01a14337881cbdd543ac",
+       "retrievedAt": "2026-12-05T23:45:00.000Z",
+       "source": "robinhood-chain"
+      }
+     ]
+    },
+    {
+     "attrs": {
+      "status": "unknown"
+     },
+     "id": "outcome:robinhood-chain:0x026507179d0d5dbddf89ffe9693683e7247fc22982ef01a14337881cbdd543ac",
+     "kind": "outcome",
+     "label": "No outcome was recorded.",
+     "provenance": [
+      {
+       "basis": "derived",
+       "ref": "Robinhood Chain public RPC \u00b7 0x026507179d0d5dbddf89ffe9693683e7247fc22982ef01a14337881cbdd543ac",
+       "retrievedAt": "2026-12-05T23:45:00.000Z",
+       "source": "robinhood-chain"
+      }
+     ]
+    }
+   ],
+   "schema": "solace.agent-case.v1",
+   "sources": [
+    {
+     "connector": "robinhood-chain",
+     "detail": "Status reverted, block 131034032, sent by 0xed9997da9bd5d6fe1ce50aa7efc90e6bbb6bc64b.",
+     "label": "Transaction",
+     "records": 1,
+     "retrievedAt": "2026-12-05T23:45:00.000Z",
+     "status": "ok",
+     "target": "0x026507179d0d5dbddf89ffe9693683e7247fc22982ef01a14337881cbdd543ac"
+    }
+   ],
+   "subject": {
+    "canonical": "0x026507179d0d5dbddf89ffe9693683e7247fc22982ef01a14337881cbdd543ac",
+    "input": "0x026507179d0d5dbddf89ffe9693683e7247fc22982ef01a14337881cbdd543ac",
+    "kind": "evm-tx",
+    "label": "Transaction 0x0265\u202643ac"
+   },
+   "summary": "Solace consulted 1 source (1 returned evidence) and reconstructed 1 execution record with 1 operation, 1 of which failed. Most significant: Transaction 0x0265\u202643ac reverted."
+  },
+  "0x145ddee0c5a581a960f818a59d9a45d5d6067a5f": {
+   "createdAt": "2026-12-05T23:45:00.000Z",
+   "edges": [
+    {
+     "from": "wallet:mainnet:0xbf21dd9037ebfe8b4aff6c84a21ed2196a63a044",
+     "kind": "sent",
+     "provenance": {
+      "basis": "verified",
+      "ref": "Robinhood Chain public RPC \u00b7 eth_getTransactionReceipt 0x6472f35c1842e7a8d63255c8753c9abc2fb62658d22ef81420e56c7d4f6a7438",
+      "retrievedAt": "2026-12-05T23:45:00.000Z",
+      "source": "robinhood-chain"
+     },
+     "to": "transaction:mainnet:0x6472f35c1842e7a8d63255c8753c9abc2fb62658d22ef81420e56c7d4f6a7438"
+    },
+    {
+     "from": "execution:robinhood-chain:0x145ddee0c5a581a960f818a59d9a45d5d6067a5f",
+     "kind": "produced",
+     "provenance": {
+      "basis": "derived",
+      "ref": "Robinhood Chain public RPC \u00b7 wallet 0x145ddee0c5a581a960f818a59d9a45d5d6067a5f",
+      "retrievedAt": "2026-12-05T23:45:00.000Z",
+      "source": "robinhood-chain"
+     },
+     "to": "outcome:robinhood-chain:0x145ddee0c5a581a960f818a59d9a45d5d6067a5f"
+    }
+   ],
+   "executions": [
+    {
+     "key": "robinhood-chain:0x145ddee0c5a581a960f818a59d9a45d5d6067a5f",
+     "report": {
+      "conversation": {
+       "agent": "0x145ddee0c5a581a960f818a59d9a45d5d6067a5f",
+       "createdAt": "2026-12-07T00:41:35.000Z",
+       "executionStatus": null,
+       "id": "0x145ddee0c5a581a960f818a59d9a45d5d6067a5f",
+       "model": null,
+       "repository": null,
+       "title": "On-chain activity of 0x145d\u20267a5f",
+       "updatedAt": "2026-12-07T00:41:35.000Z"
+      },
+      "fetchedAt": "2026-12-05T23:45:00.000Z",
+      "findings": [],
+      "framework": "onchain",
+      "limitations": [
+       "Read from Robinhood Chain through its public RPC. Transaction status, sender, block and time are verified from receipts; method names are inferred from 4-byte selectors (they can collide) and interpretations are inferred from logs.",
+       "The wallet scan covers blocks 131,822,242\u2013131,882,241 and finds transactions through token transfer logs only. Transactions that moved no token, including most reverted ones, are not visible to it.",
+       "The wallet's nonce shows it has sent 1 transaction in total; 0 of them were observed and reconstructed here. The others are outside the scanned range, moved no token, or were not reconstructed."
+      ],
+      "outcome": {
+       "status": "unknown",
+       "text": "No outcome was recorded."
+      },
+      "rootCause": null,
+      "schema": "solace.agent-investigation.v2",
+      "stats": {
+       "durationMs": null,
+       "events": 1,
+       "failures": 0,
+       "retries": 0,
+       "toolCalls": 0,
+       "unknownEventKinds": []
+      },
+      "summary": "No outcome was recorded. No tool calls were recorded.",
+      "timeline": [
+       {
+        "at": "2026-12-07T00:41:35.000Z",
+        "eventId": "0x6472f35c1842e7a8d63255c8753c9abc2fb62658d22ef81420e56c7d4f6a7438",
+        "id": "0x6472f35c1842e7a8d63255c8753c9abc2fb62658d22ef81420e56c7d4f6a7438",
+        "role": "chain",
+        "seq": 0,
+        "text": "Involved in a transaction sent by 0xbf21dd9037ebfe8b4aff6c84a21ed2196a63a044 (succeeded): Transferred 60,000 STU from 0xbf21\u2026a044 to 0x6cfe\u2026c841.",
+        "type": "message"
+       }
+      ]
+     },
+     "source": "robinhood-chain"
+    }
+   ],
+   "findings": [
+    {
+     "basis": "derived",
+     "confidence": "high",
+     "detail": "The wallet's nonce is 1 (transactions sent, ever), but none of them moved a token within blocks 131822242\u2013131882241. Older activity, and transactions that moved no token (including reverted ones), are not found by the public RPC scan.",
+     "evidence": [
+      "wallet:mainnet:0x145ddee0c5a581a960f818a59d9a45d5d6067a5f"
+     ],
+     "id": "cf-1",
+     "recommendation": "Investigate a specific transaction hash, or enable the optional indexed history provider for full history.",
+     "severity": "low",
+     "title": "Sent transactions of 0x145d\u20267a5f are not visible in the scanned range"
+    }
+   ],
+   "limitations": [],
+   "nodes": [
+    {
+     "attrs": {
+      "address": "0x145ddee0c5a581a960f818a59d9a45d5d6067a5f",
+      "balanceWei": "0",
+      "kind": "contract",
+      "network": "mainnet",
+      "nonce": 1,
+      "scanFromBlock": 131822242,
+      "scanToBlock": 131882241,
+      "transfersInRange": 1
+     },
+     "id": "wallet:mainnet:0x145ddee0c5a581a960f818a59d9a45d5d6067a5f",
+     "kind": "wallet",
+     "label": "0x145d\u20267a5f",
+     "provenance": [
+      {
+       "basis": "verified",
+       "ref": "Robinhood Chain public RPC \u00b7 0x145ddee0c5a581a960f818a59d9a45d5d6067a5f",
+       "retrievedAt": "2026-12-05T23:45:00.000Z",
+       "source": "robinhood-chain"
+      }
+     ]
+    },
+    {
+     "attrs": {
+      "block": 131851000,
+      "from": "0xbf21dd9037ebfe8b4aff6c84a21ed2196a63a044",
+      "hash": "0x6472f35c1842e7a8d63255c8753c9abc2fb62658d22ef81420e56c7d4f6a7438",
+      "interpretation": "Transferred 60,000 STU from 0xbf21\u2026a044 to 0x6cfe\u2026c841",
+      "method": null,
+      "status": "success",
+      "time": "2026-12-07T00:41:35.000Z",
+      "to": "0x33df5b76df24c6b9e4723e736ea46ac1c06938ad"
+     },
+     "id": "transaction:mainnet:0x6472f35c1842e7a8d63255c8753c9abc2fb62658d22ef81420e56c7d4f6a7438",
+     "kind": "transaction",
+     "label": "transaction 0x6472\u20267438",
+     "provenance": [
+      {
+       "basis": "verified",
+       "ref": "Robinhood Chain public RPC \u00b7 eth_getTransactionReceipt 0x6472f35c1842e7a8d63255c8753c9abc2fb62658d22ef81420e56c7d4f6a7438",
+       "retrievedAt": "2026-12-05T23:45:00.000Z",
+       "source": "robinhood-chain"
+      }
+     ]
+    },
+    {
+     "attrs": {
+      "address": "0xbf21dd9037ebfe8b4aff6c84a21ed2196a63a044",
+      "network": "mainnet"
+     },
+     "id": "wallet:mainnet:0xbf21dd9037ebfe8b4aff6c84a21ed2196a63a044",
+     "kind": "wallet",
+     "label": "0xbf21\u2026a044",
+     "provenance": [
+      {
+       "basis": "verified",
+       "ref": "Robinhood Chain public RPC \u00b7 eth_getTransactionReceipt 0x6472f35c1842e7a8d63255c8753c9abc2fb62658d22ef81420e56c7d4f6a7438",
+       "retrievedAt": "2026-12-05T23:45:00.000Z",
+       "source": "robinhood-chain"
+      }
+     ]
+    },
+    {
+     "attrs": {
+      "endedAt": "2026-12-07T00:41:35.000Z",
+      "events": 1,
+      "failures": 0,
+      "framework": "onchain",
+      "startedAt": "2026-12-07T00:41:35.000Z",
+      "status": null,
+      "toolCalls": 0
+     },
+     "id": "execution:robinhood-chain:0x145ddee0c5a581a960f818a59d9a45d5d6067a5f",
+     "kind": "execution",
+     "label": "On-chain activity of 0x145d\u20267a5f",
+     "provenance": [
+      {
+       "basis": "verified",
+       "ref": "Robinhood Chain public RPC \u00b7 wallet 0x145ddee0c5a581a960f818a59d9a45d5d6067a5f",
+       "retrievedAt": "2026-12-05T23:45:00.000Z",
+       "source": "robinhood-chain"
+      }
+     ]
+    },
+    {
+     "attrs": {
+      "status": "unknown"
+     },
+     "id": "outcome:robinhood-chain:0x145ddee0c5a581a960f818a59d9a45d5d6067a5f",
+     "kind": "outcome",
+     "label": "No outcome was recorded.",
+     "provenance": [
+      {
+       "basis": "derived",
+       "ref": "Robinhood Chain public RPC \u00b7 wallet 0x145ddee0c5a581a960f818a59d9a45d5d6067a5f",
+       "retrievedAt": "2026-12-05T23:45:00.000Z",
+       "source": "robinhood-chain"
+      }
+     ]
+    }
+   ],
+   "schema": "solace.agent-case.v1",
+   "sources": [
+    {
+     "connector": "robinhood-chain",
+     "detail": "1 token transfers in blocks 131822242\u2013131882241; 1 transactions reconstructed.",
+     "label": "Wallet scan (the subject)",
+     "records": 1,
+     "retrievedAt": "2026-12-05T23:45:00.000Z",
+     "status": "ok",
+     "target": "0x145ddee0c5a581a960f818a59d9a45d5d6067a5f"
+    },
+    {
+     "connector": "robinhood-chain",
+     "detail": "robinhoodchain.blockscout.com: Explorer API refused the request from this server (HTTP 403, likely bot protection). Fell back to the RPC scan.",
+     "label": "Explorer transaction index (the subject)",
+     "records": 0,
+     "retrievedAt": "2026-12-05T23:45:00.000Z",
+     "status": "error",
+     "target": "0x145ddee0c5a581a960f818a59d9a45d5d6067a5f"
+    },
+    {
+     "connector": "directory",
+     "detail": "No public agent in the directory claims this wallet.",
+     "label": "Public agent directory",
+     "records": 0,
+     "retrievedAt": "2026-12-05T23:45:00.000Z",
+     "status": "empty",
+     "target": "0x145ddee0c5a581a960f818a59d9a45d5d6067a5f"
+    }
+   ],
+   "subject": {
+    "canonical": "0x145ddee0c5a581a960f818a59d9a45d5d6067a5f",
+    "input": "0x145ddee0c5a581a960f818a59d9a45d5d6067a5f",
+    "kind": "evm-address",
+    "label": "Wallet 0x145d\u20267a5f"
+   },
+   "summary": "Solace consulted 3 sources (1 returned evidence) and reconstructed 1 execution record with 0 operations, 0 of which failed."
+  },
+  "0xF965596B6b9e76Ec08c2DD2147AC88f72E9eBA4a": {
+   "createdAt": "2026-12-05T23:45:00.000Z",
+   "edges": [
+    {
+     "from": "agent:directory:nomad-ai",
+     "kind": "controls",
+     "provenance": {
+      "basis": "inferred",
+      "confidence": "medium",
+      "note": "Nomad states that Nomad AI uses this wallet (Rushr wallet (buys and sells on Rushr against ETH)) on https://www.thenomad.website/docs/nomad-ai, read 2026-12-05. Not independently verified.",
+      "ref": "https://www.thenomad.website/docs/nomad-ai",
+      "retrievedAt": "2026-12-05T23:45:00.000Z",
+      "source": "directory"
+     },
+     "to": "wallet:mainnet:0xf965596b6b9e76ec08c2dd2147ac88f72e9eba4a"
+    }
+   ],
+   "executions": [],
+   "findings": [
+    {
+     "basis": "derived",
+     "confidence": "high",
+     "detail": "The wallet's nonce is 8 (transactions sent, ever), but none of them moved a token within blocks 130977513\u2013131037512. Older activity, and transactions that moved no token (including reverted ones), are not found by the public RPC scan.",
+     "evidence": [
+      "wallet:mainnet:0xf965596b6b9e76ec08c2dd2147ac88f72e9eba4a"
+     ],
+     "id": "cf-1",
+     "recommendation": "Investigate a specific transaction hash, or enable the optional indexed history provider for full history.",
+     "severity": "low",
+     "title": "Sent transactions of 0xf965\u2026ba4a are not visible in the scanned range"
+    }
+   ],
+   "limitations": [],
+   "nodes": [
+    {
+     "attrs": {
+      "address": "0xf965596b6b9e76ec08c2dd2147ac88f72e9eba4a",
+      "balanceWei": "4952136828665100",
+      "kind": "eoa",
+      "network": "mainnet",
+      "nonce": 8,
+      "scanFromBlock": 130977513,
+      "scanToBlock": 131037512,
+      "transfersInRange": 0
+     },
+     "id": "wallet:mainnet:0xf965596b6b9e76ec08c2dd2147ac88f72e9eba4a",
+     "kind": "wallet",
+     "label": "0xf965\u2026ba4a",
+     "provenance": [
+      {
+       "basis": "verified",
+       "ref": "Robinhood Chain public RPC \u00b7 0xf965596b6b9e76ec08c2dd2147ac88f72e9eba4a",
+       "retrievedAt": "2026-12-05T23:45:00.000Z",
+       "source": "robinhood-chain"
+      }
+     ]
+    },
+    {
+     "attrs": {
+      "platform": "Nomad",
+      "platformUrl": "https://www.thenomad.website"
+     },
+     "id": "agent:directory:nomad-ai",
+     "kind": "agent",
+     "label": "Nomad AI",
+     "provenance": [
+      {
+       "basis": "inferred",
+       "confidence": "medium",
+       "note": "Nomad's own page.",
+       "ref": "https://www.thenomad.website/docs/nomad-ai",
+       "retrievedAt": "2026-12-05T23:45:00.000Z",
+       "source": "directory"
+      }
+     ]
+    }
+   ],
+   "schema": "solace.agent-case.v1",
+   "sources": [
+    {
+     "connector": "robinhood-chain",
+     "detail": "No token transfers in blocks 130977513\u2013131037512. The nonce shows 8 transactions sent in total.",
+     "label": "Wallet scan (the subject)",
+     "records": 0,
+     "retrievedAt": "2026-12-05T23:45:00.000Z",
+     "status": "empty",
+     "target": "0xf965596b6b9e76ec08c2dd2147ac88f72e9eba4a"
+    },
+    {
+     "connector": "directory",
+     "detail": "Nomad lists this wallet for Nomad AI. Investigate nomad:nomad-ai for everything it publishes.",
+     "label": "Public agent directory",
+     "records": 1,
+     "retrievedAt": "2026-12-05T23:45:00.000Z",
+     "status": "ok",
+     "target": "0xf965596b6b9e76ec08c2dd2147ac88f72e9eba4a"
+    }
+   ],
+   "subject": {
+    "canonical": "0xf965596b6b9e76ec08c2dd2147ac88f72e9eba4a",
+    "input": "0xF965596B6b9e76Ec08c2DD2147AC88f72E9eBA4a",
+    "kind": "evm-address",
+    "label": "Wallet 0xf965\u2026ba4a"
+   },
+   "summary": "Solace consulted 2 sources (1 returned evidence) and reconstructed 0 execution records with 0 operations, 0 of which failed."
+  },
+  "0xc3f45c63e97429bda97daddcc38269a26476a055": {
+   "createdAt": "2026-12-05T23:45:00.000Z",
+   "edges": [
+    {
+     "from": "wallet:mainnet:0xbf21dd9037ebfe8b4aff6c84a21ed2196a63a044",
+     "kind": "sent",
+     "provenance": {
+      "basis": "verified",
+      "ref": "Robinhood Chain public RPC \u00b7 eth_getTransactionReceipt 0xabd636f66c9da000251f257f9c84d350e59c6dd8c8b91a7bd09a9bc2696f00b2",
+      "retrievedAt": "2026-12-05T23:45:00.000Z",
+      "source": "robinhood-chain"
+     },
+     "to": "transaction:mainnet:0xabd636f66c9da000251f257f9c84d350e59c6dd8c8b91a7bd09a9bc2696f00b2"
+    },
+    {
+     "from": "execution:robinhood-chain:0xc3f45c63e97429bda97daddcc38269a26476a055",
+     "kind": "produced",
+     "provenance": {
+      "basis": "derived",
+      "ref": "Robinhood Chain public RPC \u00b7 wallet 0xc3f45c63e97429bda97daddcc38269a26476a055",
+      "retrievedAt": "2026-12-05T23:45:00.000Z",
+      "source": "robinhood-chain"
+     },
+     "to": "outcome:robinhood-chain:0xc3f45c63e97429bda97daddcc38269a26476a055"
+    }
+   ],
+   "executions": [
+    {
+     "key": "robinhood-chain:0xc3f45c63e97429bda97daddcc38269a26476a055",
+     "report": {
+      "conversation": {
+       "agent": "0xc3f45c63e97429bda97daddcc38269a26476a055",
+       "createdAt": "2026-12-07T00:46:15.000Z",
+       "executionStatus": null,
+       "id": "0xc3f45c63e97429bda97daddcc38269a26476a055",
+       "model": null,
+       "repository": null,
+       "title": "On-chain activity of 0xc3f4\u2026a055",
+       "updatedAt": "2026-12-07T00:46:15.000Z"
+      },
+      "fetchedAt": "2026-12-05T23:45:00.000Z",
+      "findings": [],
+      "framework": "onchain",
+      "limitations": [
+       "Read from Robinhood Chain through its public RPC. Transaction status, sender, block and time are verified from receipts; method names are inferred from 4-byte selectors (they can collide) and interpretations are inferred from logs.",
+       "The wallet scan covers blocks 131,822,242\u2013131,882,241 and finds transactions through token transfer logs only. Transactions that moved no token, including most reverted ones, are not visible to it.",
+       "The wallet's nonce shows it has sent 1 transaction in total; 0 of them were observed and reconstructed here. The others are outside the scanned range, moved no token, or were not reconstructed."
+      ],
+      "outcome": {
+       "status": "unknown",
+       "text": "No outcome was recorded."
+      },
+      "rootCause": null,
+      "schema": "solace.agent-investigation.v2",
+      "stats": {
+       "durationMs": null,
+       "events": 1,
+       "failures": 0,
+       "retries": 0,
+       "toolCalls": 0,
+       "unknownEventKinds": []
+      },
+      "summary": "No outcome was recorded. No tool calls were recorded.",
+      "timeline": [
+       {
+        "at": "2026-12-07T00:46:15.000Z",
+        "eventId": "0xabd636f66c9da000251f257f9c84d350e59c6dd8c8b91a7bd09a9bc2696f00b2",
+        "id": "0xabd636f66c9da000251f257f9c84d350e59c6dd8c8b91a7bd09a9bc2696f00b2",
+        "role": "chain",
+        "seq": 0,
+        "text": "Involved in a transaction sent by 0xbf21dd9037ebfe8b4aff6c84a21ed2196a63a044 (succeeded): Transferred 60,000 STU from 0xbf21\u2026a044 to 0xc053\u2026d704.",
+        "type": "message"
+       }
+      ]
+     },
+     "source": "robinhood-chain"
+    }
+   ],
+   "findings": [
+    {
+     "basis": "derived",
+     "confidence": "high",
+     "detail": "The wallet's nonce is 1 (transactions sent, ever), but none of them moved a token within blocks 131822242\u2013131882241. Older activity, and transactions that moved no token (including reverted ones), are not found by the public RPC scan.",
+     "evidence": [
+      "wallet:mainnet:0xc3f45c63e97429bda97daddcc38269a26476a055"
+     ],
+     "id": "cf-1",
+     "recommendation": "Investigate a specific transaction hash, or enable the optional indexed history provider for full history.",
+     "severity": "low",
+     "title": "Sent transactions of 0xc3f4\u2026a055 are not visible in the scanned range"
+    }
+   ],
+   "limitations": [],
+   "nodes": [
+    {
+     "attrs": {
+      "address": "0xc3f45c63e97429bda97daddcc38269a26476a055",
+      "balanceWei": "0",
+      "kind": "contract",
+      "network": "mainnet",
+      "nonce": 1,
+      "scanFromBlock": 131822242,
+      "scanToBlock": 131882241,
+      "transfersInRange": 1
+     },
+     "id": "wallet:mainnet:0xc3f45c63e97429bda97daddcc38269a26476a055",
+     "kind": "wallet",
+     "label": "0xc3f4\u2026a055",
+     "provenance": [
+      {
+       "basis": "verified",
+       "ref": "Robinhood Chain public RPC \u00b7 0xc3f45c63e97429bda97daddcc38269a26476a055",
+       "retrievedAt": "2026-12-05T23:45:00.000Z",
+       "source": "robinhood-chain"
+      }
+     ]
+    },
+    {
+     "attrs": {
+      "block": 131853597,
+      "from": "0xbf21dd9037ebfe8b4aff6c84a21ed2196a63a044",
+      "hash": "0xabd636f66c9da000251f257f9c84d350e59c6dd8c8b91a7bd09a9bc2696f00b2",
+      "interpretation": "Transferred 60,000 STU from 0xbf21\u2026a044 to 0xc053\u2026d704",
+      "method": null,
+      "status": "success",
+      "time": "2026-12-07T00:46:15.000Z",
+      "to": "0x33df5b76df24c6b9e4723e736ea46ac1c06938ad"
+     },
+     "id": "transaction:mainnet:0xabd636f66c9da000251f257f9c84d350e59c6dd8c8b91a7bd09a9bc2696f00b2",
+     "kind": "transaction",
+     "label": "transaction 0xabd6\u202600b2",
+     "provenance": [
+      {
+       "basis": "verified",
+       "ref": "Robinhood Chain public RPC \u00b7 eth_getTransactionReceipt 0xabd636f66c9da000251f257f9c84d350e59c6dd8c8b91a7bd09a9bc2696f00b2",
+       "retrievedAt": "2026-12-05T23:45:00.000Z",
+       "source": "robinhood-chain"
+      }
+     ]
+    },
+    {
+     "attrs": {
+      "address": "0xbf21dd9037ebfe8b4aff6c84a21ed2196a63a044",
+      "network": "mainnet"
+     },
+     "id": "wallet:mainnet:0xbf21dd9037ebfe8b4aff6c84a21ed2196a63a044",
+     "kind": "wallet",
+     "label": "0xbf21\u2026a044",
+     "provenance": [
+      {
+       "basis": "verified",
+       "ref": "Robinhood Chain public RPC \u00b7 eth_getTransactionReceipt 0xabd636f66c9da000251f257f9c84d350e59c6dd8c8b91a7bd09a9bc2696f00b2",
+       "retrievedAt": "2026-12-05T23:45:00.000Z",
+       "source": "robinhood-chain"
+      }
+     ]
+    },
+    {
+     "attrs": {
+      "endedAt": "2026-12-07T00:46:15.000Z",
+      "events": 1,
+      "failures": 0,
+      "framework": "onchain",
+      "startedAt": "2026-12-07T00:46:15.000Z",
+      "status": null,
+      "toolCalls": 0
+     },
+     "id": "execution:robinhood-chain:0xc3f45c63e97429bda97daddcc38269a26476a055",
+     "kind": "execution",
+     "label": "On-chain activity of 0xc3f4\u2026a055",
+     "provenance": [
+      {
+       "basis": "verified",
+       "ref": "Robinhood Chain public RPC \u00b7 wallet 0xc3f45c63e97429bda97daddcc38269a26476a055",
+       "retrievedAt": "2026-12-05T23:45:00.000Z",
+       "source": "robinhood-chain"
+      }
+     ]
+    },
+    {
+     "attrs": {
+      "status": "unknown"
+     },
+     "id": "outcome:robinhood-chain:0xc3f45c63e97429bda97daddcc38269a26476a055",
+     "kind": "outcome",
+     "label": "No outcome was recorded.",
+     "provenance": [
+      {
+       "basis": "derived",
+       "ref": "Robinhood Chain public RPC \u00b7 wallet 0xc3f45c63e97429bda97daddcc38269a26476a055",
+       "retrievedAt": "2026-12-05T23:45:00.000Z",
+       "source": "robinhood-chain"
+      }
+     ]
+    }
+   ],
+   "schema": "solace.agent-case.v1",
+   "sources": [
+    {
+     "connector": "robinhood-chain",
+     "detail": "1 token transfers in blocks 131822242\u2013131882241; 1 transactions reconstructed.",
+     "label": "Wallet scan (the subject)",
+     "records": 1,
+     "retrievedAt": "2026-12-05T23:45:00.000Z",
+     "status": "ok",
+     "target": "0xc3f45c63e97429bda97daddcc38269a26476a055"
+    },
+    {
+     "connector": "robinhood-chain",
+     "detail": "robinhoodchain.blockscout.com: Explorer API refused the request from this server (HTTP 403, likely bot protection). Fell back to the RPC scan.",
+     "label": "Explorer transaction index (the subject)",
+     "records": 0,
+     "retrievedAt": "2026-12-05T23:45:00.000Z",
+     "status": "error",
+     "target": "0xc3f45c63e97429bda97daddcc38269a26476a055"
+    },
+    {
+     "connector": "directory",
+     "detail": "No public agent in the directory claims this wallet.",
+     "label": "Public agent directory",
+     "records": 0,
+     "retrievedAt": "2026-12-05T23:45:00.000Z",
+     "status": "empty",
+     "target": "0xc3f45c63e97429bda97daddcc38269a26476a055"
+    }
+   ],
+   "subject": {
+    "canonical": "0xc3f45c63e97429bda97daddcc38269a26476a055",
+    "input": "0xc3f45c63e97429bda97daddcc38269a26476a055",
+    "kind": "evm-address",
+    "label": "Wallet 0xc3f4\u2026a055"
+   },
+   "summary": "Solace consulted 3 sources (1 returned evidence) and reconstructed 1 execution record with 0 operations, 0 of which failed."
+  },
+  "0xed9997da9bd5d6fe1ce50aa7efc90e6bbb6bc64b": {
+   "createdAt": "2026-12-05T23:45:00.000Z",
+   "edges": [],
+   "executions": [],
+   "findings": [
+    {
+     "basis": "derived",
+     "confidence": "high",
+     "detail": "The wallet's nonce is 350458 (transactions sent, ever), but none of them moved a token within blocks 130977513\u2013131037512. Older activity, and transactions that moved no token (including reverted ones), are not found by the public RPC scan.",
+     "evidence": [
+      "wallet:mainnet:0xed9997da9bd5d6fe1ce50aa7efc90e6bbb6bc64b"
+     ],
+     "id": "cf-1",
+     "recommendation": "Investigate a specific transaction hash, or enable the optional indexed history provider for full history.",
+     "severity": "low",
+     "title": "Sent transactions of 0xed99\u2026c64b are not visible in the scanned range"
+    }
+   ],
+   "limitations": [],
+   "nodes": [
+    {
+     "attrs": {
+      "address": "0xed9997da9bd5d6fe1ce50aa7efc90e6bbb6bc64b",
+      "balanceWei": "49813766361639017",
+      "kind": "eoa",
+      "network": "mainnet",
+      "nonce": 350458,
+      "scanFromBlock": 130977513,
+      "scanToBlock": 131037512,
+      "transfersInRange": 0
+     },
+     "id": "wallet:mainnet:0xed9997da9bd5d6fe1ce50aa7efc90e6bbb6bc64b",
+     "kind": "wallet",
+     "label": "0xed99\u2026c64b",
+     "provenance": [
+      {
+       "basis": "verified",
+       "ref": "Robinhood Chain public RPC \u00b7 0xed9997da9bd5d6fe1ce50aa7efc90e6bbb6bc64b",
+       "retrievedAt": "2026-12-05T23:45:00.000Z",
+       "source": "robinhood-chain"
+      }
+     ]
+    }
+   ],
+   "schema": "solace.agent-case.v1",
+   "sources": [
+    {
+     "connector": "robinhood-chain",
+     "detail": "No token transfers in blocks 130977513\u2013131037512. The nonce shows 350458 transactions sent in total.",
+     "label": "Wallet scan (the subject)",
+     "records": 0,
+     "retrievedAt": "2026-12-05T23:45:00.000Z",
+     "status": "empty",
+     "target": "0xed9997da9bd5d6fe1ce50aa7efc90e6bbb6bc64b"
+    },
+    {
+     "connector": "directory",
+     "detail": "No public agent in the directory claims this wallet.",
+     "label": "Public agent directory",
+     "records": 0,
+     "retrievedAt": "2026-12-05T23:45:00.000Z",
+     "status": "empty",
+     "target": "0xed9997da9bd5d6fe1ce50aa7efc90e6bbb6bc64b"
+    }
+   ],
+   "subject": {
+    "canonical": "0xed9997da9bd5d6fe1ce50aa7efc90e6bbb6bc64b",
+    "input": "0xed9997da9bd5d6fe1ce50aa7efc90e6bbb6bc64b",
+    "kind": "evm-address",
+    "label": "Wallet 0xed99\u2026c64b"
+   },
+   "summary": "Solace consulted 2 sources and retrieved no execution evidence for this subject."
+  },
+  "eip155:4663:0x3f122ea365e4b6b576d859fdf70b17080290bb4f:5": {
+   "createdAt": "2026-12-05T23:45:00.000Z",
+   "edges": [],
+   "executions": [],
+   "findings": [],
+   "limitations": [],
+   "nodes": [],
+   "schema": "solace.agent-case.v1",
+   "sources": [
+    {
+     "connector": "discovery",
+     "detail": "0x3f122ea365e4b6b576d859fdf70b17080290bb4f on chain 4663 is not a known ERC-8004 Identity Registry. Solace reads the official registry only (0x8004a169fb4a3325136eb29fa0ceb6d2e539a432 on this chain).",
+     "label": "Identifier",
+     "records": 0,
+     "retrievedAt": "2026-12-05T23:45:00.000Z",
+     "status": "skipped",
+     "target": "eip155:4663:0x3f122ea365e4b6b576d859fdf70b17080290bb4f:5"
+    }
+   ],
+   "subject": {
+    "canonical": "eip155:4663:0x3f122ea365e4b6b576d859fdf70b17080290bb4f:5",
+    "input": "eip155:4663:0x3f122ea365e4b6b576d859fdf70b17080290bb4f:5",
+    "kind": "unsupported",
+    "label": "eip155:4663:0x3f122ea365e4b6b576d859fdf70b17080290bb4f:5"
+   },
+   "summary": "Solace consulted 1 source and retrieved no execution evidence for this subject."
+  },
+  "erc8004:26287": {
+   "createdAt": "2026-12-05T23:45:00.000Z",
+   "edges": [
+    {
+     "from": "identity:eip155:4663:0x8004a169fb4a3325136eb29fa0ceb6d2e539a432:26287",
+     "kind": "owned-by",
+     "provenance": {
+      "basis": "verified",
+      "ref": "Robinhood Chain public RPC \u00b7 ownerOf/tokenURI(26287) on 0x8004a169fb4a3325136eb29fa0ceb6d2e539a432",
+      "retrievedAt": "2026-12-05T23:45:00.000Z",
+      "source": "erc8004"
+     },
+     "to": "wallet:mainnet:0x60cf07b939abc4844c9b22ea63c6aae426a06de7"
+    },
+    {
+     "from": "wallet:mainnet:0x60cf07b939abc4844c9b22ea63c6aae426a06de7",
+     "kind": "sent",
+     "provenance": {
+      "basis": "verified",
+      "ref": "Robinhood Chain public RPC \u00b7 eth_getTransactionReceipt 0x84e8357f3f770f5919a200b06b1cd5ecccbe76f76eec0b2a8c18be6d299ab035",
+      "retrievedAt": "2026-12-05T23:45:00.000Z",
+      "source": "robinhood-chain"
+     },
+     "to": "transaction:mainnet:0x84e8357f3f770f5919a200b06b1cd5ecccbe76f76eec0b2a8c18be6d299ab035"
+    },
+    {
+     "from": "identity:eip155:4663:0x8004a169fb4a3325136eb29fa0ceb6d2e539a432:26287",
+     "kind": "recorded-in",
+     "provenance": {
+      "basis": "verified",
+      "note": "The identity was registered (minted) in this transaction.",
+      "ref": "Robinhood Chain public RPC \u00b7 eth_getLogs Transfer(tokenId 26287) on 0x8004a169fb4a3325136eb29fa0ceb6d2e539a432",
+      "retrievedAt": "2026-12-05T23:45:00.000Z",
+      "source": "erc8004"
+     },
+     "to": "transaction:mainnet:0x84e8357f3f770f5919a200b06b1cd5ecccbe76f76eec0b2a8c18be6d299ab035"
+    },
+    {
+     "from": "execution:robinhood-chain:identity-26287",
+     "kind": "produced",
+     "provenance": {
+      "basis": "derived",
+      "ref": "Robinhood Chain public RPC \u00b7 registry events",
+      "retrievedAt": "2026-12-05T23:45:00.000Z",
+      "source": "erc8004"
+     },
+     "to": "outcome:robinhood-chain:identity-26287"
+    },
+    {
+     "from": "agent:directory:nomad-ai",
+     "kind": "has-identity",
+     "provenance": {
+      "basis": "inferred",
+      "confidence": "medium",
+      "note": "Nomad states this on https://www.thenomad.website/docs/nomad-ai, read 2026-12-05.",
+      "ref": "https://www.thenomad.website/docs/nomad-ai",
+      "retrievedAt": "2026-12-05T23:45:00.000Z",
+      "source": "directory"
+     },
+     "to": "identity:eip155:4663:0x8004a169fb4a3325136eb29fa0ceb6d2e539a432:26287"
+    }
+   ],
+   "executions": [
+    {
+     "key": "robinhood-chain:identity-26287",
+     "report": {
+      "conversation": {
+       "agent": null,
+       "createdAt": "2026-11-21T22:01:37.000Z",
+       "executionStatus": null,
+       "id": "identity-26287",
+       "model": null,
+       "repository": null,
+       "title": "ERC-8004 #26287: registration and transfers",
+       "updatedAt": "2026-11-21T22:01:37.000Z"
+      },
+      "fetchedAt": "2026-12-05T23:45:00.000Z",
+      "findings": [],
+      "framework": "onchain",
+      "limitations": [
+       "Read from Robinhood Chain through its public RPC. Transaction status, sender, block and time are verified from receipts; method names are inferred from 4-byte selectors (they can collide) and interpretations are inferred from logs.",
+       "These are the identity's own transactions (registration and transfers) from the registry's events, not the agent's work."
+      ],
+      "outcome": {
+       "status": "unknown",
+       "text": "No outcome was recorded."
+      },
+      "rootCause": null,
+      "schema": "solace.agent-investigation.v2",
+      "stats": {
+       "durationMs": 0,
+       "events": 1,
+       "failures": 0,
+       "retries": 0,
+       "toolCalls": 1,
+       "unknownEventKinds": []
+      },
+      "summary": "No outcome was recorded. 1 tool call, 0 failed.",
+      "timeline": [
+       {
+        "actionEventId": "0x84e8357f3f770f5919a200b06b1cd5ecccbe76f76eec0b2a8c18be6d299ab035",
+        "actor": "0x60cf07b939abc4844c9b22ea63c6aae426a06de7",
+        "durationMs": null,
+        "failure": null,
+        "finishedAt": "2026-11-21T22:01:37.000Z",
+        "id": "0x84e8357f3f770f5919a200b06b1cd5ecccbe76f76eec0b2a8c18be6d299ab035",
+        "input": "0x8ea42286 on 0x8004a169fb4a3325136eb29fa0ceb6d2e539a432, nonce 0, value 0 wei",
+        "label": "0x8ea42286 \u2192 0x8004\u2026a432",
+        "output": "Minted NFT #26287 to 0x60cf\u20266de7 (interpretation, high confidence)",
+        "resultEventId": "0x84e8357f3f770f5919a200b06b1cd5ecccbe76f76eec0b2a8c18be6d299ab035",
+        "retryOf": null,
+        "riskFlag": null,
+        "seq": 0,
+        "startedAt": "2026-11-21T22:01:37.000Z",
+        "status": "succeeded",
+        "target": "0x8ea42286 0x8004a169fb4a3325136eb29fa0ceb6d2e539a432",
+        "tool": "transaction",
+        "type": "tool"
+       }
+      ]
+     },
+     "source": "robinhood-chain"
+    }
+   ],
+   "findings": [
+    {
+     "basis": "derived",
+     "confidence": "high",
+     "detail": "The wallet's nonce is 1 (transactions sent, ever), but none of them moved a token within blocks 130977513\u2013131037512. Older activity, and transactions that moved no token (including reverted ones), are not found by the public RPC scan.",
+     "evidence": [
+      "wallet:mainnet:0x60cf07b939abc4844c9b22ea63c6aae426a06de7"
+     ],
+     "id": "cf-1",
+     "recommendation": "Investigate a specific transaction hash, or enable the optional indexed history provider for full history.",
+     "severity": "low",
+     "title": "Sent transactions of 0x60cf\u20266de7 are not visible in the scanned range"
+    }
+   ],
+   "limitations": [
+    "Nomad says this identity is Nomad AI. Investigate nomad:nomad-ai to include its other published wallets and feed."
+   ],
+   "nodes": [
+    {
+     "attrs": {
+      "active": true,
+      "agentId": "26287",
+      "agentWallet": "0x60cf07b939abc4844c9b22ea63c6aae426a06de7",
+      "description": "A local Oak agent wallet.",
+      "network": "mainnet",
+      "owner": "0x60cf07b939abc4844c9b22ea63c6aae426a06de7",
+      "registeredName": "Oak agent",
+      "registrationFile": "data: (inline JSON)",
+      "registry": "0x8004a169fb4a3325136eb29fa0ceb6d2e539a432",
+      "services": null,
+      "tags": "oak.registrar"
+     },
+     "id": "identity:eip155:4663:0x8004a169fb4a3325136eb29fa0ceb6d2e539a432:26287",
+     "kind": "identity",
+     "label": "ERC-8004 #26287 (Oak agent)",
+     "provenance": [
+      {
+       "basis": "verified",
+       "ref": "Robinhood Chain public RPC \u00b7 ownerOf/tokenURI(26287) on 0x8004a169fb4a3325136eb29fa0ceb6d2e539a432",
+       "retrievedAt": "2026-12-05T23:45:00.000Z",
+       "source": "erc8004"
+      }
+     ]
+    },
+    {
+     "attrs": {
+      "address": "0x60cf07b939abc4844c9b22ea63c6aae426a06de7",
+      "balanceWei": "533441607377001",
+      "kind": "eoa",
+      "network": "mainnet",
+      "nonce": 1,
+      "scanFromBlock": 130977513,
+      "scanToBlock": 131037512,
+      "transfersInRange": 0
+     },
+     "id": "wallet:mainnet:0x60cf07b939abc4844c9b22ea63c6aae426a06de7",
+     "kind": "wallet",
+     "label": "0x60cf\u20266de7",
+     "provenance": [
+      {
+       "basis": "verified",
+       "ref": "Robinhood Chain public RPC \u00b7 ownerOf/tokenURI(26287) on 0x8004a169fb4a3325136eb29fa0ceb6d2e539a432",
+       "retrievedAt": "2026-12-05T23:45:00.000Z",
+       "source": "erc8004"
+      },
+      {
+       "basis": "verified",
+       "ref": "Robinhood Chain public RPC \u00b7 eth_getTransactionReceipt 0x84e8357f3f770f5919a200b06b1cd5ecccbe76f76eec0b2a8c18be6d299ab035",
+       "retrievedAt": "2026-12-05T23:45:00.000Z",
+       "source": "robinhood-chain"
+      },
+      {
+       "basis": "verified",
+       "ref": "Robinhood Chain public RPC \u00b7 0x60cf07b939abc4844c9b22ea63c6aae426a06de7",
+       "retrievedAt": "2026-12-05T23:45:00.000Z",
+       "source": "robinhood-chain"
+      }
+     ]
+    },
+    {
+     "attrs": {
+      "block": 120184177,
+      "from": "0x60cf07b939abc4844c9b22ea63c6aae426a06de7",
+      "hash": "0x84e8357f3f770f5919a200b06b1cd5ecccbe76f76eec0b2a8c18be6d299ab035",
+      "interpretation": "Minted NFT #26287 to 0x60cf\u20266de7",
+      "method": null,
+      "status": "success",
+      "time": "2026-11-21T22:01:37.000Z",
+      "to": "0x8004a169fb4a3325136eb29fa0ceb6d2e539a432"
+     },
+     "id": "transaction:mainnet:0x84e8357f3f770f5919a200b06b1cd5ecccbe76f76eec0b2a8c18be6d299ab035",
+     "kind": "transaction",
+     "label": "transaction 0x84e8\u2026b035",
+     "provenance": [
+      {
+       "basis": "verified",
+       "ref": "Robinhood Chain public RPC \u00b7 eth_getTransactionReceipt 0x84e8357f3f770f5919a200b06b1cd5ecccbe76f76eec0b2a8c18be6d299ab035",
+       "retrievedAt": "2026-12-05T23:45:00.000Z",
+       "source": "robinhood-chain"
+      }
+     ]
+    },
+    {
+     "attrs": {
+      "endedAt": "2026-11-21T22:01:37.000Z",
+      "events": 1,
+      "failures": 0,
+      "framework": "onchain",
+      "startedAt": "2026-11-21T22:01:37.000Z",
+      "status": null,
+      "toolCalls": 1
+     },
+     "id": "execution:robinhood-chain:identity-26287",
+     "kind": "execution",
+     "label": "ERC-8004 #26287: registration and transfers",
+     "provenance": [
+      {
+       "basis": "verified",
+       "ref": "Robinhood Chain public RPC \u00b7 registry events",
+       "retrievedAt": "2026-12-05T23:45:00.000Z",
+       "source": "erc8004"
+      }
+     ]
+    },
+    {
+     "attrs": {
+      "status": "unknown"
+     },
+     "id": "outcome:robinhood-chain:identity-26287",
+     "kind": "outcome",
+     "label": "No outcome was recorded.",
+     "provenance": [
+      {
+       "basis": "derived",
+       "ref": "Robinhood Chain public RPC \u00b7 registry events",
+       "retrievedAt": "2026-12-05T23:45:00.000Z",
+       "source": "erc8004"
+      }
+     ]
+    },
+    {
+     "attrs": {
+      "platform": "Nomad"
+     },
+     "id": "agent:directory:nomad-ai",
+     "kind": "agent",
+     "label": "Nomad AI",
+     "provenance": [
+      {
+       "basis": "inferred",
+       "confidence": "medium",
+       "note": "Nomad's own page.",
+       "ref": "https://www.thenomad.website/docs/nomad-ai",
+       "retrievedAt": "2026-12-05T23:45:00.000Z",
+       "source": "directory"
+      }
+     ]
+    }
+   ],
+   "schema": "solace.agent-case.v1",
+   "sources": [
+    {
+     "connector": "erc8004",
+     "detail": "Owned by 0x60cf07b939abc4844c9b22ea63c6aae426a06de7. Registration file names it \"Oak agent\".",
+     "label": "ERC-8004 identity registry",
+     "records": 1,
+     "retrievedAt": "2026-12-05T23:45:00.000Z",
+     "status": "ok",
+     "target": "eip155:4663:0x8004a169fb4a3325136eb29fa0ceb6d2e539a432:26287"
+    },
+    {
+     "connector": "erc8004",
+     "detail": "registered in block 120184177 (to 0x60cf07b939abc4844c9b22ea63c6aae426a06de7)",
+     "label": "Identity history (registry events)",
+     "records": 1,
+     "retrievedAt": "2026-12-05T23:45:00.000Z",
+     "status": "ok",
+     "target": "#26287"
+    },
+    {
+     "connector": "robinhood-chain",
+     "detail": "No token transfers in blocks 130977513\u2013131037512. The nonce shows 1 transactions sent in total.",
+     "label": "Wallet scan (identity owner)",
+     "records": 0,
+     "retrievedAt": "2026-12-05T23:45:00.000Z",
+     "status": "empty",
+     "target": "0x60cf07b939abc4844c9b22ea63c6aae426a06de7"
+    }
+   ],
+   "subject": {
+    "canonical": "eip155:4663:0x8004a169fb4a3325136eb29fa0ceb6d2e539a432:26287",
+    "input": "erc8004:26287",
+    "kind": "erc8004-agent",
+    "label": "ERC-8004 agent #26287"
+   },
+   "summary": "Solace consulted 3 sources (2 returned evidence) and reconstructed 1 execution record with 1 operation, 0 of which failed."
+  },
+  "erc8004:999999999": {
+   "createdAt": "2026-12-05T23:45:00.000Z",
+   "edges": [],
+   "executions": [],
+   "findings": [],
+   "limitations": [],
+   "nodes": [
+    {
+     "attrs": {
+      "agentId": "999999999",
+      "found": false,
+      "network": "mainnet",
+      "registry": "0x8004a169fb4a3325136eb29fa0ceb6d2e539a432"
+     },
+     "id": "identity:eip155:4663:0x8004a169fb4a3325136eb29fa0ceb6d2e539a432:999999999",
+     "kind": "identity",
+     "label": "ERC-8004 #999999999",
+     "provenance": [
+      {
+       "basis": "unavailable",
+       "note": "The registry has no agent #999999999 (ownerOf reverted).",
+       "ref": "eip155:4663:0x8004a169fb4a3325136eb29fa0ceb6d2e539a432:999999999",
+       "retrievedAt": "2026-12-05T23:45:00.000Z",
+       "source": "erc8004"
+      }
+     ]
+    }
+   ],
+   "schema": "solace.agent-case.v1",
+   "sources": [
+    {
+     "connector": "erc8004",
+     "detail": "The registry has no agent #999999999 (ownerOf reverted).",
+     "label": "ERC-8004 identity registry",
+     "records": 0,
+     "retrievedAt": "2026-12-05T23:45:00.000Z",
+     "status": "empty",
+     "target": "eip155:4663:0x8004a169fb4a3325136eb29fa0ceb6d2e539a432:999999999"
+    }
+   ],
+   "subject": {
+    "canonical": "eip155:4663:0x8004a169fb4a3325136eb29fa0ceb6d2e539a432:999999999",
+    "input": "erc8004:999999999",
+    "kind": "erc8004-agent",
+    "label": "ERC-8004 agent #999999999"
+   },
+   "summary": "Solace consulted 1 source and retrieved no execution evidence for this subject."
+  },
+  "nomad:agent:0": {
+   "createdAt": "2026-12-05T23:45:00.000Z",
+   "edges": [],
+   "executions": [],
+   "findings": [],
+   "limitations": [],
+   "nodes": [],
+   "schema": "solace.agent-case.v1",
+   "sources": [
+    {
+     "connector": "workspace",
+     "detail": "This browser has no workspace yet, so there are no runs to look up.",
+     "label": "This workspace",
+     "records": 0,
+     "retrievedAt": "2026-12-05T23:45:00.000Z",
+     "status": "empty",
+     "target": "nomad:agent:0"
+    }
+   ],
+   "subject": {
+    "canonical": "nomad:agent:0",
+    "input": "nomad:agent:0",
+    "kind": "workspace-ref",
+    "label": "nomad:agent:0"
+   },
+   "summary": "Solace consulted 1 source and retrieved no execution evidence for this subject."
+  },
+  "nomad:agent:1": {
+   "createdAt": "2026-12-05T23:45:00.000Z",
+   "edges": [],
+   "executions": [],
+   "findings": [],
+   "limitations": [],
+   "nodes": [],
+   "schema": "solace.agent-case.v1",
+   "sources": [
+    {
+     "connector": "workspace",
+     "detail": "This browser has no workspace yet, so there are no runs to look up.",
+     "label": "This workspace",
+     "records": 0,
+     "retrievedAt": "2026-12-05T23:45:00.000Z",
+     "status": "empty",
+     "target": "nomad:agent:1"
+    }
+   ],
+   "subject": {
+    "canonical": "nomad:agent:1",
+    "input": "nomad:agent:1",
+    "kind": "workspace-ref",
+    "label": "nomad:agent:1"
+   },
+   "summary": "Solace consulted 1 source and retrieved no execution evidence for this subject."
+  },
+  "nomad:agent:14": {
+   "createdAt": "2026-12-05T23:45:00.000Z",
+   "edges": [],
+   "executions": [],
+   "findings": [],
+   "limitations": [],
+   "nodes": [],
+   "schema": "solace.agent-case.v1",
+   "sources": [
+    {
+     "connector": "workspace",
+     "detail": "This browser has no workspace yet, so there are no runs to look up.",
+     "label": "This workspace",
+     "records": 0,
+     "retrievedAt": "2026-12-05T23:45:00.000Z",
+     "status": "empty",
+     "target": "nomad:agent:14"
+    }
+   ],
+   "subject": {
+    "canonical": "nomad:agent:14",
+    "input": "nomad:agent:14",
+    "kind": "workspace-ref",
+    "label": "nomad:agent:14"
+   },
+   "summary": "Solace consulted 1 source and retrieved no execution evidence for this subject."
+  },
+  "nomad:agent:5": {
+   "createdAt": "2026-12-05T23:45:00.000Z",
+   "edges": [],
+   "executions": [],
+   "findings": [],
+   "limitations": [],
+   "nodes": [],
+   "schema": "solace.agent-case.v1",
+   "sources": [
+    {
+     "connector": "workspace",
+     "detail": "This browser has no workspace yet, so there are no runs to look up.",
+     "label": "This workspace",
+     "records": 0,
+     "retrievedAt": "2026-12-05T23:45:00.000Z",
+     "status": "empty",
+     "target": "nomad:agent:5"
+    }
+   ],
+   "subject": {
+    "canonical": "nomad:agent:5",
+    "input": "nomad:agent:5",
+    "kind": "workspace-ref",
+    "label": "nomad:agent:5"
+   },
+   "summary": "Solace consulted 1 source and retrieved no execution evidence for this subject."
+  },
+  "nomad:agent:999": {
+   "createdAt": "2026-12-05T23:45:00.000Z",
+   "edges": [],
+   "executions": [],
+   "findings": [],
+   "limitations": [],
+   "nodes": [],
+   "schema": "solace.agent-case.v1",
+   "sources": [
+    {
+     "connector": "workspace",
+     "detail": "This browser has no workspace yet, so there are no runs to look up.",
+     "label": "This workspace",
+     "records": 0,
+     "retrievedAt": "2026-12-05T23:45:00.000Z",
+     "status": "empty",
+     "target": "nomad:agent:999"
+    }
+   ],
+   "subject": {
+    "canonical": "nomad:agent:999",
+    "input": "nomad:agent:999",
+    "kind": "workspace-ref",
+    "label": "nomad:agent:999"
+   },
+   "summary": "Solace consulted 1 source and retrieved no execution evidence for this subject."
+  },
+  "nomad:nomad-ai": {
+   "createdAt": "2026-12-05T23:45:00.000Z",
+   "edges": [
+    {
+     "from": "agent:directory:nomad-ai",
+     "kind": "controls",
+     "provenance": {
+      "basis": "inferred",
+      "confidence": "medium",
+      "note": "Nomad states this on https://www.thenomad.website/docs/nomad-ai (read 2026-12-05). Not independently verified.",
+      "ref": "https://www.thenomad.website/docs/nomad-ai",
+      "retrievedAt": "2026-12-05T23:45:00.000Z",
+      "source": "directory"
+     },
+     "to": "wallet:mainnet:0x60cf07b939abc4844c9b22ea63c6aae426a06de7"
+    },
+    {
+     "from": "agent:directory:nomad-ai",
+     "kind": "controls",
+     "provenance": {
+      "basis": "inferred",
+      "confidence": "medium",
+      "note": "Nomad states this on https://www.thenomad.website/docs/nomad-ai (read 2026-12-05). Not independently verified.",
+      "ref": "https://www.thenomad.website/docs/nomad-ai",
+      "retrievedAt": "2026-12-05T23:45:00.000Z",
+      "source": "directory"
+     },
+     "to": "wallet:mainnet:0xf965596b6b9e76ec08c2dd2147ac88f72e9eba4a"
+    },
+    {
+     "from": "identity:eip155:4663:0x8004a169fb4a3325136eb29fa0ceb6d2e539a432:26287",
+     "kind": "owned-by",
+     "provenance": {
+      "basis": "verified",
+      "ref": "Robinhood Chain public RPC \u00b7 ownerOf/tokenURI(26287) on 0x8004a169fb4a3325136eb29fa0ceb6d2e539a432",
+      "retrievedAt": "2026-12-05T23:45:00.000Z",
+      "source": "erc8004"
+     },
+     "to": "wallet:mainnet:0x60cf07b939abc4844c9b22ea63c6aae426a06de7"
+    },
+    {
+     "from": "wallet:mainnet:0x60cf07b939abc4844c9b22ea63c6aae426a06de7",
+     "kind": "sent",
+     "provenance": {
+      "basis": "verified",
+      "ref": "Robinhood Chain public RPC \u00b7 eth_getTransactionReceipt 0x84e8357f3f770f5919a200b06b1cd5ecccbe76f76eec0b2a8c18be6d299ab035",
+      "retrievedAt": "2026-12-05T23:45:00.000Z",
+      "source": "robinhood-chain"
+     },
+     "to": "transaction:mainnet:0x84e8357f3f770f5919a200b06b1cd5ecccbe76f76eec0b2a8c18be6d299ab035"
+    },
+    {
+     "from": "identity:eip155:4663:0x8004a169fb4a3325136eb29fa0ceb6d2e539a432:26287",
+     "kind": "recorded-in",
+     "provenance": {
+      "basis": "verified",
+      "note": "The identity was registered (minted) in this transaction.",
+      "ref": "Robinhood Chain public RPC \u00b7 eth_getLogs Transfer(tokenId 26287) on 0x8004a169fb4a3325136eb29fa0ceb6d2e539a432",
+      "retrievedAt": "2026-12-05T23:45:00.000Z",
+      "source": "erc8004"
+     },
+     "to": "transaction:mainnet:0x84e8357f3f770f5919a200b06b1cd5ecccbe76f76eec0b2a8c18be6d299ab035"
+    },
+    {
+     "from": "execution:robinhood-chain:identity-26287",
+     "kind": "produced",
+     "provenance": {
+      "basis": "derived",
+      "ref": "Robinhood Chain public RPC \u00b7 registry events",
+      "retrievedAt": "2026-12-05T23:45:00.000Z",
+      "source": "erc8004"
+     },
+     "to": "outcome:robinhood-chain:identity-26287"
+    },
+    {
+     "from": "agent:directory:nomad-ai",
+     "kind": "has-identity",
+     "provenance": {
+      "basis": "inferred",
+      "confidence": "medium",
+      "note": "Nomad states this on https://www.thenomad.website/docs/nomad-ai (read 2026-12-05).",
+      "ref": "https://www.thenomad.website/docs/nomad-ai",
+      "retrievedAt": "2026-12-05T23:45:00.000Z",
+      "source": "directory"
+     },
+     "to": "identity:eip155:4663:0x8004a169fb4a3325136eb29fa0ceb6d2e539a432:26287"
+    },
+    {
+     "from": "agent:directory:nomad-ai",
+     "kind": "publishes",
+     "provenance": {
+      "basis": "inferred",
+      "confidence": "medium",
+      "note": "Linked on https://www.thenomad.website/docs/nomad-ai.",
+      "ref": "https://www.thenomad.website/docs/nomad-ai",
+      "retrievedAt": "2026-12-05T23:45:00.000Z",
+      "source": "directory"
+     },
+     "to": "feed:https://raw.githubusercontent.com/kadiri-seer/nomad-ai-feed/main/moves.json"
+    },
+    {
+     "from": "execution:public-feed:https://raw.githubusercontent.com/kadiri-seer/nomad-ai-feed/main/moves.json",
+     "kind": "produced",
+     "provenance": {
+      "basis": "derived",
+      "note": "Verified that the feed says this; what it says is the agent's own account.",
+      "ref": "https://raw.githubusercontent.com/kadiri-seer/nomad-ai-feed/main/moves.json",
+      "retrievedAt": "2026-12-05T23:45:00.000Z",
+      "source": "public-feed"
+     },
+     "to": "outcome:public-feed:https://raw.githubusercontent.com/kadiri-seer/nomad-ai-feed/main/moves.json"
+    },
+    {
+     "from": "agent:directory:nomad-ai",
+     "kind": "ran",
+     "provenance": {
+      "basis": "verified",
+      "note": "Verified that the feed says this; what it says is the agent's own account.",
+      "ref": "https://raw.githubusercontent.com/kadiri-seer/nomad-ai-feed/main/moves.json",
+      "retrievedAt": "2026-12-05T23:45:00.000Z",
+      "source": "public-feed"
+     },
+     "to": "execution:public-feed:https://raw.githubusercontent.com/kadiri-seer/nomad-ai-feed/main/moves.json"
+    }
+   ],
+   "executions": [
+    {
+     "key": "robinhood-chain:identity-26287",
+     "report": {
+      "conversation": {
+       "agent": null,
+       "createdAt": "2026-11-21T22:01:37.000Z",
+       "executionStatus": null,
+       "id": "identity-26287",
+       "model": null,
+       "repository": null,
+       "title": "ERC-8004 #26287: registration and transfers",
+       "updatedAt": "2026-11-21T22:01:37.000Z"
+      },
+      "fetchedAt": "2026-12-05T23:45:00.000Z",
+      "findings": [],
+      "framework": "onchain",
+      "limitations": [
+       "Read from Robinhood Chain through its public RPC. Transaction status, sender, block and time are verified from receipts; method names are inferred from 4-byte selectors (they can collide) and interpretations are inferred from logs.",
+       "These are the identity's own transactions (registration and transfers) from the registry's events, not the agent's work."
+      ],
+      "outcome": {
+       "status": "unknown",
+       "text": "No outcome was recorded."
+      },
+      "rootCause": null,
+      "schema": "solace.agent-investigation.v2",
+      "stats": {
+       "durationMs": 0,
+       "events": 1,
+       "failures": 0,
+       "retries": 0,
+       "toolCalls": 1,
+       "unknownEventKinds": []
+      },
+      "summary": "No outcome was recorded. 1 tool call, 0 failed.",
+      "timeline": [
+       {
+        "actionEventId": "0x84e8357f3f770f5919a200b06b1cd5ecccbe76f76eec0b2a8c18be6d299ab035",
+        "actor": "0x60cf07b939abc4844c9b22ea63c6aae426a06de7",
+        "durationMs": null,
+        "failure": null,
+        "finishedAt": "2026-11-21T22:01:37.000Z",
+        "id": "0x84e8357f3f770f5919a200b06b1cd5ecccbe76f76eec0b2a8c18be6d299ab035",
+        "input": "0x8ea42286 on 0x8004a169fb4a3325136eb29fa0ceb6d2e539a432, nonce 0, value 0 wei",
+        "label": "0x8ea42286 \u2192 0x8004\u2026a432",
+        "output": "Minted NFT #26287 to 0x60cf\u20266de7 (interpretation, high confidence)",
+        "resultEventId": "0x84e8357f3f770f5919a200b06b1cd5ecccbe76f76eec0b2a8c18be6d299ab035",
+        "retryOf": null,
+        "riskFlag": null,
+        "seq": 0,
+        "startedAt": "2026-11-21T22:01:37.000Z",
+        "status": "succeeded",
+        "target": "0x8ea42286 0x8004a169fb4a3325136eb29fa0ceb6d2e539a432",
+        "tool": "transaction",
+        "type": "tool"
+       }
+      ]
+     },
+     "source": "robinhood-chain"
+    },
+    {
+     "key": "public-feed:https://raw.githubusercontent.com/kadiri-seer/nomad-ai-feed/main/moves.json",
+     "report": {
+      "conversation": {
+       "agent": "Nomad AI",
+       "createdAt": null,
+       "executionStatus": null,
+       "id": "https://raw.githubusercontent.com/kadiri-seer/nomad-ai-feed/main/moves.json",
+       "model": null,
+       "repository": null,
+       "title": "Nomad AI: latest published run",
+       "updatedAt": null
+      },
+      "fetchedAt": "2026-12-05T23:48:23.261Z",
+      "findings": [],
+      "framework": "public-feed",
+      "limitations": [
+       "These lines are the agent's own account of its latest run, as published in its feed. Solace verified that the feed says this, not that it happened.",
+       "The feed has no timestamps and holds only the latest run, so these lines cannot be matched to specific transactions.",
+       "The lines are plain text: no tool calls, statuses or errors are recorded as fields, so no failure findings are derived from them."
+      ],
+      "outcome": {
+       "status": "unknown",
+       "text": "No outcome was recorded."
+      },
+      "rootCause": null,
+      "schema": "solace.agent-investigation.v2",
+      "stats": {
+       "durationMs": null,
+       "events": 4,
+       "failures": 0,
+       "retries": 0,
+       "toolCalls": 0,
+       "unknownEventKinds": []
+      },
+      "summary": "No outcome was recorded. No tool calls were recorded.",
+      "timeline": [
+       {
+        "at": null,
+        "eventId": "line-1",
+        "id": "line-1",
+        "role": "agent (self-reported)",
+        "seq": 0,
+        "text": "Checked wallets, market, Rushr scan, leaderboard and callouts.",
+        "type": "message"
+       },
+       {
+        "at": null,
+        "eventId": "line-2",
+        "id": "line-2",
+        "role": "agent (self-reported)",
+        "seq": 1,
+        "text": "VYTH (low risk) failed Rushr's quote: 300 bps pool tax is over the 200 limit.",
+        "type": "message"
+       },
+       {
+        "at": null,
+        "eventId": "line-3",
+        "id": "line-3",
+        "role": "agent (self-reported)",
+        "seq": 2,
+        "text": "Checked MRV and VYTH with OddsEngine: no warning. Checked by OddsEngine.",
+        "type": "message"
+       },
+       {
+        "at": null,
+        "eventId": "line-4",
+        "id": "line-4",
+        "role": "agent (self-reported)",
+        "seq": 3,
+        "text": "Asked Idlex about MRV; the job stayed queued, no answer. Second opinion run on Idlex.",
+        "type": "message"
+       }
+      ]
+     },
+     "source": "public-feed"
+    }
+   ],
+   "findings": [
+    {
+     "basis": "derived",
+     "confidence": "high",
+     "detail": "Nomad says Nomad AI is ERC-8004 agent #26287 and uses wallet 0x60cf07b939abc4844c9b22ea63c6aae426a06de7. The registry confirms #26287 is owned by 0x60cf07b939abc4844c9b22ea63c6aae426a06de7. This shows the two claims are consistent; it does not prove who operates the wallet.",
+     "evidence": [
+      "identity:eip155:4663:0x8004a169fb4a3325136eb29fa0ceb6d2e539a432:26287",
+      "wallet:mainnet:0x60cf07b939abc4844c9b22ea63c6aae426a06de7",
+      "https://www.thenomad.website/docs/nomad-ai"
+     ],
+     "id": "cf-1",
+     "recommendation": null,
+     "severity": "low",
+     "title": "The claimed identity and the claimed wallet agree on-chain"
+    },
+    {
+     "basis": "derived",
+     "confidence": "high",
+     "detail": "The wallet's nonce is 1 (transactions sent, ever), but none of them moved a token within blocks 130977513\u2013131037512. Older activity, and transactions that moved no token (including reverted ones), are not found by the public RPC scan.",
+     "evidence": [
+      "wallet:mainnet:0x60cf07b939abc4844c9b22ea63c6aae426a06de7"
+     ],
+     "id": "cf-2",
+     "recommendation": "Investigate a specific transaction hash, or enable the optional indexed history provider for full history.",
+     "severity": "low",
+     "title": "Sent transactions of 0x60cf\u20266de7 are not visible in the scanned range"
+    },
+    {
+     "basis": "derived",
+     "confidence": "high",
+     "detail": "The wallet's nonce is 8 (transactions sent, ever), but none of them moved a token within blocks 130977513\u2013131037512. Older activity, and transactions that moved no token (including reverted ones), are not found by the public RPC scan.",
+     "evidence": [
+      "wallet:mainnet:0xf965596b6b9e76ec08c2dd2147ac88f72e9eba4a"
+     ],
+     "id": "cf-3",
+     "recommendation": "Investigate a specific transaction hash, or enable the optional indexed history provider for full history.",
+     "severity": "low",
+     "title": "Sent transactions of 0xf965\u2026ba4a are not visible in the scanned range"
+    }
+   ],
+   "limitations": [
+    "Rushr profile (nomad_ai) (https://rushr.trade/nomad_ai) is listed by Nomad but Solace does not read that platform yet.",
+    "The identity's registration file names the agent \"Oak agent\", while Nomad calls it \"Nomad AI\". Solace does not use names to decide identity; the link rests on the cited claim and on-chain ownership."
+   ],
+   "nodes": [
+    {
+     "attrs": {
+      "description": "An autonomous trading agent that Nomad publishes as a demonstration. Its documentation says it trades small, capped amounts from public wallets on Robinhood Chain and publishes a few lines after each run.",
+      "platform": "Nomad",
+      "platformUrl": "https://www.thenomad.website"
+     },
+     "id": "agent:directory:nomad-ai",
+     "kind": "agent",
+     "label": "Nomad AI",
+     "provenance": [
+      {
+       "basis": "inferred",
+       "confidence": "medium",
+       "note": "As described by Nomad's own public page.",
+       "ref": "https://www.thenomad.website/docs/nomad-ai",
+       "retrievedAt": "2026-12-05T23:45:00.000Z",
+       "source": "directory"
+      }
+     ]
+    },
+    {
+     "attrs": {
+      "address": "0x60cf07b939abc4844c9b22ea63c6aae426a06de7",
+      "balanceWei": "533441607377001",
+      "kind": "eoa",
+      "network": "mainnet",
+      "nonce": 1,
+      "scanFromBlock": 130977513,
+      "scanToBlock": 131037512,
+      "transfersInRange": 0
+     },
+     "id": "wallet:mainnet:0x60cf07b939abc4844c9b22ea63c6aae426a06de7",
+     "kind": "wallet",
+     "label": "0x60cf\u20266de7 \u00b7 Oak wallet (swaps against USDG through Oak)",
+     "provenance": [
+      {
+       "basis": "inferred",
+       "confidence": "medium",
+       "note": "Nomad states this on https://www.thenomad.website/docs/nomad-ai (read 2026-12-05). Not independently verified.",
+       "ref": "https://www.thenomad.website/docs/nomad-ai",
+       "retrievedAt": "2026-12-05T23:45:00.000Z",
+       "source": "directory"
+      },
+      {
+       "basis": "verified",
+       "ref": "Robinhood Chain public RPC \u00b7 ownerOf/tokenURI(26287) on 0x8004a169fb4a3325136eb29fa0ceb6d2e539a432",
+       "retrievedAt": "2026-12-05T23:45:00.000Z",
+       "source": "erc8004"
+      },
+      {
+       "basis": "verified",
+       "ref": "Robinhood Chain public RPC \u00b7 eth_getTransactionReceipt 0x84e8357f3f770f5919a200b06b1cd5ecccbe76f76eec0b2a8c18be6d299ab035",
+       "retrievedAt": "2026-12-05T23:45:00.000Z",
+       "source": "robinhood-chain"
+      },
+      {
+       "basis": "verified",
+       "ref": "Robinhood Chain public RPC \u00b7 0x60cf07b939abc4844c9b22ea63c6aae426a06de7",
+       "retrievedAt": "2026-12-05T23:45:00.000Z",
+       "source": "robinhood-chain"
+      }
+     ]
+    },
+    {
+     "attrs": {
+      "address": "0xf965596b6b9e76ec08c2dd2147ac88f72e9eba4a",
+      "balanceWei": "4952136828665100",
+      "kind": "eoa",
+      "network": "mainnet",
+      "nonce": 8,
+      "scanFromBlock": 130977513,
+      "scanToBlock": 131037512,
+      "transfersInRange": 0
+     },
+     "id": "wallet:mainnet:0xf965596b6b9e76ec08c2dd2147ac88f72e9eba4a",
+     "kind": "wallet",
+     "label": "0xf965\u2026ba4a \u00b7 Rushr wallet (buys and sells on Rushr against ETH)",
+     "provenance": [
+      {
+       "basis": "inferred",
+       "confidence": "medium",
+       "note": "Nomad states this on https://www.thenomad.website/docs/nomad-ai (read 2026-12-05). Not independently verified.",
+       "ref": "https://www.thenomad.website/docs/nomad-ai",
+       "retrievedAt": "2026-12-05T23:45:00.000Z",
+       "source": "directory"
+      },
+      {
+       "basis": "verified",
+       "ref": "Robinhood Chain public RPC \u00b7 0xf965596b6b9e76ec08c2dd2147ac88f72e9eba4a",
+       "retrievedAt": "2026-12-05T23:45:00.000Z",
+       "source": "robinhood-chain"
+      }
+     ]
+    },
+    {
+     "attrs": {
+      "active": true,
+      "agentId": "26287",
+      "agentWallet": "0x60cf07b939abc4844c9b22ea63c6aae426a06de7",
+      "description": "A local Oak agent wallet.",
+      "network": "mainnet",
+      "owner": "0x60cf07b939abc4844c9b22ea63c6aae426a06de7",
+      "registeredName": "Oak agent",
+      "registrationFile": "data: (inline JSON)",
+      "registry": "0x8004a169fb4a3325136eb29fa0ceb6d2e539a432",
+      "services": null,
+      "tags": "oak.registrar"
+     },
+     "id": "identity:eip155:4663:0x8004a169fb4a3325136eb29fa0ceb6d2e539a432:26287",
+     "kind": "identity",
+     "label": "ERC-8004 #26287 (Oak agent)",
+     "provenance": [
+      {
+       "basis": "verified",
+       "ref": "Robinhood Chain public RPC \u00b7 ownerOf/tokenURI(26287) on 0x8004a169fb4a3325136eb29fa0ceb6d2e539a432",
+       "retrievedAt": "2026-12-05T23:45:00.000Z",
+       "source": "erc8004"
+      }
+     ]
+    },
+    {
+     "attrs": {
+      "block": 120184177,
+      "from": "0x60cf07b939abc4844c9b22ea63c6aae426a06de7",
+      "hash": "0x84e8357f3f770f5919a200b06b1cd5ecccbe76f76eec0b2a8c18be6d299ab035",
+      "interpretation": "Minted NFT #26287 to 0x60cf\u20266de7",
+      "method": null,
+      "status": "success",
+      "time": "2026-11-21T22:01:37.000Z",
+      "to": "0x8004a169fb4a3325136eb29fa0ceb6d2e539a432"
+     },
+     "id": "transaction:mainnet:0x84e8357f3f770f5919a200b06b1cd5ecccbe76f76eec0b2a8c18be6d299ab035",
+     "kind": "transaction",
+     "label": "transaction 0x84e8\u2026b035",
+     "provenance": [
+      {
+       "basis": "verified",
+       "ref": "Robinhood Chain public RPC \u00b7 eth_getTransactionReceipt 0x84e8357f3f770f5919a200b06b1cd5ecccbe76f76eec0b2a8c18be6d299ab035",
+       "retrievedAt": "2026-12-05T23:45:00.000Z",
+       "source": "robinhood-chain"
+      }
+     ]
+    },
+    {
+     "attrs": {
+      "endedAt": "2026-11-21T22:01:37.000Z",
+      "events": 1,
+      "failures": 0,
+      "framework": "onchain",
+      "startedAt": "2026-11-21T22:01:37.000Z",
+      "status": null,
+      "toolCalls": 1
+     },
+     "id": "execution:robinhood-chain:identity-26287",
+     "kind": "execution",
+     "label": "ERC-8004 #26287: registration and transfers",
+     "provenance": [
+      {
+       "basis": "verified",
+       "ref": "Robinhood Chain public RPC \u00b7 registry events",
+       "retrievedAt": "2026-12-05T23:45:00.000Z",
+       "source": "erc8004"
+      }
+     ]
+    },
+    {
+     "attrs": {
+      "status": "unknown"
+     },
+     "id": "outcome:robinhood-chain:identity-26287",
+     "kind": "outcome",
+     "label": "No outcome was recorded.",
+     "provenance": [
+      {
+       "basis": "derived",
+       "ref": "Robinhood Chain public RPC \u00b7 registry events",
+       "retrievedAt": "2026-12-05T23:45:00.000Z",
+       "source": "erc8004"
+      }
+     ]
+    },
+    {
+     "attrs": {
+      "url": "https://raw.githubusercontent.com/kadiri-seer/nomad-ai-feed/main/moves.json"
+     },
+     "id": "feed:https://raw.githubusercontent.com/kadiri-seer/nomad-ai-feed/main/moves.json",
+     "kind": "feed",
+     "label": "Moves feed: the lines it publishes after each run",
+     "provenance": [
+      {
+       "basis": "inferred",
+       "confidence": "medium",
+       "note": "Nomad links this feed on https://www.thenomad.website/docs/nomad-ai.",
+       "ref": "https://www.thenomad.website/docs/nomad-ai",
+       "retrievedAt": "2026-12-05T23:45:00.000Z",
+       "source": "directory"
+      }
+     ]
+    },
+    {
+     "attrs": {
+      "endedAt": null,
+      "events": 4,
+      "failures": 0,
+      "framework": "public-feed",
+      "startedAt": null,
+      "status": null,
+      "toolCalls": 0
+     },
+     "id": "execution:public-feed:https://raw.githubusercontent.com/kadiri-seer/nomad-ai-feed/main/moves.json",
+     "kind": "execution",
+     "label": "Nomad AI: latest published run",
+     "provenance": [
+      {
+       "basis": "verified",
+       "note": "Verified that the feed says this; what it says is the agent's own account.",
+       "ref": "https://raw.githubusercontent.com/kadiri-seer/nomad-ai-feed/main/moves.json",
+       "retrievedAt": "2026-12-05T23:45:00.000Z",
+       "source": "public-feed"
+      }
+     ]
+    },
+    {
+     "attrs": {
+      "status": "unknown"
+     },
+     "id": "outcome:public-feed:https://raw.githubusercontent.com/kadiri-seer/nomad-ai-feed/main/moves.json",
+     "kind": "outcome",
+     "label": "No outcome was recorded.",
+     "provenance": [
+      {
+       "basis": "derived",
+       "note": "Verified that the feed says this; what it says is the agent's own account.",
+       "ref": "https://raw.githubusercontent.com/kadiri-seer/nomad-ai-feed/main/moves.json",
+       "retrievedAt": "2026-12-05T23:45:00.000Z",
+       "source": "public-feed"
+      }
+     ]
+    }
+   ],
+   "schema": "solace.agent-case.v1",
+   "sources": [
+    {
+     "connector": "directory",
+     "detail": "5 links published by Nomad, each cited.",
+     "label": "Public agent directory",
+     "records": 5,
+     "retrievedAt": "2026-12-05T23:45:00.000Z",
+     "status": "ok",
+     "target": "nomad:nomad-ai"
+    },
+    {
+     "connector": "erc8004",
+     "detail": "Owned by 0x60cf07b939abc4844c9b22ea63c6aae426a06de7. Registration file names it \"Oak agent\".",
+     "label": "ERC-8004 identity registry",
+     "records": 1,
+     "retrievedAt": "2026-12-05T23:45:00.000Z",
+     "status": "ok",
+     "target": "eip155:4663:0x8004a169fb4a3325136eb29fa0ceb6d2e539a432:26287"
+    },
+    {
+     "connector": "erc8004",
+     "detail": "registered in block 120184177 (to 0x60cf07b939abc4844c9b22ea63c6aae426a06de7)",
+     "label": "Identity history (registry events)",
+     "records": 1,
+     "retrievedAt": "2026-12-05T23:45:00.000Z",
+     "status": "ok",
+     "target": "#26287"
+    },
+    {
+     "connector": "robinhood-chain",
+     "detail": "No token transfers in blocks 130977513\u2013131037512. The nonce shows 1 transactions sent in total.",
+     "label": "Wallet scan (claimed by Nomad)",
+     "records": 0,
+     "retrievedAt": "2026-12-05T23:45:00.000Z",
+     "status": "empty",
+     "target": "0x60cf07b939abc4844c9b22ea63c6aae426a06de7"
+    },
+    {
+     "connector": "robinhood-chain",
+     "detail": "No token transfers in blocks 130977513\u2013131037512. The nonce shows 8 transactions sent in total.",
+     "label": "Wallet scan (claimed by Nomad)",
+     "records": 0,
+     "retrievedAt": "2026-12-05T23:45:00.000Z",
+     "status": "empty",
+     "target": "0xf965596b6b9e76ec08c2dd2147ac88f72e9eba4a"
+    },
+    {
+     "connector": "public-feed",
+     "detail": "4 lines (self-reported by the agent).",
+     "label": "Moves feed: the lines it publishes after each run",
+     "records": 4,
+     "retrievedAt": "2026-12-05T23:45:00.000Z",
+     "status": "ok",
+     "target": "https://raw.githubusercontent.com/kadiri-seer/nomad-ai-feed/main/moves.json"
+    }
+   ],
+   "subject": {
+    "canonical": "nomad:nomad-ai",
+    "input": "nomad:nomad-ai",
+    "kind": "directory",
+    "label": "Nomad AI (Nomad)"
+   },
+   "summary": "Solace consulted 6 sources (4 returned evidence) and reconstructed 2 execution records with 1 operation, 0 of which failed."
+  }
+ }
+}

@@ -10,7 +10,7 @@ import { cx } from "@/components/ui/cx";
 import { currentWorkspace } from "@/lib/workspace/identity";
 import { getCase } from "@/lib/discovery/cases";
 import { FREE_CASE_RETENTION_HOURS } from "@/lib/discovery/caseRetention";
-import { CONNECTORS } from "@/lib/discovery/connectors";
+import { listConnectors } from "@/lib/discovery/connectors";
 import type { Basis, CaseEdge, CaseNode, NodeKind, SourceStatus } from "@/lib/discovery/model";
 
 export const metadata: Metadata = { title: "Agent investigation" };
@@ -38,7 +38,7 @@ function BasisTag({ basis }: { basis: Basis }) {
   return <span title={b.help} data-basis={basis} className={cx("rounded px-1.5 py-0.5 text-[11.5px] font-medium", b.cls)}>{b.label}</span>;
 }
 
-const connectorName = (id: string) => CONNECTORS.find((c) => c.id === id)?.name ?? id;
+const connectorName = (id: string) => listConnectors().find((c) => c.id === id)?.name ?? id;
 const isUrl = (s: string) => /^https:\/\//.test(s);
 
 function Attrs({ n }: { n: CaseNode }) {

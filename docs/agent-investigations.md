@@ -231,6 +231,13 @@ SDK, CLI, tools, hooks and instrumentation are the real ones.
 Nomad's paymaster pays. Solace reads Nomad's public chain records only: no Nomad account, no API key, no
 private data. Source: the verified NomadAgents contract and Nomad's public repository (read, not run).
 
+**Feature flag.** The connector is off unless `SOLACE_NOMAD_ENABLED=1`. Off, Solace behaves as it did
+before the connector existed: `nomad:agent:<id>` and the NomadAgents CAIP form are not recognised (they are
+treated as workspace references and the ERC-8004 registry check, as before), wallet investigations make no
+Nomad lookups, and neither Nomad connector row nor the `nomad:agent:5` example is listed on
+`/app/investigate` or in `/api/v1/discover`. The flag is read per request (`src/lib/discovery/nomadFlag.ts`).
+The directory entry for Nomad AI (`nomad:nomad-ai`) predates the connector and is unaffected.
+
 | Contract | Address (Robinhood Chain mainnet) |
 | --- | --- |
 | NomadAgents (ERC-721 "Nomad Agents") | `0x3f122ea365e4b6b576d859fdf70b17080290bb4f`, from block 121,600,350 |
