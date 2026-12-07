@@ -10,7 +10,9 @@ import type { AgentCase } from "./model";
  * investigation logic is tested on real evidence, deterministically and offline.
  */
 const { investigateIdentifier, investigateFile } = await import("./investigate");
-const rec = JSON.parse(readFileSync(join(__dirname, "__fixtures__", "live-recording.json"), "utf8")) as { calls: Record<string, { ok?: unknown; error?: { name: string; code: string | null; message: string } }> };
+type Recording = { calls: Record<string, { ok?: unknown; error?: { name: string; code: string | null; message: string } }> };
+const load = (f: string) => JSON.parse(readFileSync(join(__dirname, "__fixtures__", f), "utf8")) as Recording;
+const rec: Recording = { calls: { ...load("live-recording.json").calls, ...load("nomad-recording.json").calls } };
 
 function replay(overrides: Partial<Deps> = {}): Deps {
   const r = <A extends unknown[]>(name: string) => async (...a: A) => {
@@ -20,7 +22,7 @@ function replay(overrides: Partial<Deps> = {}): Deps {
     if (hit.error) throw Object.assign(new Error(hit.error.message), { name: hit.error.name, code: hit.error.code });
     return hit.ok as never;
   };
-  return { walletEvidence: r("walletEvidence"), txEvidence: r("txEvidence"), resolveErc8004: r("resolveErc8004"), identityHistory: r("identityHistory"), readFeed: r("readFeed"), workspaceRuns: async () => [], ...overrides };
+  return { walletEvidence: r("walletEvidence"), txEvidence: r("txEvidence"), resolveErc8004: r("resolveErc8004"), identityHistory: r("identityHistory"), readFeed: r("readFeed"), nomadAgent: r("nomadAgent"), nomadAccount: r("nomadAccount"), workspaceRuns: async () => [], ...overrides };
 }
 const NOW = "2026-12-05T23:45:00.000Z";
 const run = (q: string, deps = replay()) => investigateIdentifier(q, { workspaceId: null, deps, now: NOW });
@@ -136,5 +138,82 @@ describe("workspace references and files", () => {
     expect(c.nodes.filter((n) => n.kind === "tool").map((n) => `${n.label}:${n.attrs.failed}/${n.attrs.calls}`).sort()).toEqual(["issue_refund:2/2", "lookup_invoice:1/2"]);
     expect(c.findings.length).toBeGreaterThan(0);
     expect(c.limitations.join(" ")).toMatch(/file itself is not kept/);
+  });
+});
+
+describe("Nomad agents (experimental, real Robinhood Chain data)", () => {
+  const NOMAD_LIMIT = /run records .* are private to the agent's creator and are not read/;
+
+  it("an agent token: creator verified, wallet inferred with its evidence, operations are not runs", async () => {
+    const c = await run("nomad:agent:5");
+    expect(c.subject.label).toBe("Buffet Wake (Nomad agent #5)");
+    // Token ownership and the creator account's owner come from chain records: verified.
+    for (const e of edge(c, "owned-by")) expect(e.provenance.basis).toBe("verified");
+    expect(edge(c, "has-identity")[0].provenance.basis).toBe("verified");
+    expect(edge(c, "recorded-in")).toHaveLength(1);
+    // The token ↔ wallet link is not on-chain: inferred, with confidence and the timing it rests on.
+    const controls = edge(c, "controls");
+    expect(controls).toHaveLength(1);
+    expect(controls[0].provenance).toMatchObject({ basis: "inferred", confidence: "high" });
+    expect(controls[0].provenance.note).toMatch(/Inferred, not recorded on-chain: .* seconds later/);
+    expect(controls[0].to).toBe("wallet:mainnet:0x58f20e439eb56dda2867c95677cf35338e8fec11");
+    // One execution record of decoded operations; each step names who signed it.
+    const ex = c.executions.filter((e) => e.source === "nomad-onchain");
+    expect(ex).toHaveLength(1);
+    const steps = ex[0].report.timeline.filter((s) => s.type === "tool");
+    expect(steps).toHaveLength(15);
+    expect(steps.every((s) => s.type === "tool" && s.status === "succeeded")).toBe(true);
+    expect(ex[0].report.limitations.join(" ")).toMatch(/Steps are operations, not runs/);
+    expect(c.findings.find((f) => /signed by Nomad's runner/.test(f.title))).toMatchObject({ basis: "derived", title: expect.stringMatching(/^14 of the 15/) });
+    expect(c.limitations.join(" ")).toMatch(NOMAD_LIMIT);
+    expect(c.limitations.join(" ")).toMatch(/decided not to trade leaves no on-chain record/);
+    expect(c.sources.map((s) => `${s.connector}:${s.status}`)).toEqual(["nomad-onchain:ok", "nomad-onchain:ok", "nomad-onchain:ok"]);
+  });
+
+  it("an uploaded or walletless token is shown without inventing a wallet", async () => {
+    const c = await run("nomad:agent:1");
+    expect(edge(c, "controls")).toHaveLength(0);
+    expect(c.executions).toHaveLength(0);
+    expect(c.limitations.join(" ")).toMatch(/Nomad agent #1: The owner has no deployed agent wallet/);
+  });
+
+  it("a token that does not exist is reported empty, not as an error", async () => {
+    const c = await run("nomad:agent:999");
+    expect(c.sources).toEqual([expect.objectContaining({ connector: "nomad-onchain", status: "empty" })]);
+    expect(c.nodes).toHaveLength(0);
+  });
+
+  it("an agent wallet address is recognised as a Nomad account, with its token linked by inference", async () => {
+    const c = await run("0xc3f45c63e97429bda97daddcc38269a26476a055");
+    expect(c.sources.find((s) => s.label === "Nomad account check")).toMatchObject({ status: "ok", detail: expect.stringMatching(/Nomad agent wallet owned by 0x90f8960e/) });
+    expect(edge(c, "controls")).toEqual([expect.objectContaining({ from: "agent:nomad:3", provenance: expect.objectContaining({ basis: "inferred" }) })]);
+    const steps = c.executions.find((e) => e.source === "nomad-onchain")!.report.timeline;
+    expect(steps.map((s) => (s.type === "tool" ? s.tool : null))).toEqual(["transfer", "approval", "trade"]);
+    // The zero approval that installs the runner's key moves nothing, and says so.
+    expect(steps[1].type === "tool" && steps[1].input).toMatch(/allowance for Stoa's router to zero \(moves no tokens\)/);
+    // A smart account sends no transactions itself; the generic "not visible" finding is reworded.
+    expect(c.findings.some((f) => /are not visible in the scanned range/.test(f.title))).toBe(false);
+    expect(c.findings.find((f) => /ERC-4337 smart account/.test(f.title))).toBeDefined();
+  });
+
+  it("a creator's main account: its mints are listed, only the newest operations are decoded, and a payout elsewhere is flagged", async () => {
+    const c = await run("0x145ddee0c5a581a960f818a59d9a45d5d6067a5f");
+    expect(c.sources.find((s) => s.label === "Nomad account check")!.detail).toMatch(/main account .* minted 10 agent tokens/);
+    expect(c.sources.find((s) => /paymaster/.test(s.label))!.detail).toMatch(/^54 operations .* the newest 25 decoded/);
+    expect(c.limitations.join(" ")).toMatch(/29 older operations of 0x145d…7a5f were counted but not decoded/);
+    // A main account is not an agent: no token is linked to it as its wallet.
+    expect(edge(c, "controls")).toHaveLength(0);
+    // NOMAD → USDG paid to the treasury from the creator's own account: low severity, not an agent action.
+    const payout = c.findings.find((f) => /paid out to Nomad's treasury/.test(f.title))!;
+    expect(payout).toMatchObject({ severity: "low", basis: "verified" });
+    expect(payout.detail).toMatch(/inferred from Nomad's code, not stated on-chain/);
+  });
+
+  it("does not touch other investigations: an EOA never triggers a Nomad lookup", async () => {
+    let calls = 0;
+    const deps = replay({ nomadAccount: async () => (calls++, { account: null, linkedMint: null, linkNote: null, mintedByAccount: [], ops: null, blockTimes: {}, tokens: {}, scan: { fromBlock: 0, toBlock: 0, logQueries: 0 } }) });
+    await run("0xF965596B6b9e76Ec08c2DD2147AC88f72E9eBA4a", deps);
+    await run("nomad:nomad-ai", deps);
+    expect(calls).toBe(0);
   });
 });

@@ -11,7 +11,10 @@ import { claimsAbout, directoryById, type DirectoryEntry } from "./directory";
 import { CaseBuilder, type AgentCase, type Provenance } from "./model";
 import { identityHistory, resolveErc8004, type Erc8004Result, type IdentityTransfer } from "./sources/erc8004";
 import { readFeed, type FeedResult } from "./sources/feed";
-import { onchainRun, txEvidence, walletEvidence, type OnchainEvidence } from "./sources/onchain";
+import { ONCHAIN_PROFILE, onchainRun, txEvidence, walletEvidence, type OnchainEvidence } from "./sources/onchain";
+import { nomadAccountEvidence, nomadAgentEvidence, type NomadAccountEvidence, type NomadAgentEvidence, type NomadOpsEvidence, type NomadTokenMeta } from "./sources/nomad";
+import { NOMAD, opKind, type NomadAccount, type NomadOp } from "./sources/nomadDecode";
+import type { ToolStep } from "@/lib/agents/types";
 import type { TxReconstruction } from "@/lib/reconstruct/types";
 
 /**
@@ -26,6 +29,10 @@ export interface Deps {
   resolveErc8004: (network: NetworkId, registry: string, agentId: string) => Promise<Erc8004Result>;
   identityHistory: (network: NetworkId, registry: string, agentId: string) => Promise<IdentityTransfer[]>;
   readFeed: (url: string) => Promise<FeedResult>;
+  /** A Nomad agent token, its creator account, its (inferred) agent wallet and that wallet's operations. */
+  nomadAgent: (network: NetworkId, tokenId: string) => Promise<NomadAgentEvidence>;
+  /** Whether an address is a Nomad account (main account or agent wallet), and its operations. */
+  nomadAccount: (network: NetworkId, address: string) => Promise<NomadAccountEvidence>;
   /** Executions already in the user's workspace with this reference (SDK runs, OpenHands conversations). */
   workspaceRuns: (workspaceId: string, ref: string) => Promise<{ source: string; report: AgentReport; ref: string }[]>;
 }
@@ -260,6 +267,200 @@ function feedRun(entry: DirectoryEntry, url: string, lines: string[], fetchedAt:
   };
 }
 
+// ------------------------------------------------------------------ Nomad (on-chain evidence only)
+
+/**
+ * What Nomad's public chain records can and cannot show. Added to every case that uses them.
+ * A Nomad run checks the market, asks its models and decides; only a resulting trade reaches the chain.
+ */
+export const NOMAD_LIMITS = [
+  "Nomad agents: Solace reads only Robinhood Chain records. Nomad's run records (what each run checked, what its models answered and why it traded or not) are private to the agent's creator and are not read.",
+  "A Nomad run that decided not to trade leaves no on-chain record, so on-chain activity is not a list of runs. Operations a bundler refused before submitting them (for example a failed simulation) are not on-chain either.",
+  "Token names for anything other than USDG, NOMAD and WETH are the tokens' own symbol() answers, which any token can choose.",
+];
+
+const NOMAD_SRC = "nomad-onchain";
+const RPC_NOMAD = (what: string) => `${RPC("mainnet")} · ${what}`;
+
+function fmtUnits(raw: string, decimals: number): string {
+  const v = BigInt(raw);
+  const base = 10n ** BigInt(decimals);
+  const whole = v / base;
+  const frac = (v % base).toString().padStart(decimals, "0").replace(/0+$/, "").slice(0, 6);
+  return `${whole.toLocaleString("en-US")}${frac ? `.${frac}` : ""}`;
+}
+const tokenName = (tokens: Record<string, NomadTokenMeta>, a: string) => tokens[a]?.symbol ?? shortAddr(a);
+const amount = (tokens: Record<string, NomadTokenMeta>, token: string, raw: string) => (tokens[token] ? `${fmtUnits(raw, tokens[token].decimals)} ${tokens[token].symbol}` : `${raw} base units of ${shortAddr(token)}`);
+const SIGNER_LABEL = { owner: "the wallet's owner", "session-key": "Nomad's runner (session key)", "session-key-install": "Nomad's runner (session key, installed by this operation)" } as const;
+
+function opStep(op: NomadOp, seq: number, tokens: Record<string, NomadTokenMeta>, times: Record<string, number>, account: NomadAccount): ToolStep {
+  const at = times[op.block] ? new Date(times[op.block] * 1000).toISOString() : null;
+  const kind = opKind(op);
+  const swap = op.calls.find((c) => c.swap)?.swap;
+  const parts = op.calls.map((c) => {
+    if (c.swap) return `swap ${amount(tokens, c.swap.tokenIn, c.swap.amountIn)} for ${amount(tokens, c.swap.tokenOut, c.swap.received)} on Stoa (minimum ${amount(tokens, c.swap.tokenOut, c.swap.minOut)})${c.swap.recipientIsAccount ? "" : `, paid out to ${c.swap.recipient}`}`;
+    if (c.kind === "approve") return c.amount === "0" ? `set ${tokenName(tokens, c.target)}'s allowance for ${c.spender === NOMAD.stoaRouter ? "Stoa's router" : c.spender} to zero (moves no tokens)` : `approve ${c.spender === NOMAD.stoaRouter ? "Stoa's router" : c.spender} for ${amount(tokens, c.target, c.amount!)}`;
+    const eth = c.valueWei !== "0" && c.kind !== "eth-transfer" ? ` with ${fmtUnits(c.valueWei, 18)} ETH` : "";
+    if (c.kind === "transfer") return `send ${amount(tokens, c.target, c.amount!)} to ${c.to}${eth}`;
+    if (c.kind === "eth-transfer") return `send ${fmtUnits(c.amount!, 18)} ETH to ${c.to}`;
+    if (c.kind === "nomad-mint") return `mint Nomad agent "${c.mint?.name}"${eth}`;
+    if (c.kind === "empty-call") return `call ${c.target} with no data`;
+    return `call ${c.selector} on ${c.target}${eth}`;
+  });
+  if (!parts.length) parts.push("deploy the account (no call)");
+  const failure = !op.success ? `The EntryPoint reports this operation failed${op.revertReason ? ` (revert data ${op.revertReason})` : ""}; its calls were undone and the gas was still paid.` : swap && !swap.consistent ? "The swap's receipt does not match its call (amount paid, minimum received or the router's own event)." : null;
+  return {
+    type: "tool",
+    id: op.userOpHash,
+    seq,
+    tool: kind,
+    label: `${kind}${swap ? ` ${tokenName(tokens, swap.tokenIn)} → ${tokenName(tokens, swap.tokenOut)}` : ""}`,
+    target: op.calls.map((c) => c.target).join(", "),
+    input: `${parts.join("; ")}. Signed by ${SIGNER_LABEL[op.signer]}${op.deploysAccount ? "; this operation also deployed the account" : ""}.`,
+    output: op.success ? `Succeeded in transaction ${op.txHash} (block ${op.block}); gas ${fmtUnits(op.actualGasCostWei, 18)} ETH paid by Nomad's paymaster.${op.calls.some((c) => c.valueWei !== "0") ? " ETH sent with a call is read from the calldata (native ETH leaves no log); the operation's success shows it was sent." : ""}${op.moves.length ? ` Token movements of ${shortAddr(account.address)}: ${op.moves.map((m) => `${m.from === account.address ? "−" : "+"}${amount(tokens, m.token, m.amount)}`).join(", ")}.` : ""}` : null,
+    startedAt: at,
+    finishedAt: at,
+    durationMs: null,
+    status: op.success && !failure ? "succeeded" : "failed",
+    failure,
+    retryOf: null,
+    riskFlag: null,
+    actionEventId: op.txHash,
+    resultEventId: op.txHash,
+    actor: SIGNER_LABEL[op.signer],
+  };
+}
+
+/** A Nomad account's sponsored operations as one on-chain record, with its transactions and findings. */
+function nomadOpsIntoCase(b: CaseBuilder, account: NomadAccount, walletNode: string, ev: NomadOpsEvidence, tokens: Record<string, NomadTokenMeta>, times: Record<string, number>, agentNode?: string) {
+  const ref = RPC_NOMAD(`UserOperationEvent(sender ${account.address}, paymaster ${NOMAD.paymaster}) on EntryPoint ${NOMAD.entryPoint}`);
+  b.source({ connector: NOMAD_SRC, label: "Operations paid by Nomad's paymaster", target: account.address, status: ev.total ? "ok" : "empty", detail: ev.total ? `${ev.total} operation${ev.total === 1 ? "" : "s"} since block ${NOMAD.firstBlock.toLocaleString("en-US")}; the newest ${ev.ops.length} decoded and checked against their receipts.` : "Nomad's paymaster has paid for no operation of this account.", records: ev.total });
+  for (const f of ev.failed) b.limit(`Operation in ${f.hash} could not be decoded: ${f.reason}`);
+  if (ev.total > ev.ops.length + ev.failed.length) b.limit(`${ev.total - ev.ops.length - ev.failed.length} older operations of ${shortAddr(account.address)} were counted but not decoded (the newest ${ev.ops.length} are shown).`);
+  if (!ev.ops.length) return;
+  const p = prov(b, NOMAD_SRC, ref, "verified", { note: "Decoded from each transaction's calldata and checked against its receipt. The signer is derived from the operation's nonce key." });
+  const steps = ev.ops.map((op, i) => opStep(op, i, tokens, times, account));
+  const ts = ev.ops.map((o) => times[o.block]).filter(Boolean);
+  const role = account.role === "agent" ? "agent wallet" : "main account";
+  const run: NormalizedRun = {
+    framework: "onchain",
+    conversation: { id: `nomad-${account.address}`, title: `On-chain activity of Nomad ${role} ${shortAddr(account.address)}`, executionStatus: null, model: null, repository: null, createdAt: ts.length ? new Date(Math.min(...ts) * 1000).toISOString() : null, updatedAt: ts.length ? new Date(Math.max(...ts) * 1000).toISOString() : null, agent: account.address },
+    steps,
+    notes: [],
+    eventCount: ev.ops.length,
+    unknownEventKinds: [],
+    limitations: [
+      `Each step is one ERC-4337 operation the ${role} sent and Nomad's paymaster paid for, decoded from its transaction and checked against its receipt. Steps are operations, not runs: a run that made no trade has no step here.`,
+      "Who signed each operation (the owner, or Nomad's runner through the session key the owner granted) is derived from the operation's nonce key.",
+    ],
+    profile: ONCHAIN_PROFILE,
+    fetchedAt: b.now,
+  };
+  addExecution(b, NOMAD_SRC, run, p, agentNode);
+  for (const op of ev.ops) {
+    const tp = prov(b, NOMAD_SRC, RPC_NOMAD(`eth_getTransactionReceipt ${op.txHash}`), "verified", { note: "Submitted by a bundler through the EntryPoint; the operation inside it is the account's." });
+    const tx = b.node({ id: `transaction:mainnet:${op.txHash}`, kind: "transaction", label: `${opKind(op)} ${shortAddr(op.txHash)}`, attrs: { hash: op.txHash, status: op.success ? "success" : "operation failed", block: op.block, time: times[op.block] ? new Date(times[op.block] * 1000).toISOString() : null, from: account.address, to: NOMAD.entryPoint, method: "handleOps (ERC-4337 operation)", interpretation: steps.find((s) => s.id === op.userOpHash)?.input ?? null }, provenance: [tp] });
+    b.edge(walletNode, tx, "sent", tp);
+  }
+  // Findings, each grounded in decoded operations.
+  const bySigner = { owner: 0, "session-key": 0, "session-key-install": 0 };
+  for (const op of ev.ops) bySigner[op.signer]++;
+  const runner = bySigner["session-key"] + bySigner["session-key-install"];
+  if (account.role === "agent")
+    b.finding({ severity: "low", basis: "derived", confidence: "high", title: `${runner} of the ${ev.ops.length} decoded operations of ${shortAddr(account.address)} were signed by Nomad's runner, ${bySigner.owner} by the wallet's owner`, detail: `Runner operations use the session key the owner granted (approve and Stoa swaps only, per Nomad's wallet code); owner operations are the creator's own, such as withdrawals.${bySigner["session-key-install"] ? ` The runner's key was installed by its first operation (${bySigner["session-key-install"]} such).` : ""}`, evidence: [walletNode, ...ev.ops.slice(-3).map((o) => `transaction:mainnet:${o.txHash}`)], recommendation: null });
+  for (const op of ev.ops) {
+    const sw = op.calls.find((c) => c.swap)?.swap;
+    if (!op.success) b.finding({ severity: "medium", basis: "verified", confidence: "high", title: `Operation in ${shortAddr(op.txHash)} failed`, detail: `The EntryPoint's UserOperationEvent reports success = false for this ${opKind(op)} signed by ${SIGNER_LABEL[op.signer]}. Its calls were undone; Nomad's paymaster still paid ${fmtUnits(op.actualGasCostWei, 18)} ETH of gas.`, evidence: [`transaction:mainnet:${op.txHash}`], recommendation: "Check the token's allowance, the swap's minimum output and its deadline at that block." });
+    if (sw && !sw.consistent) b.finding({ severity: "high", basis: "verified", confidence: "high", title: `Swap in ${shortAddr(op.txHash)} does not match its receipt`, detail: `Call: ${sw.amountIn} in, at least ${sw.minOut} out. Receipt: ${sw.paid} paid, ${sw.received} received; router event ${sw.routerEventMatches === null ? "absent" : sw.routerEventMatches ? "matches" : "differs"}.`, evidence: [`transaction:mainnet:${op.txHash}`], recommendation: "Inspect the transaction's logs on the explorer." });
+    if (sw && !sw.recipientIsAccount)
+      b.finding({ severity: account.role === "agent" && op.signer !== "owner" ? "high" : "low", basis: "verified", confidence: "high", title: `Swap in ${shortAddr(op.txHash)} paid out to ${sw.recipient === NOMAD.treasury ? "Nomad's treasury" : shortAddr(sw.recipient)}, not to the account`, detail: `${SIGNER_LABEL[op.signer]} swapped ${amount(tokens, sw.tokenIn, sw.amountIn)} and the output (${amount(tokens, sw.tokenOut, sw.received)}) went to ${sw.recipient}.${sw.recipient === NOMAD.treasury ? " Paying Nomad's treasury from a main account matches Nomad's credit top-ups paid in $NOMAD (inferred from Nomad's code, not stated on-chain)." : ""}`, evidence: [`transaction:mainnet:${op.txHash}`], recommendation: account.role === "agent" && op.signer !== "owner" ? "A runner swap that pays out elsewhere moves the agent's funds out of its wallet; ask Nomad why." : null });
+  }
+}
+
+function accountNode(b: CaseBuilder, a: NomadAccount): string {
+  const p = prov(b, NOMAD_SRC, RPC_NOMAD(`SemiModularAccountDeployed(${a.address}) from factory ${NOMAD.accountFactory}`), "verified", { note: a.role === "main" ? "Salt 0: a creator's main Nomad account (Nomad's convention)." : "Salt other than 0: a Nomad agent wallet (Nomad's convention)." });
+  const id = b.node({ id: `wallet:mainnet:${a.address}`, kind: "wallet", label: `${shortAddr(a.address)} · Nomad ${a.role === "main" ? "main account" : "agent wallet"}`, attrs: { address: a.address, network: "mainnet", nomadRole: a.role === "main" ? "main account" : "agent wallet", owner: a.owner, salt: a.salt, setUpAt: a.createdAt, deployedInBlock: a.deployBlock }, provenance: [p] });
+  const owner = b.node({ id: `wallet:mainnet:${a.owner}`, kind: "wallet", label: `${shortAddr(a.owner)} · owner (creator's sign-in wallet)`, attrs: { address: a.owner, network: "mainnet" }, provenance: [p] });
+  b.edge(id, owner, "owned-by", p);
+  return id;
+}
+
+/** `nomad:agent:<id>`: the token, its creator, its wallet (inferred) and the wallet's operations. Returns a label. */
+async function nomadAgentIntoCase(b: CaseBuilder, deps: Deps, network: NetworkId, tokenId: string): Promise<string | null> {
+  for (const l of NOMAD_LIMITS) b.limit(l);
+  let ev: NomadAgentEvidence;
+  try {
+    ev = await deps.nomadAgent(network, tokenId);
+  } catch (e) {
+    b.source({ connector: NOMAD_SRC, label: "Nomad agent token (NomadAgents)", target: `#${tokenId}`, status: "error", detail: errText(e), records: 0 });
+    return null;
+  }
+  if (!ev.ok) {
+    b.source({ connector: NOMAD_SRC, label: "Nomad agent token (NomadAgents)", target: `#${tokenId}`, status: ev.reason === "not-minted" ? "empty" : "skipped", detail: ev.detail, records: 0 });
+    return null;
+  }
+  const ref = RPC_NOMAD(`agent(${tokenId}), ownerOf(${tokenId}) and Minted(${tokenId}) on NomadAgents ${NOMAD.agents}`);
+  const p = prov(b, NOMAD_SRC, ref, "verified");
+  const name = ev.mint?.name ?? `#${tokenId}`;
+  const agent = b.node({ id: `agent:nomad:${tokenId}`, kind: "agent", label: `${name} (Nomad agent #${tokenId})`, attrs: { platform: "Nomad", platformUrl: "https://www.thenomad.website", tokenId, name: ev.mint?.name ?? null, packageHash: ev.mint?.packageHash ?? null, packageLink: ev.uri || null, mintedAt: ev.mintedAt, holder: ev.holder }, provenance: [p] });
+  const ident = b.node({ id: `identity:eip155:${NOMAD.chainId}:${NOMAD.agents}:${tokenId}`, kind: "identity", label: `Nomad agent token #${tokenId}`, attrs: { registry: NOMAD.agents, tokenId, standard: "ERC-721 (NomadAgents)", packageHash: ev.mint?.packageHash ?? null }, provenance: [p] });
+  b.edge(agent, ident, "has-identity", p);
+  b.edge(ident, b.node({ id: `wallet:mainnet:${ev.holder}`, kind: "wallet", label: shortAddr(ev.holder), attrs: { address: ev.holder, network: "mainnet" }, provenance: [p] }), "owned-by", p);
+  b.source({ connector: NOMAD_SRC, label: "Nomad agent token (NomadAgents)", target: `#${tokenId}`, status: "ok", detail: `"${name}", minted ${ev.mintedAt ?? "at an unknown time"}${ev.mint ? ` in block ${ev.mint.block.toLocaleString("en-US")}` : ""}; held by ${ev.holder}.`, records: 1 });
+  if (ev.mint) {
+    const mp = prov(b, NOMAD_SRC, RPC_NOMAD(`Minted(${tokenId}) log in ${ev.mint.txHash}`), "verified", { note: "The token was minted in this transaction." });
+    const t = ev.blockTimes[ev.mint.block];
+    const tx = b.node({ id: `transaction:mainnet:${ev.mint.txHash}`, kind: "transaction", label: `mint ${shortAddr(ev.mint.txHash)}`, attrs: { hash: ev.mint.txHash, block: ev.mint.block, time: t ? new Date(t * 1000).toISOString() : null, from: ev.mint.creator, to: NOMAD.agents, method: "mint", interpretation: `Minted Nomad agent #${tokenId} "${name}" with package hash ${ev.mint.packageHash}` }, provenance: [mp] });
+    b.edge(ident, tx, "recorded-in", mp);
+  }
+  const scanNote = `Log scans cover blocks ${ev.scan.fromBlock.toLocaleString("en-US")}–${ev.scan.toBlock.toLocaleString("en-US")} (Nomad's contracts did not exist earlier) in ${ev.scan.logQueries} queries.`;
+  if (ev.creatorAccount) {
+    const creator = accountNode(b, ev.creatorAccount);
+    if (ev.mint) b.edge(creator, `transaction:mainnet:${ev.mint.txHash}`, "sent", prov(b, NOMAD_SRC, RPC_NOMAD(`Minted(${tokenId}) creator`), "verified", { note: "The creator account minted the token through an ERC-4337 operation." }));
+    b.source({ connector: NOMAD_SRC, label: "Nomad account factory", target: ev.creatorAccount.address, status: "ok", detail: `The token was minted by a Nomad ${ev.creatorAccount.role === "main" ? "main account" : "agent wallet"} owned by ${ev.creatorAccount.owner}. The owner has ${ev.ownerAgentWallets} deployed agent wallet${ev.ownerAgentWallets === 1 ? "" : "s"}. ${scanNote}`, records: 1 + ev.ownerAgentWallets });
+  } else b.source({ connector: NOMAD_SRC, label: "Nomad account factory", target: ev.mint?.creator ?? `#${tokenId}`, status: "empty", detail: `${ev.walletNote ?? ""} ${scanNote}`.trim(), records: 0 });
+  if (!ev.wallet) {
+    if (ev.walletNote) b.limit(`Nomad agent #${tokenId}: ${ev.walletNote}`);
+    return `${name} (Nomad agent #${tokenId})`;
+  }
+  const w = ev.wallet;
+  const walletNode = accountNode(b, w.account);
+  b.edge(agent, walletNode, "controls", prov(b, NOMAD_SRC, RPC_NOMAD("account factory salt and Minted block time"), "inferred", { confidence: w.confidence, note: `Inferred, not recorded on-chain: this agent wallet was set up at ${w.account.createdAt} (the time in its salt) and the same owner's main account minted token #${tokenId} ${w.deltaSec} seconds later${w.confidence === "high" ? ", with no other mint in between" : ""}. Nomad registers the pair off-chain.` }));
+  if (ev.ops) nomadOpsIntoCase(b, w.account, walletNode, ev.ops, ev.tokens, ev.blockTimes, agent);
+  return `${name} (Nomad agent #${tokenId})`;
+}
+
+/** A contract wallet that turns out to be a Nomad account: its role, owner, linked token (inferred) and operations. */
+async function nomadAccountIntoCase(b: CaseBuilder, deps: Deps, network: NetworkId, address: string, walletNode: string) {
+  let ev: NomadAccountEvidence;
+  try {
+    ev = await deps.nomadAccount(network, address);
+  } catch (e) {
+    b.source({ connector: NOMAD_SRC, label: "Nomad account check", target: address, status: "error", detail: errText(e), records: 0 });
+    return;
+  }
+  if (!ev.account) {
+    b.source({ connector: NOMAD_SRC, label: "Nomad account check", target: address, status: "empty", detail: "Not deployed by the account factory Nomad uses, so not a Nomad account.", records: 0 });
+    return;
+  }
+  for (const l of NOMAD_LIMITS) b.limit(l);
+  const a = ev.account;
+  accountNode(b, a);
+  // A smart account sends nothing itself: bundlers submit its operations, so "no sent transactions" is expected.
+  const sent = b.findings.find((f) => f.title === `Sent transactions of ${shortAddr(address)} are not visible in the scanned range`);
+  if (sent)
+    Object.assign(sent, { severity: "low", basis: "derived", title: `${shortAddr(address)} sends no transactions itself: it is an ERC-4337 smart account`, detail: "Its actions are operations that bundlers submit through the EntryPoint, so they appear as the bundler's transactions. They are listed below from the EntryPoint's events instead.", recommendation: null } satisfies Partial<typeof sent>);
+  b.source({ connector: NOMAD_SRC, label: "Nomad account check", target: address, status: "ok", detail: `A Nomad ${a.role === "main" ? "main account" : "agent wallet"} owned by ${a.owner}.${a.role === "main" ? ` It minted ${ev.mintedByAccount.length} agent token${ev.mintedByAccount.length === 1 ? "" : "s"}${ev.mintedByAccount.length ? ` (${ev.mintedByAccount.map((m) => `#${m.tokenId}`).join(", ")})` : ""}.` : ""}`, records: 1 });
+  let agentNode: string | undefined;
+  if (ev.linkedMint) {
+    const m = ev.linkedMint.mint;
+    agentNode = b.node({ id: `agent:nomad:${m.tokenId}`, kind: "agent", label: `${m.name} (Nomad agent #${m.tokenId})`, attrs: { platform: "Nomad", tokenId: m.tokenId, name: m.name, packageHash: m.packageHash }, provenance: [prov(b, NOMAD_SRC, RPC_NOMAD(`Minted(${m.tokenId}) on NomadAgents`), "verified")] });
+    b.edge(agentNode, walletNode, "controls", prov(b, NOMAD_SRC, RPC_NOMAD("account factory salt and Minted block time"), "inferred", { confidence: ev.linkedMint.confidence, note: `Inferred: the wallet was set up at ${a.createdAt} and the owner's main account minted token #${m.tokenId} ${ev.linkedMint.deltaSec} seconds later. Investigate nomad:agent:${m.tokenId} for the token itself.` }));
+  } else if (ev.linkNote) b.limit(`Nomad agent wallet ${shortAddr(a.address)}: ${ev.linkNote}`);
+  if (ev.ops) nomadOpsIntoCase(b, a, walletNode, ev.ops, ev.tokens, ev.blockTimes, agentNode);
+}
+
+
 // ------------------------------------------------------------------ entry points
 
 function finish(b: CaseBuilder, subject: AgentCase["subject"]): AgentCase {
@@ -294,6 +495,8 @@ export async function investigateIdentifier(input: string, ctx: { workspaceId: s
       b.source({ connector: "directory", label: "Public agent directory", target: id.value, status: "ok", detail: `${entry.platform} lists this wallet for ${entry.name}. Investigate ${entry.ref} for everything it publishes.`, records: 1 });
     }
     if (!claims.length) b.source({ connector: "directory", label: "Public agent directory", target: id.value, status: "empty", detail: "No public agent in the directory claims this wallet.", records: 0 });
+    // Nomad accounts are smart accounts: only a contract can be one, so EOAs cost no extra lookups.
+    if (network === "mainnet" && b.nodes.get(walletId)?.attrs.kind === "contract") await nomadAccountIntoCase(b, deps, network, id.value, walletId);
   } else if (id.kind === "evm-tx") {
     label = `Transaction ${shortAddr(id.value)}`;
     let ev: OnchainEvidence | null = null;
@@ -322,6 +525,9 @@ export async function investigateIdentifier(input: string, ctx: { workspaceId: s
     }
     const wallets = [...new Set([ident.owner, ident.agentWallet].filter((x): x is string => !!x))].slice(0, MAX_WALLETS);
     for (const w of wallets) await walletIntoCase(b, deps, network, w, w === ident.owner ? "identity owner" : "declared agent wallet");
+  } else if (id.kind === "nomad-agent") {
+    label = `Nomad agent #${id.agentId}`;
+    label = (await nomadAgentIntoCase(b, deps, network, id.agentId!)) ?? label;
   } else if (id.kind === "directory") {
     const entry = directoryById(id.directoryId!)!;
     label = `${entry.name} (${entry.platform})`;
@@ -353,4 +559,4 @@ export function investigateFile(fileName: string, text: string, now = new Date()
   return finish(b, { input: fileName.slice(0, 120), kind: "file", label: `${IMPORT_FORMAT_LABEL[format]}: ${fileName.slice(0, 80)}`, canonical: fileName.slice(0, 120) });
 }
 
-export const defaultDeps = (workspaceRuns: Deps["workspaceRuns"]): Deps => ({ walletEvidence, txEvidence, resolveErc8004, identityHistory, readFeed: (u) => readFeed(u), workspaceRuns });
+export const defaultDeps = (workspaceRuns: Deps["workspaceRuns"]): Deps => ({ walletEvidence, txEvidence, resolveErc8004, identityHistory, readFeed: (u) => readFeed(u), nomadAgent: nomadAgentEvidence, nomadAccount: nomadAccountEvidence, workspaceRuns });

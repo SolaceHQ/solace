@@ -14,6 +14,9 @@ describe("identify", () => {
     ["https://www.thenomad.website/ai", "directory", "nomad:nomad-ai"],
     ["https://robinhoodchain.blockscout.com/address/0xF965596B6b9e76Ec08c2DD2147AC88f72E9eBA4a", "evm-address", "0xf965596b6b9e76ec08c2dd2147ac88f72e9eba4a"],
     ["run_01HXYZ", "workspace-ref", "run_01HXYZ"],
+    ["nomad:agent:14", "nomad-agent", "eip155:4663:0x3f122ea365e4b6b576d859fdf70b17080290bb4f:14"],
+    ["Nomad:Agent:#5", "nomad-agent", "eip155:4663:0x3f122ea365e4b6b576d859fdf70b17080290bb4f:5"],
+    ["eip155:4663:0x3F122eA365e4B6b576d859FdF70b17080290bB4F:3", "nomad-agent", "eip155:4663:0x3f122ea365e4b6b576d859fdf70b17080290bb4f:3"],
   ])("%s → %s", (input, kind, value) => {
     expect(identify(input)).toMatchObject({ kind, value });
   });
@@ -24,6 +27,13 @@ describe("identify", () => {
     expect(identify("https://example.com/agent")).toMatchObject({ kind: "unsupported" });
     expect(identify("http://169.254.169.254/latest/meta-data")).toMatchObject({ kind: "unsupported" });
     expect(identify("eip155:1:0x8004A169FB4a3325136EB29fA0ceB6D2e539a432:1").reason).toMatch(/chain 1 are not supported/);
+  });
+
+  it("Nomad agent tokens are recognised by token id, never by name, and the directory entry stays separate", () => {
+    expect(identify("nomad:agent:0")).toMatchObject({ kind: "unrecognised" });
+    expect(identify("nomad:agent:14")).toMatchObject({ network: "mainnet", agentId: "14", registry: "0x3f122ea365e4b6b576d859fdf70b17080290bb4f" });
+    expect(identify("nomad:nomad-ai").kind).toBe("directory");
+    expect(identify("Alpha").kind).not.toBe("nomad-agent");
   });
 
   it("a name alone never resolves to a directory agent", () => {

@@ -6,14 +6,16 @@
  *  - EVM addresses (an agent's wallet or contract) and transaction hashes, also inside explorer URLs;
  *  - ERC-8004 agent identities: `erc8004:<agentId>` (Robinhood Chain mainnet registry) or the
  *    standard's registry form `eip155:<chainId>:<registryAddress>:<agentId>`;
+ *  - Nomad agent tokens: `nomad:agent:<tokenId>` or `eip155:4663:<NomadAgents contract>:<tokenId>`;
  *  - entries of the public agent directory: `<platform>:<agent>` (e.g. `nomad:nomad-ai`) or its profile URL;
  *  - anything else that looks like an id is tried as a reference in the user's own workspace (an SDK
  *    run id or an OpenHands conversation id).
  */
 import type { NetworkId } from "@/config/chains";
 import { directoryByRef, directoryByUrl } from "./directory";
+import { NOMAD } from "./sources/nomadDecode";
 
-export type IdentifierKind = "evm-address" | "evm-tx" | "erc8004-agent" | "directory" | "workspace-ref" | "unsupported" | "unrecognised";
+export type IdentifierKind = "evm-address" | "evm-tx" | "erc8004-agent" | "nomad-agent" | "directory" | "workspace-ref" | "unsupported" | "unrecognised";
 
 export interface Identifier {
   kind: IdentifierKind;
@@ -22,6 +24,7 @@ export interface Identifier {
   /** What was typed, trimmed. */
   input: string;
   network?: NetworkId;
+  /** ERC-8004 agent id, or a Nomad agent token id. */
   agentId?: string;
   registry?: string;
   directoryId?: string;
@@ -65,7 +68,10 @@ export function identify(raw: string): Identifier {
 
   const short = /^(?:erc-?8004|8004)[:#\s]\s*#?(\d{1,30})$/i.exec(input);
   if (short) return { kind: "erc8004-agent", value: `eip155:4663:${ERC8004_IDENTITY_REGISTRY}:${BigInt(short[1])}`, input, network: "mainnet", agentId: BigInt(short[1]).toString(), registry: ERC8004_IDENTITY_REGISTRY };
+  const nomad = /^nomad:agent:#?(\d{1,30})$/i.exec(input);
+  if (nomad) return nomadAgent(BigInt(nomad[1]).toString(), input);
   const caip = /^eip155:(\d{1,12}):(0x[0-9a-fA-F]{40}):(\d{1,30})$/i.exec(input);
+  if (caip && caip[1] === String(NOMAD.chainId) && caip[2].toLowerCase() === NOMAD.agents) return nomadAgent(BigInt(caip[3]).toString(), input);
   if (caip) {
     const network = CHAIN_NETWORK[caip[1]];
     if (!network) return { kind: "unsupported", value: input, input, reason: `ERC-8004 identities on chain ${caip[1]} are not supported yet: Solace reads Robinhood Chain (4663, and testnet 46630).` };
@@ -80,5 +86,10 @@ export function identify(raw: string): Identifier {
   if (dir) return { kind: "directory", value: dir.ref, input, directoryId: dir.id };
 
   if (/^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$/.test(input)) return { kind: "workspace-ref", value: input, input };
-  return { kind: "unrecognised", value: input, input, reason: "Solace does not recognise this identifier. Try a wallet address, a transaction hash, an ERC-8004 agent id (erc8004:<id>), a directory agent (such as nomad:nomad-ai), or an SDK run or OpenHands conversation id from this workspace." };
+  return { kind: "unrecognised", value: input, input, reason: "Solace does not recognise this identifier. Try a wallet address, a transaction hash, an ERC-8004 agent id (erc8004:<id>), a Nomad agent token (nomad:agent:<id>), a directory agent (such as nomad:nomad-ai), or an SDK run or OpenHands conversation id from this workspace." };
+}
+
+function nomadAgent(tokenId: string, input: string): Identifier {
+  if (BigInt(tokenId) === 0n) return { kind: "unrecognised", value: input, input, reason: "Nomad agent tokens are numbered from 1." };
+  return { kind: "nomad-agent", value: `eip155:${NOMAD.chainId}:${NOMAD.agents}:${tokenId}`, input, network: "mainnet", agentId: tokenId, registry: NOMAD.agents };
 }

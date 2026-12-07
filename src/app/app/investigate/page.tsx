@@ -24,6 +24,7 @@ const STATUS_CLS: Record<ConnectorStatus, string> = {
 const EXAMPLES = [
   { q: "nomad:nomad-ai", what: "Nomad AI: a public trading agent, through what Nomad publishes about it" },
   { q: "erc8004:26287", what: "An ERC-8004 agent identity on Robinhood Chain" },
+  { q: "nomad:agent:5", what: "A Nomad agent token, its wallet and the trades Nomad's runner made from it (experimental)" },
   { q: "0xF965596B6b9e76Ec08c2DD2147AC88f72E9eBA4a", what: "A wallet Nomad says Nomad AI trades from" },
 ];
 

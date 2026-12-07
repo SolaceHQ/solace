@@ -42,6 +42,7 @@ produces a `NormalizedRun`. `ToolStep.actor` (the agent that made a call) and `N
 | Wallet or contract address, or an explorer address link | `0xF965…BA4a` | Robinhood Chain (wallet scan, nonce, balance); directory claims |
 | Transaction hash, or an explorer tx link | `0x0265…43ac` | Robinhood Chain (full reconstruction) |
 | ERC-8004 identity | `erc8004:26287`, `eip155:4663:<registry>:<id>` | Identity Registry (owner, registration file, agent wallet, registration and transfer transactions), then the owner's wallet |
+| Nomad agent token (experimental) | `nomad:agent:14`, `eip155:4663:<NomadAgents>:<id>` | NomadAgents (token, creator, package hash, mint transaction), the account factory (creator's account and owner), the agent wallet (inferred) and its operations paid by Nomad's paymaster |
 | Directory agent, or its listed profile URL | `nomad:nomad-ai` | Every claim its operator publishes: wallets, identity, feed |
 | Anything id-like | `run_…`, a conversation id | This workspace's SDK runs and stored OpenHands investigations |
 
@@ -72,6 +73,7 @@ through Nomad's cited claim plus the on-chain ownership check, and says so.
 | Robinhood Chain (public RPC) | Available | A list of every transaction a wallet sent. The wallet scan finds transactions through token-transfer logs in the most recent ~60,000 blocks; transactions that moved no token (most reverted ones) are invisible to it. No archive state. The nonce is compared with what was observed. |
 | Explorer transaction index (Blockscout API) | Built, currently refused | Lists every transaction of a wallet; each one used is re-read from the RPC, so status and sender stay verified. The public API answers Solace's servers (and production) with a bot-protection page (HTTP 403), so today the case records the refusal and falls back to the scan. `SOLACE_EXPLORER_API_URL_<NETWORK>` and `SOLACE_EXPLORER_API_KEY` point it at a keyed endpoint. |
 | ERC-8004 registry | Experimental | Remote registration files (https:, ipfs:) are not fetched; inline `data:` files are parsed. Registration and transfer history comes from the registry's events over the whole chain (address-filtered queries of 10M blocks). |
+| Nomad agents (on-chain) | Experimental | Nomad's run records: what a run checked, what its models answered, and why it traded or not. A run that made no trade leaves nothing on-chain, and operations a bundler refused before submitting them never reach it. The token ↔ wallet link is inferred (see "Nomad agents"). Only the newest 25 operations of an account are decoded; older ones are counted. |
 | Public agent directory | Experimental | One entry (Nomad AI), read from Nomad's own documentation on 2026-12-05. Claims are not verified beyond what the chain can check. |
 | Public feeds | Experimental | Only feeds in the directory are fetched (timeout, 64 KB cap, no redirects). Nomad AI's feed holds plain lines for the latest run, without timestamps: self-reported, not matched to transactions. |
 | OpenTelemetry OTLP/JSON | Experimental | Spans without OpenInference or GenAI kinds are counted, not shown. Model calls are counted; prompts and completions are not kept. Stack traces are dropped. |
@@ -82,7 +84,7 @@ through Nomad's cited claim plus the on-chain ownership check, and says so.
 
 Planned (not built): LangSmith and Langfuse APIs, live OTLP ingestion, AutoGen and LlamaIndex traces
 verified through OpenTelemetry, other EVM chains, remote ERC-8004 registration files, platform profiles
-such as Rushr.
+such as Rushr, Nomad run records (see below).
 
 ## Safety and limits
 
@@ -164,6 +166,12 @@ such as Rushr.
   ```
   NODE_USE_ENV_PROXY=1 SOLACE_LIVE=1 SOLACE_RECORD=1 npx vitest run src/lib/discovery/investigate.live.test.ts
   ```
+- `src/lib/discovery/__fixtures__/nomad-recording.json`: the same for six Nomad subjects (agent tokens
+  #5, #14, #1 and a missing #999, an agent wallet, a creator's main account), recorded separately with
+  `SOLACE_LIVE_ONLY=nomad` added to the command above.
+- `src/lib/discovery/sources/__fixtures__/nomad-ops.json`: 13 real transactions and receipts, one of each
+  kind of operation Nomad's paymaster paid for, and all 14 Minted logs. `nomadDecode.test.ts` checks the
+  decoder against a separate decoding of the same calldata and against each receipt.
 - `e2e/investigate.spec.ts`: uploads, isolation between browsers, the ERC-8004 case (chain responses
   in `e2e/cassettes/e2e.json`), refusals, and the discovery API.
 
@@ -216,3 +224,55 @@ SDK, CLI, tools, hooks and instrumentation are the real ones.
 | Blockscout PRO API, free key | $0 (free tier: 5 requests/s, 100,000 credits/day) | Every transaction, if Robinhood Chain is indexed there | Needs a key and a check that chain 4663 is covered; then only configuration |
 | Alchemy, free tier | $0 under 30M compute units/month | Transfers (tokens, ETH, internal); not zero-value calls | Built (`SOLACE_ALCHEMY_*`); needs a key |
 | Own indexer | Paid infrastructure | Everything | Not proposed |
+
+## Nomad agents (experimental)
+
+[Nomad](https://www.thenomad.website) agents trade on Robinhood Chain from ERC-4337 smart accounts whose gas
+Nomad's paymaster pays. Solace reads Nomad's public chain records only: no Nomad account, no API key, no
+private data. Source: the verified NomadAgents contract and Nomad's public repository (read, not run).
+
+| Contract | Address (Robinhood Chain mainnet) |
+| --- | --- |
+| NomadAgents (ERC-721 "Nomad Agents") | `0x3f122ea365e4b6b576d859fdf70b17080290bb4f`, from block 121,600,350 |
+| NomadPaymaster | `0x9378d47a2e4a1bdb3d03a0828b762f9ada4cb8b7` |
+| EntryPoint v0.7 | `0x0000000071727de22e5e9d8baf0edac6f37da032` |
+| Account factory (Alchemy Modular Account v2) | `0x00000000000017c61b5bee81050ec8efc9c6fecd` |
+| Stoa router | `0x2f2804fad735a38015650f32f95ad5e08d6b3ee5` |
+
+What each claim rests on:
+
+| Claim | Basis | How |
+| --- | --- | --- |
+| Token #n exists, its name, package hash, creator and holder | Verified | `agent(n)`, `ownerOf(n)` and the `Minted` event |
+| The creator account, its owner and its role (main account or agent wallet) | Verified | The factory's `SemiModularAccountDeployed` event; salt 0 is a main account (Nomad's convention) |
+| Token #n runs from agent wallet W | Inferred (high or medium confidence) | Not recorded on-chain. W's salt holds its set-up time; the same owner's main account minted #n within 300 seconds after it (2 to 40 seconds in every case seen). High when it is the only candidate within 120 seconds |
+| What an operation did | Verified | The operation's calldata, decoded (approve, Stoa swap, transfer, ETH send, mint), and its share of the receipt's logs |
+| Who signed it: the owner or Nomad's runner | Derived | The nonce key's validation entity: 0 is the owner; another is the runner's session key, and flag 2 means the operation installed it |
+| A swap is consistent | Verified | Amount paid equals `amountIn`, amount received ≥ `minOut`, and the router's own event reports the same amounts |
+
+Every operation is one step of an "On-chain activity" record. Steps are operations, not runs.
+
+**Validation (2026-12-07, chain head 131,871,134).** All 120 operations Nomad's paymaster had paid for
+(16 accounts: 9 main accounts and 7 agent wallets; 14 tokens minted) were decoded; every one succeeded.
+76 contained a Stoa swap: in all 76 the amount paid equalled `amountIn`, the amount received was at least
+`minOut`, and the router's event agreed. 4 swaps paid out to an address other than the account: all were
+NOMAD → USDG from a main account to Nomad's treasury. Agent wallets: 31 runner operations, 7 key
+installations (one per wallet), and 7 owner operations, each a transfer to the same owner's main
+account. One main-account operation sent 0.0001 ETH while deploying the account; it is shown as an
+ETH send, not as an account set-up. 7 of the 14 tokens
+were linked to a wallet by the rule above; the others have no agent wallet of the same owner close
+before the mint (uploaded packages, or wallets not yet deployed).
+
+**RPC limits.** The public RPC has no historical state (`eth_call` and `eth_getCode` at past blocks
+fail), so deployment blocks and history come from events. Log queries filtered by address can span
+10M blocks (about 2 queries from Nomad's first block today); unfiltered ones are capped at 30,000
+blocks. Bursts are refused with HTTP 429, so Nomad's batches are 6 calls each. Measured live on
+2026-12-07: 14 upstream calls and 0.7 s for a token without a wallet, 89 calls and 2 s for token #5,
+157 calls and 5.3 s for a creator's main account including the generic wallet scan (the per-case
+cap is 900 calls and 50 s).
+
+**Not read (planned).** Nomad's run records are private to each agent's creator. Nomad's hosted MCP
+server could expose them with the creator's consent, but its OAuth grant has a single scope that also
+allows pausing, resuming and running agents and changing their limits, so Solace does not connect to
+it. Nomad AI, the platform's own demo agent, uses plain wallets and stays a directory entry.
+

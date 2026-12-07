@@ -9,7 +9,8 @@ import { CONNECTORS } from "@/lib/discovery/connectors";
  * call and stores nothing; starting an investigation happens in the workspace (/app/investigate).
  */
 const KIND_SOURCES: Record<string, string[]> = {
-  "evm-address": ["robinhood-chain", "directory"],
+  "evm-address": ["robinhood-chain", "directory", "nomad-onchain"],
+  "nomad-agent": ["nomad-onchain", "robinhood-chain"],
   "evm-tx": ["robinhood-chain", "directory"],
   "erc8004-agent": ["erc8004", "robinhood-chain", "directory"],
   directory: ["directory", "erc8004", "robinhood-chain", "public-feed"],
