@@ -269,6 +269,102 @@ describe("Nomad agents (experimental, real Robinhood Chain data)", () => {
     expect(last.type === "tool" && last.input).not.toMatch(/runner/);
   });
 
+  it("unread log ranges keep the evidence that was read, make counts lower bounds and are listed as gaps", async () => {
+    const base = replay();
+    const gap = { fromBlock: 126_000_000, toBlock: 126_049_999, reason: "the RPC timed out, also on the smallest range Solace retries (50,000 blocks)" };
+    const deps = replay({
+      nomadAgent: async (n, id) => {
+        const ev = structuredClone(await base.nomadAgent(n, id));
+        if (!ev.ok) return ev;
+        ev.ops!.gaps = [gap];
+        ev.scan = { ...ev.scan, splits: 9, gaps: [{ ...gap, what: `the operations of ${ev.wallet!.account.address} paid by Nomad's paymaster` }] };
+        return ev;
+      },
+    });
+    const c = await run("nomad:agent:5", deps);
+    // What was read is all still there.
+    expect(edge(c, "controls")).toHaveLength(1);
+    expect(c.executions[0].report.timeline.filter((s) => s.type === "tool")).toHaveLength(15);
+    const ops = c.sources.find((s) => /paymaster/.test(s.label))!;
+    expect(ops).toMatchObject({ status: "ok", detail: expect.stringMatching(/^At least 15 operations .* Part of the history could not be read \(blocks 126,000,000–126,049,999\), so there may be more\./) });
+    expect(c.sources.find((s) => s.label === "Nomad account factory")!.detail).toMatch(/9 ranges were retried in smaller parts .* Some ranges could not be read/);
+    expect(c.limitations.join(" ")).toMatch(/Nomad: the operations of 0x58f2\w+ paid by Nomad's paymaster could not be read in blocks 126,000,000–126,049,999 \(the RPC timed out, also on the smallest range .*\)\. .* not evidence that nothing happened/);
+  });
+
+  it("with part of the history unread and nothing found, no absence is claimed", async () => {
+    const base = replay();
+    const deps = replay({
+      nomadAccount: async (n, a) => {
+        const ev = structuredClone(await base.nomadAccount(n, a));
+        ev.ops = { ops: [], total: 0, failed: [], gaps: [{ fromBlock: 121_600_350, toBlock: 132_000_000, reason: "the investigation's time limit was reached" }] };
+        return ev;
+      },
+    });
+    const c = await run("0xc3f45c63e97429bda97daddcc38269a26476a055", deps);
+    const ops = c.sources.find((s) => /paymaster/.test(s.label))!;
+    expect(ops.status).toBe("error");
+    expect(ops.detail).toMatch(/^No operation was found in the part of the history that could be read\. Part of the history could not be read/);
+    expect(ops.detail).not.toMatch(/has paid for no operation/);
+  });
+
+  it("partial wallet or mint history: no wallet is linked, and the reason is stated", async () => {
+    const base = replay();
+    const deps = replay({
+      nomadAgent: async (n, id) => {
+        const ev = structuredClone(await base.nomadAgent(n, id));
+        if (!ev.ok) return ev;
+        return { ...ev, wallet: null, ops: null, walletNote: "Part of the owner's wallet or mint history could not be read (the missing block ranges are listed in the limitations), so Solace does not link a wallet and a token here: a wallet or mint in those ranges could change the link.", scan: { ...ev.scan, gaps: [{ fromBlock: 1, toBlock: 2, reason: "the RPC timed out and the investigation's allowance for smaller-range retries was used up", what: "the agent tokens minted by 0x145d" }] } };
+      },
+    });
+    const c = await run("nomad:agent:5", deps);
+    expect(edge(c, "controls")).toHaveLength(0);
+    expect(c.executions).toHaveLength(0);
+    expect(c.sources.find((s) => s.label === "Nomad account factory")!.detail).toMatch(/That owner has at least 6 deployed agent wallets/);
+    expect(c.limitations.join(" ")).toMatch(/Nomad agent #5: Part of the owner's wallet or mint history could not be read/);
+  });
+
+  it("an unreadable factory history is an error, never 'not a Nomad account'", async () => {
+    const base = replay();
+    const c1 = await run("nomad:agent:5", replay({
+      nomadAgent: async (n, id) => {
+        const ev = structuredClone(await base.nomadAgent(n, id));
+        return ev.ok ? { ...ev, creatorAccount: null, creatorChecked: false, wallet: null, ops: null, walletNote: "The account factory's records could not be read completely, so Solace cannot tell whether the minting address is a Nomad account; no agent wallet is associated with the token." } : ev;
+      },
+    }));
+    expect(c1.sources.find((s) => s.label === "Nomad account factory")).toMatchObject({ status: "error", detail: expect.stringMatching(/cannot tell whether the minting address is a Nomad account/) });
+    const c2 = await run("0xc3f45c63e97429bda97daddcc38269a26476a055", replay({
+      nomadAccount: async () => {
+        throw Object.assign(new Error("The account factory's records could not be read completely, so Solace cannot tell whether this address is a Nomad account."), { name: "DataSourceError", code: "UNAVAILABLE" });
+      },
+    }));
+    expect(c2.sources.find((s) => s.label === "Nomad account check")).toMatchObject({ status: "error" });
+    expect(c2.sources.some((s) => /Not deployed by the account factory/.test(s.detail))).toBe(false);
+  });
+
+  it("swaps that cannot be told apart are shown one by one, with no amount attributed or merged", async () => {
+    const base = replay();
+    const deps = replay({
+      nomadAccount: async (n, a) => {
+        const ev = structuredClone(await base.nomadAccount(n, a));
+        const op = ev.ops!.ops.find((o) => o.calls.some((c) => c.swap))!;
+        const call = op.calls.find((c) => c.swap)!;
+        const un = { ...call.swap!, paid: null, received: null, consistent: false, routerEventMatches: null, routerEvent: null, evidence: "unattributable" as const };
+        op.calls = [...op.calls.filter((c) => !c.swap), { ...call, swap: un }, { ...call, swap: { ...un } }];
+        return ev;
+      },
+    });
+    const c = await run("0xc3f45c63e97429bda97daddcc38269a26476a055", deps);
+    const step = c.executions.find((e) => e.source === "nomad-onchain")!.report.timeline.find((s) => s.type === "tool" && s.tool === "trade")!;
+    expect(step.type === "tool" && step.label).toBe("trade (2 swaps)");
+    expect(step.type === "tool" && step.status).toBe("succeeded");
+    expect(step.type === "tool" && ((step.input ?? "").match(/amount received not attributable to this swap/g) ?? []).length).toBe(2);
+    expect(step.type === "tool" && step.output).toMatch(/could not be told apart in the receipt/);
+    const f = c.findings.filter((x) => /could not be checked one by one/.test(x.title));
+    expect(f).toEqual([expect.objectContaining({ severity: "medium", basis: "derived" })]);
+    expect(c.findings.some((x) => /reconciled/.test(x.title))).toBe(false);
+    expect(c.summary).toMatch(/0 of which failed/);
+  });
+
   it("does not touch other investigations: an EOA never triggers a Nomad lookup", async () => {
     let calls = 0;
     const deps = replay({ nomadAccount: async () => (calls++, { account: null, linkedMint: null, linkNote: null, mintedByAccount: [], ops: null, opsError: null, blockTimes: {}, tokens: {}, scan: { fromBlock: 0, toBlock: 0, logQueries: 0 } }) });

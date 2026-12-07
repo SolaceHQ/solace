@@ -3,6 +3,8 @@ import { decodeFunctionResult, encodeFunctionData, parseAbi, type Hex } from "vi
 import type { NetworkId } from "@/config/chains";
 import { rpc, rpcBatch } from "@/lib/chain/rpc";
 import { DataSourceError } from "@/lib/chain/errors";
+import { remainingMs } from "@/lib/server/requestContext";
+import { scanLogRange, type LogGap } from "./logScan";
 import {
   decodeAccountDeployed,
   decodeMinted,
@@ -31,6 +33,10 @@ import {
 
 /** The public RPC answers address-filtered eth_getLogs for up to 10,000,000 blocks per query. */
 const LOG_SPAN = 10_000_000;
+/** A log query that times out (or is refused as too large) is split in half and retried, down to this many blocks. */
+const MIN_LOG_SPAN = 50_000;
+/** Extra queries the smaller-range retries may use in one investigation (each split costs 2). */
+const MAX_SPLIT_QUERIES = 24;
 /** Newest sponsored operations decoded per account (each needs the transaction and its receipt). */
 export const MAX_OPS = 25;
 /**
@@ -47,9 +53,22 @@ export interface NomadOpsEvidence {
   /** Every operation Nomad's paymaster paid for this account (from EntryPoint events). */
   total: number;
   failed: { hash: string; reason: string }[];
+  /** Block ranges of the account's EntryPoint history that could not be read: `total` is then a lower bound. */
+  gaps?: LogGap[];
 }
 
-export interface NomadScan { fromBlock: number; toBlock: number; logQueries: number }
+/** A block range one scan could not read, and what that scan was looking for. */
+export interface NomadLogGap extends LogGap { what: string }
+
+export interface NomadScan {
+  fromBlock: number;
+  toBlock: number;
+  logQueries: number;
+  /** Log ranges retried in two smaller halves after a timeout or a too-large refusal. */
+  splits?: number;
+  /** Ranges that could not be read even after retrying. Evidence from them is missing, not absent. */
+  gaps?: NomadLogGap[];
+}
 
 export type NomadAgentEvidence =
   | {
@@ -63,6 +82,8 @@ export type NomadAgentEvidence =
       mintedAt: string | null;
       /** The account that minted it, when the account factory deployed it (a Nomad main account). */
       creatorAccount: NomadAccount | null;
+      /** False when the factory's records could not be read completely, so whether the creator is a Nomad account is unknown. */
+      creatorChecked?: boolean;
       /** The agent wallet linked to this token by inference, if any (see linkWalletToMint). */
       wallet: { account: NomadAccount; deltaSec: number; confidence: "high" | "medium" } | null;
       /** Why no wallet was linked, when none was. */
@@ -85,6 +106,8 @@ export interface NomadAccountEvidence {
   linkedMint: { mint: NomadMint; deltaSec: number; confidence: "high" | "medium" } | null;
   linkNote: string | null;
   mintedByAccount: NomadMint[];
+  /** False when the account's mint history could not be read completely: mintedByAccount is then a lower bound. */
+  mintsComplete?: boolean;
   ops: NomadOpsEvidence | null;
   /** Why the account's operations could not be read, when they could not. The account evidence is kept. */
   opsError: string | null;
@@ -97,40 +120,57 @@ export interface NomadAccountEvidence {
 
 class Scanner {
   queries = 0;
+  splits = 0;
   head = 0;
+  gaps: NomadLogGap[] = [];
+  /** Shared by every scan of this investigation, so retries stay bounded however many scans run. */
+  private budget = { left: MAX_SPLIT_QUERIES };
   constructor(private network: NetworkId) {}
   async init() {
     this.head = parseInt(await rpc<string>(this.network, "eth_blockNumber"), 16);
     return this;
   }
-  /** Address-filtered logs from Nomad's first block to the head, oldest first. */
-  async logs(address: string, topics: (string | null)[]): Promise<RawLog[]> {
-    const out: RawLog[] = [];
-    for (let lo = NOMAD.firstBlock; lo <= this.head; lo += LOG_SPAN) {
-      const hi = Math.min(this.head, lo + LOG_SPAN - 1);
-      this.queries++;
-      out.push(...(await rpc<RawLog[]>(this.network, "eth_getLogs", [{ address, topics, fromBlock: `0x${lo.toString(16)}`, toBlock: `0x${hi.toString(16)}` }])));
-    }
-    return out;
+  /**
+   * Address-filtered logs from Nomad's first block to the head, oldest first. Timed-out or too-large
+   * ranges are retried in smaller parts (see logScan.ts); ranges that still fail are recorded as gaps,
+   * and `complete` says whether the scan read everything.
+   */
+  async logs(address: string, topics: (string | null)[], what: string): Promise<{ logs: RawLog[]; complete: boolean; gaps: LogGap[] }> {
+    const r = await scanLogRange(
+      (lo, hi) => rpc<RawLog[]>(this.network, "eth_getLogs", [{ address, topics, fromBlock: `0x${lo.toString(16)}`, toBlock: `0x${hi.toString(16)}` }]),
+      NOMAD.firstBlock,
+      this.head,
+      { span: LOG_SPAN, minSpan: MIN_LOG_SPAN, budget: this.budget, remainingMs },
+    );
+    this.queries += r.queries;
+    this.splits += r.splits;
+    this.gaps.push(...r.gaps.map((g) => ({ ...g, what })));
+    return { logs: r.items, complete: r.gaps.length === 0, gaps: r.gaps };
   }
   scan(): NomadScan {
-    return { fromBlock: NOMAD.firstBlock, toBlock: this.head, logQueries: this.queries };
+    return { fromBlock: NOMAD.firstBlock, toBlock: this.head, logQueries: this.queries, splits: this.splits, gaps: this.gaps };
   }
 }
 
-async function accountOf(s: Scanner, address: string): Promise<NomadAccount | null> {
-  const logs = await s.logs(NOMAD.accountFactory, [TOPICS.accountDeployed, topicOfAddress(address)]);
-  return logs.length ? decodeAccountDeployed(logs[0]) : null;
+/** The factory's deployment record for an address. When not found and not fully read, whether it is a Nomad account is unknown. */
+async function accountOf(s: Scanner, address: string): Promise<{ account: NomadAccount | null; complete: boolean }> {
+  const r = await s.logs(NOMAD.accountFactory, [TOPICS.accountDeployed, topicOfAddress(address)], `the account factory's record of ${address}`);
+  return { account: r.logs.length ? decodeAccountDeployed(r.logs[0]) : null, complete: r.complete };
 }
 
 /** Every account the factory deployed for this owner. All are kept: linking is local work, and a cap could hide an ambiguity. */
-async function accountsOfOwner(s: Scanner, owner: string): Promise<NomadAccount[]> {
-  return (await s.logs(NOMAD.accountFactory, [TOPICS.accountDeployed, null, topicOfAddress(owner)])).map(decodeAccountDeployed);
+async function accountsOfOwner(s: Scanner, owner: string): Promise<{ accounts: NomadAccount[]; complete: boolean }> {
+  const r = await s.logs(NOMAD.accountFactory, [TOPICS.accountDeployed, null, topicOfAddress(owner)], `the accounts deployed for owner ${owner}`);
+  return { accounts: r.logs.map(decodeAccountDeployed), complete: r.complete };
 }
 
-async function mintsBy(s: Scanner, creator: string): Promise<NomadMint[]> {
-  return (await s.logs(NOMAD.agents, [TOPICS.minted, null, topicOfAddress(creator)])).map(decodeMinted);
+async function mintsBy(s: Scanner, creator: string): Promise<{ mints: NomadMint[]; complete: boolean }> {
+  const r = await s.logs(NOMAD.agents, [TOPICS.minted, null, topicOfAddress(creator)], `the agent tokens minted by ${creator}`);
+  return { mints: r.logs.map(decodeMinted), complete: r.complete };
 }
+
+/** Linking is not attempted on partial history: a wallet or mint in an unread range could change or contradict the link. */
+const PARTIAL_LINK_NOTE = "Part of the owner's wallet or mint history could not be read (the missing block ranges are listed in the limitations), so Solace does not link a wallet and a token here: a wallet or mint in those ranges could change the link.";
 
 async function blockTimes(network: NetworkId, blocks: number[]): Promise<Record<string, number>> {
   const uniq = [...new Set(blocks)];
@@ -145,7 +185,9 @@ async function blockTimes(network: NetworkId, blocks: number[]): Promise<Record<
 
 /** The account's operations paid by Nomad's paymaster: all counted, the newest MAX_OPS decoded. */
 async function sponsoredOps(network: NetworkId, s: Scanner, account: string): Promise<NomadOpsEvidence> {
-  const events = await s.logs(NOMAD.entryPoint, [TOPICS.userOperation, null, topicOfAddress(account), topicOfAddress(NOMAD.paymaster)]);
+  const scanned = await s.logs(NOMAD.entryPoint, [TOPICS.userOperation, null, topicOfAddress(account), topicOfAddress(NOMAD.paymaster)], `the operations of ${account} paid by Nomad's paymaster`);
+  const events = scanned.logs;
+  const gaps = scanned.gaps;
   // One event per operation (its userOpHash); a transaction can carry several operations of the account.
   const uniq = [...new Map(events.map((e) => [e.topics[1], e])).values()];
   const newest = uniq.slice(-MAX_OPS);
@@ -166,7 +208,7 @@ async function sponsoredOps(network: NetworkId, s: Scanner, account: string): Pr
     ops.push(...got);
     if (got.length < expected) failed.push({ hash: h, reason: got.length ? `Only ${got.length} of the ${expected} operations of this account in it could be decoded.` : "The transaction does not hold an operation from this account paid by Nomad's paymaster." });
   });
-  return { ops: ops.sort((a, b) => a.block - b.block), total: uniq.length, failed };
+  return { ops: ops.sort((a, b) => a.block - b.block), total: uniq.length, failed, gaps };
 }
 
 const ERC20_META = parseAbi(["function symbol() view returns (string)", "function decimals() view returns (uint8)"]);
@@ -212,25 +254,29 @@ export async function nomadAgentEvidence(network: NetworkId, tokenId: string): P
   }
   const a = decodeFunctionResult({ abi: NOMAD_ABI.agentView, functionName: "agent", data: agentRes.value });
   const holder = String(decodeFunctionResult({ abi: NOMAD_ABI.agentView, functionName: "ownerOf", data: ownerRes.value })).toLowerCase();
-  const mintLog = (await s.logs(NOMAD.agents, [TOPICS.minted, topicOfUint(tokenId)]))[0];
+  // agent() and ownerOf() above are the token's own record; the Minted log only adds the block and transaction.
+  const mintLog = (await s.logs(NOMAD.agents, [TOPICS.minted, topicOfUint(tokenId)], `the Minted event of token #${tokenId}`)).logs[0];
   const mint = mintLog ? decodeMinted(mintLog) : null;
   const creator = a.creator.toLowerCase();
-  const creatorAccount = await accountOf(s, creator);
+  const { account: creatorAccount, complete: creatorChecked } = await accountOf(s, creator);
   let wallet: Extract<NomadAgentEvidence, { ok: true }>["wallet"] = null;
   let walletNote: string | null = null;
   let ownerAgentWallets = 0;
   const times: Record<string, number> = {};
-  if (!creatorAccount) walletNote = "The token was minted by an address the Nomad account factory did not deploy, so no Nomad agent wallet can be associated with it.";
+  if (!creatorAccount && !creatorChecked) walletNote = "The account factory's records could not be read completely, so Solace cannot tell whether the minting address is a Nomad account; no agent wallet is associated with the token.";
+  else if (!creatorAccount) walletNote = "The token was minted by an address the Nomad account factory did not deploy, so no Nomad agent wallet can be associated with it.";
   else if (creatorAccount.role !== "main") walletNote = "The token was minted by an agent wallet, not a creator's main account; Solace does not associate a wallet with it.";
   else {
-    const wallets = (await accountsOfOwner(s, creatorAccount.owner)).filter((w) => w.role === "agent");
+    const owned = await accountsOfOwner(s, creatorAccount.owner);
+    const wallets = owned.accounts.filter((w) => w.role === "agent");
     ownerAgentWallets = wallets.length;
-    const mints = await mintsBy(s, creator);
+    const { mints, complete: mintsComplete } = await mintsBy(s, creator);
     Object.assign(times, await blockTimes(network, mints.map((m) => m.block)));
     const { byWallet, claimants } = linkOwnerWallets(wallets, mints, (b) => times[b] ?? null);
     const claims = claimants.get(tokenId) ?? [];
     const l = claims.length === 1 ? byWallet.get(claims[0].address) : undefined;
-    if (l?.mint) wallet = { account: claims[0], deltaSec: l.deltaSec, confidence: l.confidence };
+    if (!owned.complete || !mintsComplete) walletNote = PARTIAL_LINK_NOTE;
+    else if (l?.mint) wallet = { account: claims[0], deltaSec: l.deltaSec, confidence: l.confidence };
     else if (claims.length > 1) walletNote = `${claims.length} agent wallets of this owner were set up just before this token was minted, so Solace cannot tell which one belongs to it.`;
     else walletNote = wallets.length ? `None of the owner's ${wallets.length} agent wallets was set up just before this token was minted. It may be an uploaded agent package (no hosted wallet), or its wallet has not been deployed yet (wallets are deployed with their first operation).` : "The owner has no deployed agent wallet. The token may be an uploaded agent package, or its wallet has not been deployed yet.";
   }
@@ -257,6 +303,7 @@ export async function nomadAgentEvidence(network: NetworkId, tokenId: string): P
     uri: a.uri,
     mintedAt: a.mintedAt ? new Date(Number(a.mintedAt) * 1000).toISOString() : null,
     creatorAccount,
+    creatorChecked: creatorAccount !== null || creatorChecked,
     wallet,
     walletNote,
     ownerAgentWallets,
@@ -277,25 +324,29 @@ export async function nomadAccountEvidence(network: NetworkId, address: string):
   const s = await new Scanner(network).init();
   const empty = { linkedMint: null, linkNote: null, mintedByAccount: [], ops: null, opsError: null, blockTimes: {}, tokens: {} };
   if (!supported(network)) return { account: null, ...empty, scan: s.scan() };
-  const account = await accountOf(s, address.toLowerCase());
+  const { account, complete } = await accountOf(s, address.toLowerCase());
+  // Not found in a partly unread history: unknown, never "not a Nomad account".
+  if (!account && !complete) throw new DataSourceError("UNAVAILABLE", "The account factory's records could not be read completely, so Solace cannot tell whether this address is a Nomad account.", "rpc", 503);
   if (!account) return { account: null, ...empty, scan: s.scan() };
   const times: Record<string, number> = {};
   let linkedMint: NomadAccountEvidence["linkedMint"] = null;
   let linkNote: string | null = null;
   let mintedByAccount: NomadMint[] = [];
-  if (account.role === "main") mintedByAccount = await mintsBy(s, account.address);
+  let mintsComplete = true;
+  if (account.role === "main") ({ mints: mintedByAccount, complete: mintsComplete } = await mintsBy(s, account.address));
   else {
-    const owned = await accountsOfOwner(s, account.owner);
+    const { accounts: owned, complete: ownedComplete } = await accountsOfOwner(s, account.owner);
     const main = owned.find((x) => x.role === "main");
-    if (!main) linkNote = "The owner's main Nomad account was not found, so no agent token can be associated with this wallet.";
+    if (!main) linkNote = ownedComplete ? "The owner's main Nomad account was not found, so no agent token can be associated with this wallet." : PARTIAL_LINK_NOTE;
     else {
-      const mints = await mintsBy(s, main.address);
+      const { mints, complete } = await mintsBy(s, main.address);
       Object.assign(times, await blockTimes(network, mints.map((m) => m.block)));
       // Linked together with the owner's other wallets, so a token two wallets would claim goes to neither
       // (the same rule as when the investigation starts from the token).
       const wallets = owned.some((w) => w.address === account.address) ? owned : [...owned, account];
       const l = linkOwnerWallets(wallets, mints, (b) => times[b] ?? null).byWallet.get(account.address)!;
-      if (l.mint) linkedMint = l;
+      if (!ownedComplete || !complete) linkNote = PARTIAL_LINK_NOTE;
+      else if (l.mint) linkedMint = l;
       else linkNote = l.reason;
     }
   }
@@ -309,5 +360,5 @@ export async function nomadAccountEvidence(network: NetworkId, address: string):
   } catch (e) {
     if (!ops) opsError = errMessage(e);
   }
-  return { account, linkedMint, linkNote, mintedByAccount, ops, opsError, blockTimes: times, tokens, scan: s.scan() };
+  return { account, linkedMint, linkNote, mintedByAccount, mintsComplete, ops, opsError, blockTimes: times, tokens, scan: s.scan() };
 }

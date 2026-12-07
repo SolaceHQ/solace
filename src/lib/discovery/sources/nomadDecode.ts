@@ -206,19 +206,29 @@ export interface SwapCheck {
   amountIn: string;
   minOut: string;
   /**
-   * What the recipient received from the router, read from the receipt's Transfer logs. `paid` and
-   * `received` total every such transfer in the operation, so two swaps of the same pair in one operation
-   * cannot be told apart (none seen in Nomad's 120 operations). Meaningless when the operation failed:
-   * its transfers were undone, so both are 0.
+   * What the recipient received from the router, read from this swap's own Transfer logs (see `evidence`).
+   * Null when the swap's logs could not be told apart from another swap's. Meaningless when the operation
+   * failed: its transfers were undone.
    */
-  received: string;
+  received: string | null;
   recipient: string;
-  /** What the account paid the router, from the receipt. */
-  paid: string;
+  /** What the account paid the router, from this swap's own Transfer logs. Null as for `received`. */
+  paid: string | null;
   recipientIsAccount: boolean;
-  /** paid == amountIn, received >= minOut, and the router's own event reports the same amounts. */
+  /** paid == amountIn, received >= minOut, and the router's own event reports the same tokens, amounts and recipient. */
   consistent: boolean;
   routerEventMatches: boolean | null;
+  /**
+   * Which receipt logs this swap was checked against. Stoa's router emits one swap event at the end of each
+   * swap (seen on all 76 of Nomad's swaps), so with one event per swap call the logs are cut there:
+   *  - "own-logs": the logs after the previous swap's router event, up to and including this swap's own;
+   *  - "whole-operation": the operation's only swap, checked against all of the operation's logs;
+   *  - "unattributable": several swaps whose router events are missing or out of step with the calls, so
+   *    no amount is attributed to any one of them (and none is merged across them).
+   */
+  evidence: "own-logs" | "whole-operation" | "unattributable";
+  /** The router event this swap was matched to, with the amounts it reports. */
+  routerEvent: { logIndex: number | null; amountIn: string; amountOut: string } | null;
 }
 
 export type CallKind = "stoa-swap" | "approve" | "transfer" | "eth-transfer" | "nomad-mint" | "empty-call" | "other";
@@ -308,7 +318,7 @@ export function decodeSponsoredOps(tx: RawTx, receipt: RawReceipt, account: stri
       success: ev.success,
       actualGasCostWei: ev.actualGasCost.toString(),
       deploysAccount: op.initCode !== "0x",
-      calls: decodeCalls(op.callData, acc, part.logs, moves),
+      calls: decodeCalls(op.callData, acc, part.logs),
       moves: moves.filter((m) => m.from === acc || m.to === acc),
       revertReason: revertLog ? revertLog.data.slice(0, 200) : null,
     });
@@ -316,7 +326,7 @@ export function decodeSponsoredOps(tx: RawTx, receipt: RawReceipt, account: stri
   return out;
 }
 
-function decodeCalls(callData: Hex, account: string, logs: RawLog[], moves: TokenMove[]): NomadCall[] {
+function decodeCalls(callData: Hex, account: string, logs: RawLog[]): NomadCall[] {
   // An operation that only deploys the account carries no call.
   if (callData === "0x") return [];
   let calls: { target: string; value: bigint; data: Hex }[];
@@ -326,6 +336,14 @@ function decodeCalls(callData: Hex, account: string, logs: RawLog[], moves: Toke
   } catch {
     return [{ kind: "other", target: "", selector: callData.slice(0, 10), valueWei: "0" }];
   }
+  // One segment of logs per swap call, cut at each router swap event (see SwapCheck.evidence).
+  const isSwap = (c: { target: string; data: Hex }) => lc(c.target) === NOMAD.stoaRouter && c.data.slice(0, 10) === "0x8ccfa2ca";
+  const swapCount = calls.filter(isSwap).length;
+  const routerAt = logs.flatMap((l, i) => (isRouterSwapEvent(l) ? [i] : []));
+  const segments: { logs: RawLog[]; evidence: SwapCheck["evidence"] }[] = [];
+  if (swapCount > 0 && routerAt.length === swapCount) routerAt.forEach((at, i) => segments.push({ logs: logs.slice(i ? routerAt[i - 1] + 1 : 0, at + 1), evidence: "own-logs" }));
+  else for (let i = 0; i < swapCount; i++) segments.push({ logs, evidence: swapCount === 1 ? "whole-operation" : "unattributable" });
+  let swapNo = 0;
   return calls.map(({ target, value, data }): NomadCall => {
     const t = lc(target);
     const selector = data.slice(0, 10);
@@ -333,7 +351,10 @@ function decodeCalls(callData: Hex, account: string, logs: RawLog[], moves: Toke
     // No calldata: a plain ETH send when it carries value, otherwise a call that does nothing visible.
     if (data === "0x") return value > 0n ? { kind: "eth-transfer", ...base, to: t, amount: value.toString() } : { kind: "empty-call", ...base };
     try {
-      if (t === NOMAD.stoaRouter && selector === "0x8ccfa2ca") return { kind: "stoa-swap", ...base, swap: checkSwap(data, account, logs, moves) };
+      if (isSwap({ target: t, data })) {
+        const seg = segments[swapNo++];
+        return { kind: "stoa-swap", ...base, swap: checkSwap(data, account, seg.logs, seg.evidence) };
+      }
       if (t === NOMAD.agents && selector === "0xa4db8a1d") {
         const a = decodeFunctionData({ abi: ABI.agentsMint, data }).args;
         return { kind: "nomad-mint", ...base, mint: { name: a[0], packageHash: a[1] } };
@@ -353,36 +374,50 @@ function decodeCalls(callData: Hex, account: string, logs: RawLog[], moves: Toke
   });
 }
 
-function checkSwap(data: Hex, account: string, logs: RawLog[], moves: TokenMove[]): SwapCheck {
+const isRouterSwapEvent = (l: RawLog) => lc(l.address) === NOMAD.stoaRouter && !!l.topics[0]?.startsWith(TOPICS.stoaSwap);
+const transfersIn = (logs: RawLog[]): TokenMove[] =>
+  logs
+    .filter((l) => l.topics[0] === TOPICS.transfer && l.topics.length === 3)
+    .map((l) => ({ token: lc(l.address), from: addrTopic(l.topics[1]), to: addrTopic(l.topics[2]), amount: BigInt(l.data).toString() }));
+
+function checkSwap(data: Hex, account: string, logs: RawLog[], evidence: SwapCheck["evidence"]): SwapCheck {
   const p = decodeFunctionData({ abi: ABI.swap, data }).args[0];
   const tokenIn = lc(p.tokenIn), tokenOut = lc(p.tokenOut), recipient = lc(p.recipient);
+  const base = { tokenIn, tokenOut, recipient, amountIn: p.amountIn.toString(), minOut: p.minOut.toString(), recipientIsAccount: recipient === account, evidence };
+  // Several swaps whose logs cannot be told apart: no amount is attributed, and nothing is summed across them.
+  if (evidence === "unattributable") return { ...base, paid: null, received: null, consistent: false, routerEventMatches: null, routerEvent: null };
+  const moves = transfersIn(logs);
   const sum = (f: (m: TokenMove) => boolean) => moves.filter(f).reduce((a, m) => a + BigInt(m.amount), 0n);
   const paid = sum((m) => m.token === tokenIn && m.from === account && m.to === NOMAD.stoaRouter);
   const received = sum((m) => m.token === tokenOut && m.from === NOMAD.stoaRouter && m.to === recipient);
-  // The router's own event for THIS swap (an operation can batch several): the one naming the same
-  // tokens and input amount. With router events present but none for this swap, it does not match.
+  // With its own logs, the swap's event is the segment's last log. For the only swap of an operation, the
+  // event naming the same tokens and input amount. With router events present but none for it: no match.
   let routerEventMatches: boolean | null = null;
-  const evs = logs.filter((l) => lc(l.address) === NOMAD.stoaRouter && l.topics[0]?.startsWith(TOPICS.stoaSwap));
-  if (evs.length) {
+  let routerEvent: SwapCheck["routerEvent"] = null;
+  const evs = logs.filter(isRouterSwapEvent);
+  const candidates = evidence === "own-logs" ? evs.slice(-1) : evs;
+  if (candidates.length) {
     routerEventMatches = false;
-    for (const ev of evs) {
+    for (const ev of candidates) {
       try {
         const [ti, to, ai, ao] = decodeAbiParameters([{ type: "address" }, { type: "address" }, { type: "uint256" }, { type: "uint256" }], ev.data as Hex);
-        if (lc(ti) === tokenIn && lc(to) === tokenOut && ai === p.amountIn) {
-          routerEventMatches = ao === received;
-          break;
-        }
+        if (evidence === "whole-operation" && !(lc(ti) === tokenIn && lc(to) === tokenOut && ai === p.amountIn)) continue;
+        routerEvent = { logIndex: ev.logIndex ? parseInt(ev.logIndex, 16) : null, amountIn: ai.toString(), amountOut: ao.toString() };
+        const eventRecipient = ev.topics[2] ? addrTopic(ev.topics[2]) : recipient;
+        routerEventMatches = lc(ti) === tokenIn && lc(to) === tokenOut && ai === p.amountIn && ao === received && eventRecipient === recipient;
+        break;
       } catch {
-        /* not this swap's event */
+        /* not a decodable swap event */
       }
     }
   }
   return {
-    tokenIn, tokenOut, recipient,
-    amountIn: p.amountIn.toString(), minOut: p.minOut.toString(), received: received.toString(), paid: paid.toString(),
-    recipientIsAccount: recipient === account,
+    ...base,
+    received: received.toString(),
+    paid: paid.toString(),
     consistent: paid === p.amountIn && received >= p.minOut && routerEventMatches !== false,
     routerEventMatches,
+    routerEvent,
   };
 }
 

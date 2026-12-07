@@ -12,7 +12,8 @@ import { CaseBuilder, type AgentCase, type Provenance } from "./model";
 import { identityHistory, resolveErc8004, type Erc8004Result, type IdentityTransfer } from "./sources/erc8004";
 import { readFeed, type FeedResult } from "./sources/feed";
 import { ONCHAIN_PROFILE, onchainRun, txEvidence, walletEvidence, type OnchainEvidence } from "./sources/onchain";
-import { nomadAccountEvidence, nomadAgentEvidence, type NomadAccountEvidence, type NomadAgentEvidence, type NomadOpsEvidence, type NomadTokenMeta } from "./sources/nomad";
+import { nomadAccountEvidence, nomadAgentEvidence, type NomadAccountEvidence, type NomadAgentEvidence, type NomadOpsEvidence, type NomadScan, type NomadTokenMeta } from "./sources/nomad";
+import { describeGaps } from "./sources/logScan";
 import { NOMAD, opKind, type NomadAccount, type NomadOp } from "./sources/nomadDecode";
 import type { ToolStep } from "@/lib/agents/types";
 import type { TxReconstruction } from "@/lib/reconstruct/types";
@@ -309,7 +310,8 @@ function opStep(op: NomadOp, seq: number, tokens: Record<string, NomadTokenMeta>
   const parts = op.calls.map((c) => {
     // A failed operation's transfers were undone: show what it asked for, not a received amount of 0.
     if (c.swap && !op.success) return `attempt to swap ${amount(tokens, c.swap.tokenIn, c.swap.amountIn)} on Stoa for at least ${amount(tokens, c.swap.tokenOut, c.swap.minOut)}${c.swap.recipientIsAccount ? "" : `, payable to ${c.swap.recipient}`} (undone)`;
-    if (c.swap) return `swap ${amount(tokens, c.swap.tokenIn, c.swap.amountIn)} for ${amount(tokens, c.swap.tokenOut, c.swap.received)} on Stoa (minimum ${amount(tokens, c.swap.tokenOut, c.swap.minOut)})${c.swap.recipientIsAccount ? "" : `, paid out to ${c.swap.recipient}`}`;
+    if (c.swap && c.swap.received === null) return `swap ${amount(tokens, c.swap.tokenIn, c.swap.amountIn)} on Stoa for at least ${amount(tokens, c.swap.tokenOut, c.swap.minOut)}${c.swap.recipientIsAccount ? "" : `, payable to ${c.swap.recipient}`} (amount received not attributable to this swap)`;
+    if (c.swap) return `swap ${amount(tokens, c.swap.tokenIn, c.swap.amountIn)} for ${amount(tokens, c.swap.tokenOut, c.swap.received!)} on Stoa (minimum ${amount(tokens, c.swap.tokenOut, c.swap.minOut)})${c.swap.recipientIsAccount ? "" : `, paid out to ${c.swap.recipient}`}`;
     if (c.kind === "approve") return c.amount === "0" ? `set ${tokenName(tokens, c.target)}'s allowance for ${c.spender === NOMAD.stoaRouter ? "Stoa's router" : c.spender} to zero (moves no tokens)` : `approve ${c.spender === NOMAD.stoaRouter ? "Stoa's router" : c.spender} for ${amount(tokens, c.target, c.amount!)}`;
     const eth = c.valueWei !== "0" && c.kind !== "eth-transfer" ? ` with ${fmtUnits(c.valueWei, 18)} ETH` : "";
     if (c.kind === "transfer") return `send ${amount(tokens, c.target, c.amount!)} to ${c.to}${eth}`;
@@ -319,20 +321,24 @@ function opStep(op: NomadOp, seq: number, tokens: Record<string, NomadTokenMeta>
     return `call ${c.selector} on ${c.target}${eth}`;
   });
   if (!parts.length) parts.push("deploy the account (no call)");
-  const failure = !op.success ? `The EntryPoint reports this operation failed${op.revertReason ? ` (revert data ${op.revertReason})` : ""}; its calls were undone and the gas was still paid.` : swap && !swap.consistent ? "The swap could not be reconciled with its receipt (amount paid, minimum received or the router's own event)." : null;
+  const failure = !op.success ? `The EntryPoint reports this operation failed${op.revertReason ? ` (revert data ${op.revertReason})` : ""}; its calls were undone and the gas was still paid.` : null;
+  // A receipt that cannot be checked swap by swap is noted on the step, but the operation itself succeeded:
+  // its status follows the EntryPoint's verdict only.
+  const swaps = op.calls.flatMap((c) => (c.swap ? [c.swap] : []));
+  const checkNote = !op.success ? "" : swaps.some((x) => x.evidence === "unattributable") ? ` Its ${swaps.length} swaps could not be told apart in the receipt (router events missing or out of step with the calls), so no received amount is attributed to any one of them.` : swaps.some((x) => !x.consistent) ? " A swap in it could not be reconciled with its receipt (amount paid, minimum received or the router's own event)." : "";
   return {
     type: "tool",
     id: op.userOpHash,
     seq,
     tool: kind,
-    label: `${kind}${swap ? ` ${tokenName(tokens, swap.tokenIn)} → ${tokenName(tokens, swap.tokenOut)}` : ""}`,
+    label: `${kind}${swaps.length > 1 ? ` (${swaps.length} swaps)` : swap ? ` ${tokenName(tokens, swap.tokenIn)} → ${tokenName(tokens, swap.tokenOut)}` : ""}`,
     target: op.calls.map((c) => c.target).join(", "),
     input: `${parts.join("; ")}. Signed by ${signerLabel(op, account)}${op.deploysAccount ? "; this operation also deployed the account" : ""}.`,
-    output: op.success ? `Succeeded in transaction ${op.txHash} (block ${op.block}); gas ${fmtUnits(op.actualGasCostWei, 18)} ETH paid by Nomad's paymaster.${op.calls.some((c) => c.valueWei !== "0") ? " ETH sent with a call is read from the calldata (native ETH leaves no log); the operation's success shows it was sent." : ""}${op.moves.length ? ` Token movements of ${shortAddr(account.address)}: ${op.moves.map((m) => `${m.from === account.address ? "−" : "+"}${amount(tokens, m.token, m.amount)}`).join(", ")}.` : ""}` : null,
+    output: op.success ? `Succeeded in transaction ${op.txHash} (block ${op.block}); gas ${fmtUnits(op.actualGasCostWei, 18)} ETH paid by Nomad's paymaster.${op.calls.some((c) => c.valueWei !== "0") ? " ETH sent with a call is read from the calldata (native ETH leaves no log); the operation's success shows it was sent." : ""}${op.moves.length ? ` Token movements of ${shortAddr(account.address)}: ${op.moves.map((m) => `${m.from === account.address ? "−" : "+"}${amount(tokens, m.token, m.amount)}`).join(", ")}.` : ""}${checkNote}` : null,
     startedAt: at,
     finishedAt: at,
     durationMs: null,
-    status: op.success && !failure ? "succeeded" : "failed",
+    status: op.success ? "succeeded" : "failed",
     failure,
     retryOf: null,
     riskFlag: null,
@@ -345,7 +351,10 @@ function opStep(op: NomadOp, seq: number, tokens: Record<string, NomadTokenMeta>
 /** A Nomad account's sponsored operations as one on-chain record, with its transactions and findings. */
 function nomadOpsIntoCase(b: CaseBuilder, account: NomadAccount, walletNode: string, ev: NomadOpsEvidence, tokens: Record<string, NomadTokenMeta>, times: Record<string, number>, agentNode?: string) {
   const ref = RPC_NOMAD(`UserOperationEvent(sender ${account.address}, paymaster ${NOMAD.paymaster}) on EntryPoint ${NOMAD.entryPoint}`);
-  b.source({ connector: NOMAD_SRC, label: "Operations paid by Nomad's paymaster", target: account.address, status: ev.total ? "ok" : "empty", detail: ev.total ? `${ev.total} operation${ev.total === 1 ? "" : "s"} since block ${NOMAD.firstBlock.toLocaleString("en-US")}; the newest ${ev.ops.length} decoded and checked against their receipts.` : "Nomad's paymaster has paid for no operation of this account.", records: ev.total });
+  // With part of the history unread, the count is a lower bound and "none" cannot be claimed.
+  const gaps = ev.gaps ?? [];
+  const partial = gaps.length ? ` Part of the history could not be read (${describeGaps(gaps)}), so there may be more.` : "";
+  b.source({ connector: NOMAD_SRC, label: "Operations paid by Nomad's paymaster", target: account.address, status: ev.total ? "ok" : gaps.length ? "error" : "empty", detail: ev.total ? `${gaps.length ? "At least " : ""}${ev.total} operation${ev.total === 1 ? "" : "s"} since block ${NOMAD.firstBlock.toLocaleString("en-US")}; the newest ${ev.ops.length} decoded and checked against their receipts.${partial}` : gaps.length ? `No operation was found in the part of the history that could be read.${partial}` : "Nomad's paymaster has paid for no operation of this account.", records: ev.total });
   for (const f of ev.failed) b.limit(`Operation in ${f.hash} could not be decoded: ${f.reason}`);
   if (ev.total > ev.ops.length + ev.failed.length) b.limit(`${ev.total - ev.ops.length - ev.failed.length} older operations of ${shortAddr(account.address)} were counted but not decoded (the newest ${ev.ops.length} are shown).`);
   if (!ev.ops.length) return;
@@ -381,15 +390,21 @@ function nomadOpsIntoCase(b: CaseBuilder, account: NomadAccount, walletNode: str
   if (account.role === "agent")
     b.finding({ severity: "low", basis: "derived", confidence: "high", title: ev.ops.length === 1 ? `The one decoded operation of ${shortAddr(account.address)} was signed with ${runner ? "a session key" : "the owner key"}` : `${runner} of the ${ev.ops.length} decoded operations of ${shortAddr(account.address)} were signed with a session key, ${bySigner.owner} with the owner key`, detail: `The key is read from each operation's nonce key. Nomad's wallet code installs a session key for its hosted runner, limited to approvals and Stoa swaps, so the session-key operations are inferred to be the runner's; the chain does not record who holds the key. Owner-key operations are the creator's own, such as withdrawals.${bySigner["session-key-install"] ? ` The session key was installed by ${bySigner["session-key-install"] === 1 ? "one operation" : `${bySigner["session-key-install"]} operations`} in this range.` : ""}`, evidence: [walletNode, ...ev.ops.slice(-3).map((o) => `transaction:mainnet:${o.txHash}`)], recommendation: null });
   for (const op of ev.ops) {
-    const sw = op.calls.find((c) => c.swap)?.swap;
+    const swaps = op.calls.flatMap((c) => (c.swap ? [c.swap] : []));
     if (!op.success) {
       b.finding({ severity: "medium", basis: "verified", confidence: "high", title: `Operation in ${shortAddr(op.txHash)} failed`, detail: `The EntryPoint's UserOperationEvent reports success = false for this ${opKind(op)} signed by ${signerLabel(op, account)}. Its calls were undone; Nomad's paymaster still paid ${fmtUnits(op.actualGasCostWei, 18)} ETH of gas. The chain does not record why the run attempted it.`, evidence: [`transaction:mainnet:${op.txHash}`], recommendation: "Check the token's allowance, the swap's minimum output and its deadline at that block." });
       // Its transfers were undone, so there is no swap outcome to check and nothing was paid out.
       continue;
     }
-    if (sw && !sw.consistent) b.finding({ severity: "medium", basis: "derived", confidence: "medium", title: `Swap in ${shortAddr(op.txHash)} could not be reconciled with its receipt`, detail: `Call: ${sw.amountIn} in, at least ${sw.minOut} out. Receipt: ${sw.paid} paid to the router, ${sw.received} received from it; router event ${sw.routerEventMatches === null ? "absent" : sw.routerEventMatches ? "matches" : "differs"}. Tokens that take a fee on transfer, or a route that pays out from a pool rather than the router, also produce this, so it is not by itself evidence of loss.`, evidence: [`transaction:mainnet:${op.txHash}`], recommendation: "Inspect the transaction's logs on the explorer." });
-    if (sw && !sw.recipientIsAccount)
-      b.finding({ severity: account.role === "agent" && op.signer !== "owner" ? "high" : "low", basis: "verified", confidence: "high", title: `Swap in ${shortAddr(op.txHash)} paid out to ${sw.recipient === NOMAD.treasury ? "Nomad's treasury" : shortAddr(sw.recipient)}, not to the account`, detail: `Signed by ${signerLabel(op, account)}: swapped ${amount(tokens, sw.tokenIn, sw.amountIn)} and the output (${amount(tokens, sw.tokenOut, sw.received)}) went to ${sw.recipient}.${sw.recipient === NOMAD.treasury ? " Paying Nomad's treasury from a main account matches Nomad's credit top-ups paid in $NOMAD (inferred from Nomad's code, not stated on-chain)." : ""}`, evidence: [`transaction:mainnet:${op.txHash}`], recommendation: account.role === "agent" && op.signer !== "owner" ? "A runner swap that pays out elsewhere moves the agent's funds out of its wallet; ask Nomad why." : null });
+    const nth = (i: number) => (swaps.length > 1 ? ` (swap ${i + 1} of ${swaps.length})` : "");
+    if (swaps.some((x) => x.evidence === "unattributable"))
+      b.finding({ severity: "medium", basis: "derived", confidence: "high", title: `The ${swaps.length} swaps in ${shortAddr(op.txHash)} could not be checked one by one`, detail: `The operation made ${swaps.length} Stoa swaps, but the router swap events in its receipt do not pair one to one with those calls (some are missing or extra), so Solace cannot tell which transfers belong to which swap. No received amount is attributed to any of them, and none is added up across them. This is not by itself evidence of loss.`, evidence: [`transaction:mainnet:${op.txHash}`], recommendation: "Inspect the transaction's logs on the explorer." });
+    swaps.forEach((sw, i) => {
+      if (sw.evidence !== "unattributable" && !sw.consistent)
+        b.finding({ severity: "medium", basis: "derived", confidence: "medium", title: `Swap in ${shortAddr(op.txHash)}${nth(i)} could not be reconciled with its receipt`, detail: `Call: ${sw.amountIn} in, at least ${sw.minOut} out. Receipt${sw.evidence === "own-logs" && swaps.length > 1 ? " (this swap's own logs)" : ""}: ${sw.paid} paid to the router, ${sw.received} received from it; router event ${sw.routerEventMatches === null ? "absent" : sw.routerEventMatches ? "matches" : "differs"}. Tokens that take a fee on transfer, or a route that pays out from a pool rather than the router, also produce this, so it is not by itself evidence of loss.`, evidence: [`transaction:mainnet:${op.txHash}`], recommendation: "Inspect the transaction's logs on the explorer." });
+      if (!sw.recipientIsAccount)
+        b.finding({ severity: account.role === "agent" && op.signer !== "owner" ? "high" : "low", basis: "verified", confidence: "high", title: `Swap in ${shortAddr(op.txHash)}${nth(i)} paid out to ${sw.recipient === NOMAD.treasury ? "Nomad's treasury" : shortAddr(sw.recipient)}, not to the account`, detail: `Signed by ${signerLabel(op, account)}: swapped ${amount(tokens, sw.tokenIn, sw.amountIn)} and the output${sw.received !== null ? ` (${amount(tokens, sw.tokenOut, sw.received)})` : ""} went to ${sw.recipient}.${sw.recipient === NOMAD.treasury ? " Paying Nomad's treasury from a main account matches Nomad's credit top-ups paid in $NOMAD (inferred from Nomad's code, not stated on-chain)." : ""}`, evidence: [`transaction:mainnet:${op.txHash}`], recommendation: account.role === "agent" && op.signer !== "owner" ? "A runner swap that pays out elsewhere moves the agent's funds out of its wallet; ask Nomad why." : null });
+    });
   }
 }
 
@@ -429,12 +444,13 @@ async function nomadAgentIntoCase(b: CaseBuilder, deps: Deps, network: NetworkId
     const tx = b.node({ id: `transaction:mainnet:${ev.mint.txHash}`, kind: "transaction", label: `mint ${shortAddr(ev.mint.txHash)}`, attrs: { hash: ev.mint.txHash, block: ev.mint.block, time: t ? new Date(t * 1000).toISOString() : null, from: ev.mint.creator, to: NOMAD.agents, method: "mint", interpretation: `Minted Nomad agent #${tokenId} "${name}" with package hash ${ev.mint.packageHash}` }, provenance: [mp] });
     b.edge(ident, tx, "recorded-in", mp);
   }
-  const scanNote = `Log scans cover blocks ${ev.scan.fromBlock.toLocaleString("en-US")}–${ev.scan.toBlock.toLocaleString("en-US")} (Nomad's contracts did not exist earlier) in ${ev.scan.logQueries} queries.`;
+  const scanNote = scanText(ev.scan);
+  nomadGapLimits(b, ev.scan);
   if (ev.creatorAccount) {
     const creator = accountNode(b, ev.creatorAccount);
     if (ev.mint) b.edge(creator, `transaction:mainnet:${ev.mint.txHash}`, "sent", prov(b, NOMAD_SRC, RPC_NOMAD(`Minted(${tokenId}) creator`), "verified", { note: "The creator account minted the token through an ERC-4337 operation." }));
-    b.source({ connector: NOMAD_SRC, label: "Nomad account factory", target: ev.creatorAccount.address, status: "ok", detail: `The token was minted by a Nomad ${ev.creatorAccount.role === "main" ? "main account" : "agent wallet"} whose owner at deployment was ${ev.creatorAccount.owner}. That owner has ${ev.ownerAgentWallets} deployed agent wallet${ev.ownerAgentWallets === 1 ? "" : "s"}. ${scanNote}`, records: 1 + ev.ownerAgentWallets });
-  } else b.source({ connector: NOMAD_SRC, label: "Nomad account factory", target: ev.mint?.creator ?? `#${tokenId}`, status: "empty", detail: `${ev.walletNote ?? ""} ${scanNote}`.trim(), records: 0 });
+    b.source({ connector: NOMAD_SRC, label: "Nomad account factory", target: ev.creatorAccount.address, status: "ok", detail: `The token was minted by a Nomad ${ev.creatorAccount.role === "main" ? "main account" : "agent wallet"} whose owner at deployment was ${ev.creatorAccount.owner}. That owner has ${ev.walletNote?.startsWith("Part of the owner's") ? "at least " : ""}${ev.ownerAgentWallets} deployed agent wallet${ev.ownerAgentWallets === 1 ? "" : "s"}. ${scanNote}`, records: 1 + ev.ownerAgentWallets });
+  } else b.source({ connector: NOMAD_SRC, label: "Nomad account factory", target: ev.mint?.creator ?? `#${tokenId}`, status: ev.creatorChecked === false ? "error" : "empty", detail: `${ev.walletNote ?? ""} ${scanNote}`.trim(), records: 0 });
   if (!ev.wallet) {
     if (ev.walletNote) b.limit(`Nomad agent #${tokenId}: ${ev.walletNote}`);
     return `${name} (Nomad agent #${tokenId})`;
@@ -461,13 +477,14 @@ async function nomadAccountIntoCase(b: CaseBuilder, deps: Deps, network: Network
     return;
   }
   for (const l of NOMAD_LIMITS) b.limit(l);
+  nomadGapLimits(b, ev.scan);
   const a = ev.account;
   accountNode(b, a);
   // A smart account sends nothing itself: bundlers submit its operations, so "no sent transactions" is expected.
   const sent = b.findings.find((f) => f.title === `Sent transactions of ${shortAddr(address)} are not visible in the scanned range`);
   if (sent)
     Object.assign(sent, { severity: "low", basis: "derived", title: `${shortAddr(address)} sends no transactions itself: it is an ERC-4337 smart account`, detail: "Its actions are operations that bundlers submit through the EntryPoint, so they appear as the bundler's transactions. They are listed below from the EntryPoint's events instead.", recommendation: null } satisfies Partial<typeof sent>);
-  b.source({ connector: NOMAD_SRC, label: "Nomad account check", target: address, status: "ok", detail: `A Nomad ${a.role === "main" ? "main account" : "agent wallet"}; its owner at deployment was ${a.owner}.${a.role === "main" ? ` It minted ${ev.mintedByAccount.length} agent token${ev.mintedByAccount.length === 1 ? "" : "s"}${ev.mintedByAccount.length ? ` (${ev.mintedByAccount.map((m) => `#${m.tokenId}`).join(", ")})` : ""}.` : ""}`, records: 1 });
+  b.source({ connector: NOMAD_SRC, label: "Nomad account check", target: address, status: "ok", detail: `A Nomad ${a.role === "main" ? "main account" : "agent wallet"}; its owner at deployment was ${a.owner}.${a.role === "main" ? ` It minted ${ev.mintsComplete === false ? "at least " : ""}${ev.mintedByAccount.length} agent token${ev.mintedByAccount.length === 1 ? "" : "s"}${ev.mintedByAccount.length ? ` (${ev.mintedByAccount.map((m) => `#${m.tokenId}`).join(", ")})` : ""}.` : ""}`, records: 1 });
   let agentNode: string | undefined;
   if (ev.linkedMint) {
     const m = ev.linkedMint.mint;
@@ -476,6 +493,19 @@ async function nomadAccountIntoCase(b: CaseBuilder, deps: Deps, network: Network
   } else if (ev.linkNote) b.limit(`Nomad agent wallet ${shortAddr(a.address)}: ${ev.linkNote}`);
   if (ev.ops) nomadOpsIntoCase(b, a, walletNode, ev.ops, ev.tokens, ev.blockTimes, agentNode);
   else if (ev.opsError) nomadOpsUnavailable(b, a.address, ev.opsError);
+}
+
+/** "Log scans cover blocks a–b … in n queries", with the retries and unread ranges when there were any. */
+function scanText(scan: NomadScan): string {
+  const retried = scan.splits ? ` ${scan.splits} range${scan.splits === 1 ? " was" : "s were"} retried in smaller parts after a timeout or a too-large refusal.` : "";
+  const unread = scan.gaps?.length ? ` Some ranges could not be read; they are listed in the limitations.` : "";
+  return `Log scans cover blocks ${scan.fromBlock.toLocaleString("en-US")}–${scan.toBlock.toLocaleString("en-US")} (Nomad's contracts did not exist earlier) in ${scan.logQueries} queries.${retried}${unread}`;
+}
+
+/** One limitation per unread range: the evidence there is missing, which is not the same as absent. */
+function nomadGapLimits(b: CaseBuilder, scan: NomadScan) {
+  for (const g of scan.gaps ?? [])
+    b.limit(`Nomad: ${g.what} could not be read in ${describeGaps([g])} (${g.reason}). Anything recorded there is missing from this case; that is a gap in the evidence, not evidence that nothing happened.`);
 }
 
 /** The operations could not be read: say so, and never present the account as inactive. */

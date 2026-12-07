@@ -75,7 +75,9 @@ describe("Nomad sponsored operations (real transactions)", () => {
     for (const n of ["main-sell", "install-trade", "runner-buy", "runner-sell", "treasury-topup", "mint-with-swap"]) {
       const sw = byName(n).op.calls.find((c) => c.swap)!.swap!;
       expect(sw.paid, n).toBe(sw.amountIn);
-      expect(BigInt(sw.received) >= BigInt(sw.minOut), n).toBe(true);
+      expect(BigInt(sw.received!) >= BigInt(sw.minOut), n).toBe(true);
+      expect(sw.evidence, n).toBe("own-logs");
+      expect(sw.routerEvent?.amountIn, n).toBe(sw.amountIn);
       expect(sw.routerEventMatches, n).toBe(true);
       expect(sw.consistent, n).toBe(true);
     }
@@ -145,6 +147,85 @@ describe("Nomad sponsored operations (real transactions)", () => {
       l.topics[0] === TOPICS.userOperation && l.topics[2] === topicOfAddress(o.sender) ? { ...l, data: `0x${"0".repeat(63)}9${l.data.slice(66)}` } : l,
     );
     expect(decodeSponsoredOps(o.tx, { ...o.receipt, logs }, o.sender)).toEqual([]);
+  });
+
+  /**
+   * Two Stoa swaps of the same pair (USDG → the same token) in ONE operation, built from the real
+   * runner-buy transaction: its approve + swap calls are repeated with half the input, and its swap logs
+   * (account → router payment, pool hops, router → account payout, router event) are repeated with the
+   * second swap's own amounts. Summing over the operation would merge them; each must keep its own.
+   */
+  function twoSwaps(mut: { out2?: (out1: bigint, min2: bigint) => bigint; dropSecondRouterEvent?: boolean } = {}) {
+    const { o } = byName("runner-buy");
+    const acc = o.sender;
+    const handle = decodeFunctionData({ abi: NOMAD_ABI.handleOps, data: o.tx.input as Hex }).args;
+    const op = handle[0].find((x) => x.sender.toLowerCase() === acc)!;
+    const d = decodeFunctionData({ abi: NOMAD_ABI.account, data: op.callData });
+    const calls = d.functionName === "executeBatch" ? [...d.args[0]] : [{ target: d.args[0], value: d.args[1], data: d.args[2] }];
+    const swapCall = calls.find((c) => c.data.startsWith("0x8ccfa2ca"))!;
+    const p = decodeFunctionData({ abi: NOMAD_ABI.swap, data: swapCall.data }).args[0];
+    const in2 = p.amountIn / 2n, min2 = p.minOut / 2n;
+    const swap2 = encodeFunctionData({ abi: NOMAD_ABI.swap, functionName: "swap", args: [{ ...p, amountIn: in2, minOut: min2 }] });
+    const callData = encodeFunctionData({ abi: NOMAD_ABI.account, functionName: "executeBatch", args: [[...calls, ...calls.map((c) => (c === swapCall ? { ...c, data: swap2 } : c))]] });
+    const input = encodeFunctionData({ abi: NOMAD_ABI.handleOps, args: [handle[0].map((x) => (x === op ? { ...op, callData } : x)), handle[1]] });
+
+    const L = o.receipt.logs;
+    const before = L.findIndex((l) => l.topics[0] === TOPICS.beforeExecution);
+    const evAt = L.findIndex((l) => l.topics[0] === TOPICS.userOperation && l.topics[2] === topicOfAddress(acc));
+    const seg1 = L.slice(before + 1, evAt);
+    const tokenIn = p.tokenIn.toLowerCase(), tokenOut = p.tokenOut.toLowerCase();
+    const from = (l: RawLog) => `0x${l.topics[1].slice(26)}`, to = (l: RawLog) => `0x${l.topics[2].slice(26)}`;
+    const isPay = (l: RawLog) => l.topics[0] === TOPICS.transfer && l.address.toLowerCase() === tokenIn && from(l) === acc && to(l) === NOMAD.stoaRouter;
+    const isPayout = (l: RawLog) => l.topics[0] === TOPICS.transfer && l.address.toLowerCase() === tokenOut && from(l) === NOMAD.stoaRouter && to(l) === acc;
+    const isRouterEvent = (l: RawLog) => l.address.toLowerCase() === NOMAD.stoaRouter && l.topics[0].startsWith(TOPICS.stoaSwap);
+    expect(seg1.filter(isRouterEvent)).toHaveLength(1);
+    const out1 = BigInt(seg1.find(isPayout)!.data);
+    const out2 = mut.out2 ? mut.out2(out1, min2) : out1 / 2n;
+    const word = (n: bigint) => n.toString(16).padStart(64, "0");
+    const seg2 = seg1
+      .map((l, k) => {
+        let data = l.data;
+        if (isPay(l)) data = `0x${word(in2)}`;
+        else if (isPayout(l)) data = `0x${word(out2)}`;
+        else if (isRouterEvent(l)) data = `0x${l.data.slice(2, 130)}${word(in2)}${word(out2)}${l.data.slice(258)}`;
+        return { ...l, data, logIndex: `0x${(1000 + k).toString(16)}` };
+      })
+      .filter((l) => !(mut.dropSecondRouterEvent && isRouterEvent(l)));
+    const logs = [...L.slice(0, before + 1), ...seg1, ...seg2, ...L.slice(evAt)];
+    const decoded = decodeSponsoredOps({ ...o.tx, input }, { ...o.receipt, logs }, acc);
+    expect(decoded).toHaveLength(1);
+    return { op: decoded[0], in1: p.amountIn, in2, out1, out2, min2 };
+  }
+
+  it("two swaps of the same pair in one operation keep their own amounts and router events", () => {
+    const { op, in1, in2, out1, out2 } = twoSwaps();
+    const swaps = op.calls.filter((c) => c.swap).map((c) => c.swap!);
+    expect(swaps).toHaveLength(2);
+    expect(opKind(op)).toBe("trade");
+    expect(swaps.map((s) => [s.paid, s.received, s.amountIn])).toEqual([
+      [in1.toString(), out1.toString(), in1.toString()],
+      [in2.toString(), out2.toString(), in2.toString()],
+    ]);
+    for (const s of swaps) expect(s).toMatchObject({ evidence: "own-logs", consistent: true, routerEventMatches: true });
+    expect(swaps[0].routerEvent!.amountOut).toBe(out1.toString());
+    expect(swaps[1].routerEvent!.amountOut).toBe(out2.toString());
+    expect(swaps[0].routerEvent!.logIndex).not.toBe(swaps[1].routerEvent!.logIndex);
+    // The operation's token movements still list every transfer.
+    expect(op.moves.filter((m) => m.to === NOMAD.stoaRouter).map((m) => m.amount)).toEqual([in1.toString(), in2.toString()]);
+  });
+
+  it("only the swap whose own receipt falls short is inconsistent", () => {
+    const { op, min2 } = twoSwaps({ out2: (_o, m) => m - 1n });
+    const [a, b] = op.calls.filter((c) => c.swap).map((c) => c.swap!);
+    expect(a.consistent).toBe(true);
+    expect(b).toMatchObject({ consistent: false, received: (min2 - 1n).toString(), routerEventMatches: true });
+  });
+
+  it("swaps whose router events do not pair with the calls are unattributable, never merged", () => {
+    const { op } = twoSwaps({ dropSecondRouterEvent: true });
+    const swaps = op.calls.filter((c) => c.swap).map((c) => c.swap!);
+    expect(swaps).toHaveLength(2);
+    for (const s of swaps) expect(s).toMatchObject({ evidence: "unattributable", paid: null, received: null, consistent: false, routerEvent: null });
   });
 
   it("an owner withdrawal from an agent wallet sends every token to the owner's main account", () => {

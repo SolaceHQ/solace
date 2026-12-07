@@ -252,6 +252,7 @@ What each claim rests on:
 | The account's owner | Verified, at deployment | The factory event records the owner when the account was deployed; a later change of owner is not checked |
 | A swap is consistent | Verified | Amount paid equals `amountIn`, amount received ≥ `minOut`, and the router's own event reports the same amounts |
 | A swap could not be reconciled | Derived (medium) | One of the three checks fails on a successful operation. Fee-on-transfer tokens or a route that pays out from a pool also cause this, so it is not reported as a loss. Failed operations are reported once, as failed: their transfers were undone, so no swap check or payout finding is made for them |
+| Each swap's amounts | Verified | Stoa's router emits one swap event at the end of each swap, so an operation's logs are cut there: each swap is checked against its own payment, payout and router event (tokens, amounts and recipient). Several swaps of the same pair in one operation keep their own amounts. If the router events do not pair one to one with the swap calls, no amount is attributed to any swap and nothing is added up across them; the case says the swaps could not be checked one by one |
 
 Every operation is one step of an "On-chain activity" record. Steps are operations, not runs.
 A bundle can carry several operations of one account; each `UserOperationEvent` is matched to its operation by
@@ -271,6 +272,17 @@ were linked to a wallet by the rule above (re-checked on 2026-12-07 at head 132,
 decoded, none failed, no bundle with more than one operation; 9 tokens now link one-to-one to 9 wallets, the
 nearest competing mint 3,053 seconds away and the owner's wallets at least 12,094 seconds apart); the others have no agent wallet of the same owner close
 before the mint (uploaded packages, or wallets not yet deployed).
+
+**Timeouts and partial history.** Log scans query 10M blocks at a time. A query that times out, or that
+the RPC refuses as too large, is split in half and both halves retried, down to 50,000 blocks, using at most
+24 extra queries per investigation. Every retry still goes through the RPC client, so its rate limiting,
+429 backoff, per-investigation call cap (900) and 50-second deadline are unchanged; a rate limit, the cap
+or the deadline is never answered with more queries. Ranges that still cannot be read are listed in the
+case's limitations with their block numbers and reason. What was read is kept. Counts become lower bounds
+("at least"), no absence is claimed (not "no operations", not "not a Nomad account"), and no wallet is
+linked to a token when part of the owner's wallet or mint history is missing. Checked live on 2026-12-07:
+the RPC's real "too large" refusals were split down to 30,000 blocks and completed, and an injected timeout
+gave exactly the same 14 tokens as an uninterrupted scan.
 
 **RPC limits.** The public RPC has no historical state (`eth_call` and `eth_getCode` at past blocks
 fail), so deployment blocks and history come from events. Log queries filtered by address can span
