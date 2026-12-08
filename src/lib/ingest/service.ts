@@ -21,6 +21,7 @@ import {
   type RejectionCode,
   type RequestErrorCode,
 } from "./contract";
+import { logError } from "@/lib/server/logError";
 
 /**
  * POST /api/v1/ingest (solace.ingest.v1). See docs/ingestion.md for the contract.
@@ -392,7 +393,7 @@ export async function handleIngest(req: Request): Promise<Response> {
   } catch (e) {
     // Nothing of this batch was written (the transaction rolled back), so a retry is safe and is not
     // counted as a duplicate. The request itself was counted towards the daily and monthly limits.
-    console.error("[ingest] write failed", e instanceof Error ? e.name : "unknown");
+    logError("[ingest] write failed", e);
     return fail("INTERNAL", "The batch could not be stored. Nothing from it was kept; retry it.", 5);
   }
   const { stored: stored_, duplicates, endedNow } = outcome;

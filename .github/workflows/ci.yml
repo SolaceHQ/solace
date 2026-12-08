@@ -1,0 +1,107 @@
+# Continuous integration: every push and pull request runs the full verification the delivery workflow
+# requires (CLAUDE.md): type-check, lint, unit tests, production build, browser tests, the real-Postgres
+# concurrency tests and the Python SDK tests. Any failing step fails the workflow.
+#
+# No secrets are used or needed: the browser tests run against a mock RPC and an in-memory database
+# (playwright.config.ts), the Postgres tests against a throwaway service container. Nothing is deployed
+# and no production configuration is read.
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  check:
+    name: npm run check (Node ${{ matrix.node }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        # 26 is the production runtime; 22 is the oldest maintained LTS the package supports.
+        node: ["22", "26"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+      # The browser tests run the Python SDK examples (e2e/sdk.spec.ts, e2e/tutorial.spec.ts).
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: npm ci
+      - name: Install the Playwright browser
+        run: npx playwright install --with-deps chromium
+      - name: Type-check
+        run: npm run typecheck
+      - name: Lint
+        run: npm run lint
+      # Type-check and lint again inside `check` (cheap); this runs tests, build and browser tests.
+      - name: npm run check (type-check, lint, unit tests, production build, browser tests)
+        run: npm run check
+
+  postgres:
+    name: Postgres concurrency tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: solace
+          POSTGRES_PASSWORD: ci-only-throwaway
+          POSTGRES_DB: solace_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U solace -d solace_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      # A throwaway database in a service container that exists only for this job.
+      SOLACE_TEST_PG_URL: postgresql://solace:ci-only-throwaway@localhost:5432/solace_test?sslmode=disable
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "26"
+          cache: npm
+      - run: npm ci
+      # The same files scripts/test-postgres.sh runs locally against a temporary cluster. They skip
+      # themselves without SOLACE_TEST_PG_URL, so a run where any test was skipped fails here.
+      - name: Real-Postgres tests
+        run: |
+          npx vitest run src/lib/ingest/concurrency.pg.test.ts src/lib/discovery/cases.pg.test.ts src/lib/workspace/sessions.pg.test.ts \
+            --reporter=default --reporter=json --outputFile="$RUNNER_TEMP/pg-results.json"
+          node -e 'const r = require(process.argv[1]); if (!(r.numPassedTests > 0) || r.numPendingTests > 0) { console.error("Postgres tests were skipped"); process.exit(1); }' "$RUNNER_TEMP/pg-results.json"
+
+  python-sdk:
+    name: Python SDK tests (Python ${{ matrix.python }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.9", "3.10", "3.11", "3.12", "3.13", "3.14"]
+    defaults:
+      run:
+        working-directory: sdk/python
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+          allow-prereleases: true
+      - run: python -m pip install --upgrade pip
+      - run: python -m pip install ".[test]"
+      - run: python -m pytest -q -p no:cacheprovider tests

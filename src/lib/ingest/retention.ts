@@ -1,6 +1,7 @@
 import "server-only";
 import { db, DatabaseNotConfigured } from "@/lib/db";
 import { ingestLimits } from "./limits";
+import { logError } from "@/lib/server/logError";
 
 /**
  * Retention housekeeping. Deletes, in bounded batches:
@@ -99,7 +100,7 @@ export async function maybeRunHousekeeping(): Promise<HousekeepingResult | null>
     return await s.running;
   } catch (e) {
     if (e instanceof DatabaseNotConfigured) return null;
-    console.error("[housekeeping] failed", e instanceof Error ? e.name : "unknown");
+    logError("[housekeeping] failed", e);
     s.at = 0; // retry on the next opportunity
     return null;
   } finally {

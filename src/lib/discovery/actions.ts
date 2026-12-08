@@ -9,6 +9,7 @@ import { ImportError, IMPORT_MAX_BYTES } from "@/lib/agents/importFile";
 import { identify } from "./identify";
 import { defaultDeps, investigateFile, investigateIdentifier } from "./investigate";
 import { CaseStorageFull, CaseTooLarge, saveCase, WorkspaceCasesFull, workspaceRuns } from "./cases";
+import { logError } from "@/lib/server/logError";
 
 /**
  * Start an investigation from an identifier or an uploaded execution record. Each runs in the
@@ -70,7 +71,7 @@ export async function investigateIdentifierAction(_: InvestigateState, form: For
   } catch (e) {
     const msg = failure(e);
     if (msg) return { error: msg, value };
-    console.error("[investigate] failed", e instanceof Error ? e.name : "unknown");
+    logError("[investigate] failed", e);
     return { error: "The investigation could not be completed. Try again in a moment.", value };
   }
   redirect(`/app/cases/${caseId}`);
@@ -89,7 +90,7 @@ export async function importExecutionAction(_: InvestigateState, form: FormData)
   } catch (e) {
     const msg = failure(e);
     if (msg) return { error: msg };
-    console.error("[import] failed", e instanceof Error ? e.name : "unknown");
+    logError("[import] failed", e);
     return { error: "The file could not be investigated." };
   }
   redirect(`/app/cases/${caseId}`);

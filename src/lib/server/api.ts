@@ -5,6 +5,7 @@ import { bucketKey, chargeExtra, clientKeyFrom, takeToken, type RateLane } from 
 import { runWithBudget } from "./requestContext";
 import { networkSchema } from "@/lib/validation";
 import type { NetworkId } from "@/config/chains";
+import { logError } from "@/lib/server/logError";
 
 export interface ApiError {
   error: { code: string; message: string; retryAfterSeconds?: number };
@@ -74,7 +75,7 @@ export async function handle(req: Request, opts: HandleOptions, fn: (network: Ne
       if (e.status >= 500) console.warn(`[api] ${new URL(req.url).pathname.split("/").slice(0, 4).join("/")} ${e.code}`);
       return json({ error: { code: e.code, message: e.message } }, e.status, e.status === 503 ? { "retry-after": "3" } : {});
     }
-    console.error("[api] unexpected error", e instanceof Error ? e.name : "unknown");
+    logError("[api] unexpected error", e);
     return json({ error: { code: "INTERNAL", message: "Unexpected server error." } }, 500);
   } finally {
     clear();
