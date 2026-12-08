@@ -87,7 +87,8 @@ jobs:
 
   python-sdk:
     name: Python SDK tests (Python ${{ matrix.python }})
-    runs-on: ubuntu-latest
+    # setup-python publishes no Python 3.9 build for ubuntu-latest (Ubuntu 26.04); 24.04 has one.
+    runs-on: ${{ matrix.python == '3.9' && 'ubuntu-24.04' || 'ubuntu-latest' }}
     timeout-minutes: 15
     strategy:
       fail-fast: false
