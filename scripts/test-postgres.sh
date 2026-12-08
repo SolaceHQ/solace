@@ -3,7 +3,7 @@
 # real row and advisory locks), through the same `pg` driver path production uses.
 #
 # Starts a temporary cluster on a random local port in a temporary directory, runs
-# the *.pg.test.ts files (ingest concurrency, case storage, workspace redemption) with DATABASE_URL
+# the *.pg.test.ts files (ingest concurrency, case storage, workspace redemption, error logs) with DATABASE_URL
 # pointing at it, then stops and deletes it.
 # Needs the Postgres server binaries (initdb, pg_ctl); set PG_BIN if they are not on PATH.
 # Touches no other database and no configuration.
@@ -33,4 +33,4 @@ trap cleanup EXIT
 "${RUN_AS[@]}" "$PG_BIN/createdb" -h 127.0.0.1 -p "$PORT" -U solace solace_test
 
 export SOLACE_TEST_PG_URL="postgresql://solace@127.0.0.1:$PORT/solace_test?sslmode=disable"
-npx vitest run src/lib/ingest/concurrency.pg.test.ts src/lib/discovery/cases.pg.test.ts src/lib/workspace/sessions.pg.test.ts "$@"
+npx vitest run src/lib/ingest/concurrency.pg.test.ts src/lib/discovery/cases.pg.test.ts src/lib/workspace/sessions.pg.test.ts src/lib/server/logError.pg.test.ts "$@"

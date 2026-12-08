@@ -1,26 +1,25 @@
-import { redact } from "@/lib/ingest/redact";
-
 /**
- * Error logging that says what went wrong without logging what the error was about.
+ * Error logging that says what kind of failure happened, never what it was about.
  *
- * Errors used to be logged by class name only (`[housekeeping] failed error`), which kept data out of
- * the logs but left production failures impossible to diagnose. `describeError` keeps what identifies a
- * failure and nothing that could carry user data or secrets:
- *  - the class name, and a machine code: a Postgres SQLSTATE (`40P01` deadlock, `57014` timeout, ...)
- *    or a Node system code (`ECONNRESET`, `ETIMEDOUT`, ...);
- *  - for database errors, the schema names involved (constraint, table, column, routine, severity),
- *    each checked to be a plain identifier. Never `detail`, `hint`, `where`, the query or its
- *    parameters: Postgres puts row values there;
- *  - the message (its first 2,000 characters), sanitised: secret formats redacted (lib/ingest/redact.ts), quoted text removed
- *    (Postgres and JSON.parse quote the input they reject there), URLs, email and IP addresses and long
- *    token-like strings masked, control characters removed, at most 300 characters;
- *  - the same, one level down, for `cause`; the count of an AggregateError's errors.
- * Request bodies, ingestion payloads, keys and tokens are never passed to it, and it never throws.
+ * Errors used to be logged by class name only, which kept data out of the logs but left production
+ * failures hard to diagnose. `describeError` adds machine-readable fields, each checked against a strict
+ * pattern before it is logged, and nothing else:
+ *  - `name`: the error class (`TypeError`, `DataSourceError`, node-postgres's `error`, ...). Class names
+ *    are set in code, never from input; anything that does not match CLASS_NAME is logged as `Error`;
+ *  - `code`: a Postgres SQLSTATE (`40P01` deadlock, `57014` timeout, `23505` unique violation, ...) or a
+ *    Node / undici error code (`ECONNRESET`, `ERR_INVALID_URL`, `UND_ERR_CONNECT_TIMEOUT`, ...);
+ *  - for database errors, the schema names involved (constraint, table, column, routine) and severity,
+ *    each a plain identifier: they come from the schema, not from row values;
+ *  - the same, one level down, for `cause`; the number of an AggregateError's errors.
+ *
+ * The error MESSAGE is never logged, not even sanitised: Postgres, V8 (JSON.parse), Node and libraries
+ * put the input they reject in it (values, JSON fragments, hostnames, file paths), and pattern-based
+ * scrubbing cannot reliably remove all of it. Neither are Postgres `detail`, `hint`, `where`, the query or
+ * its parameters, or any other property. It never throws.
  */
 export interface ErrorSummary {
   name: string;
   code?: string;
-  message?: string;
   severity?: string;
   constraint?: string;
   table?: string;
@@ -30,42 +29,21 @@ export interface ErrorSummary {
   cause?: ErrorSummary;
 }
 
-const MAX_MESSAGE = 300;
-const IDENT = /^[A-Za-z_][A-Za-z0-9_.$-]{0,62}$/;
-/** SQLSTATE (5 characters) or a Node/library error code such as ECONNRESET or ERR_INVALID_URL. */
-const CODE = /^(?:[0-9A-Z]{5}|[A-Z][A-Z0-9_]{1,47})$/;
-const SEVERITY = /^(?:ERROR|FATAL|PANIC|WARNING|NOTICE|DEBUG|INFO|LOG)$/;
-
-/** Longest message prefix examined; the result is at most MAX_MESSAGE characters anyway. */
-const MAX_INPUT = 2_000;
-
 /**
- * A message with anything that could be data or a secret removed. Linear time: every expression is
- * anchored or has bounded quantifiers (an unbounded leading part such as `[^\s@]+@` would be retried from
- * every position of a long run: quadratic, the same flaw as the old redaction expressions).
+ * A class name: PascalCase ending in Error or Exception (TypeError, DataSourceError, AbortError), the
+ * names this codebase gives classes that do not (lib/ingest/admission.ts, lib/db/index.ts), or
+ * node-postgres's `error`. A password or hostname cannot pass for one.
  */
-export function sanitizeErrorMessage(message: string): string {
-  let text = message;
-  if (text.length > MAX_INPUT) {
-    // Cut at the last whitespace so no half of a secret survives a cut too short for the patterns below.
-    text = text.slice(0, MAX_INPUT);
-    const space = Math.max(text.lastIndexOf(" "), text.lastIndexOf("\n"), text.lastIndexOf("\t"));
-    text = space > 0 ? `${text.slice(0, space)} …` : "…";
-  }
-  return redact(text)
-    .replace(/[\u0000-\u001f\u007f]+/g, " ")
-    .replace(/"[^"]*"/g, '"…"')
-    .replace(/'[^']*'/g, "'…'")
-    .replace(/`[^`]*`/g, "`…`")
-    .replace(/\b[a-z][a-z0-9+.-]{0,31}:\/\/\S+/gi, "[url]")
-    .replace(/[^\s@]{1,64}@[^\s@]{1,255}/g, "[email]")
-    .replace(/\b\d{1,3}(?:\.\d{1,3}){3}\b/g, "[ip]")
-    .replace(/\b(?:[0-9a-f]{0,4}:){2,7}[0-9a-f]{0,4}\b/gi, (m) => (m.replace(/:/g, "").length >= 4 ? "[ip]" : m))
-    .replace(/[A-Za-z0-9_+/=-]{20,}/g, "[…]")
-    .replace(/\s+/g, " ")
-    .trim()
-    .slice(0, MAX_MESSAGE);
-}
+const CLASS_NAME = /^(?:[A-Z][A-Za-z0-9]{0,55}(?:Error|Exception)|AdmissionRefused|DatabaseNotConfigured|error)$/;
+/**
+ * A Postgres SQLSTATE (one of Postgres's error classes, then three characters), or a Node (E..., ERR_...)
+ * or undici (UND_ERR_...) error code.
+ */
+const CODE =
+  /^(?:(?:0[0-3]|0[89ABFLPZ]|2[0-8BDF]|3[489BDF]|4[024]|5[3-8]|72|F0|HV|P0|XX)[0-9A-Z]{3}|E[A-Z0-9]{2,30}|ERR_[A-Z0-9_]{2,60}|UND_ERR_[A-Z0-9_]{2,40})$/;
+/** A database identifier as Postgres reports it for a constraint, table, column or routine. */
+const IDENT = /^[A-Za-z_][A-Za-z0-9_]{0,62}$/;
+const SEVERITY = /^(?:ERROR|FATAL|PANIC|WARNING|NOTICE|DEBUG|INFO|LOG)$/;
 
 const pick = (v: unknown, re: RegExp) => (typeof v === "string" && re.test(v) ? v : undefined);
 
@@ -73,17 +51,15 @@ export function describeError(e: unknown, depth = 0): ErrorSummary {
   try {
     if (!(e instanceof Error)) return { name: e === null ? "null" : typeof e };
     const x = e as Error & Record<string, unknown>;
-    const out: ErrorSummary = { name: pick(x.name, IDENT) ?? "Error" };
+    const out: ErrorSummary = { name: pick(x.name, CLASS_NAME) ?? "Error" };
     const code = pick(x.code, CODE);
     if (code) out.code = code;
-    const message = typeof x.message === "string" ? sanitizeErrorMessage(x.message) : "";
-    if (message) out.message = message;
+    const severity = pick(x.severity, SEVERITY);
+    if (severity) out.severity = severity;
     for (const k of ["constraint", "table", "column", "routine"] as const) {
       const v = pick(x[k], IDENT);
       if (v) out[k] = v;
     }
-    const severity = pick(x.severity, SEVERITY);
-    if (severity) out.severity = severity;
     if (Array.isArray(x.errors)) out.errors = x.errors.length;
     if (x.cause !== undefined && depth < 1) out.cause = describeError(x.cause, depth + 1);
     return out;
@@ -94,7 +70,7 @@ export function describeError(e: unknown, depth = 0): ErrorSummary {
 
 /**
  * Log a failure as `<prefix> {json}`. The prefix stays as it was (`[housekeeping] failed`), so existing
- * log searches and alerts keep matching; the JSON is the sanitised summary.
+ * log searches and alerts keep matching; the JSON is the validated summary above.
  */
 export function logError(prefix: string, e: unknown, level: "error" | "warn" = "error"): void {
   let summary: string;
