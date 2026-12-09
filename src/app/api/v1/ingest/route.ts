@@ -1,4 +1,5 @@
 import { handleIngest } from "@/lib/ingest/service";
+import { logError } from "@/lib/server/logError";
 
 /**
  * SDK ingestion (solace.ingest.v1): write-only, authenticated by a workspace ingestion key.
@@ -8,7 +9,7 @@ export async function POST(req: Request) {
   try {
     return await handleIngest(req);
   } catch (e) {
-    console.error("[ingest] unexpected error", e instanceof Error ? e.name : "unknown");
+    logError("[ingest] unexpected error", e);
     return Response.json({ error: { code: "INTERNAL", message: "Unexpected server error." } }, { status: 500, headers: { "cache-control": "no-store", "retry-after": "5" } });
   }
 }

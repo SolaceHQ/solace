@@ -2,6 +2,7 @@ import { timingSafeEqual } from "node:crypto";
 import { sha256 } from "@/lib/security/crypto";
 import { maybeRunHousekeeping, runHousekeeping, type HousekeepingResult } from "@/lib/ingest/retention";
 import { DatabaseNotConfigured } from "@/lib/db";
+import { logError } from "@/lib/server/logError";
 
 /**
  * Scheduled retention housekeeping, called once a day by a Vercel Cron Job (vercel.json), so expired
@@ -49,7 +50,7 @@ export async function GET(req: Request) {
     return Response.json({ ok: true, mode: "scheduled", runs, deleted: total, drained: Date.now() - started <= DRAIN_MS }, { headers: { "cache-control": "no-store" } });
   } catch (e) {
     if (e instanceof DatabaseNotConfigured) return Response.json({ ok: false, error: "no database configured" }, { status: 503 });
-    console.error("[cron housekeeping] failed", e instanceof Error ? e.name : "unknown");
+    logError("[cron housekeeping] failed", e);
     return Response.json({ ok: false }, { status: 500 });
   }
 }

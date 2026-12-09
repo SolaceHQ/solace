@@ -1,5 +1,6 @@
 import "server-only";
 import { after } from "next/server";
+import { logError } from "@/lib/server/logError";
 
 /**
  * Work that must not delay a response: report builds and housekeeping after an ingest request.
@@ -28,7 +29,7 @@ export function defer(label: string, fn: () => Promise<unknown>): void {
     try {
       await fn();
     } catch (e) {
-      console.error(`[deferred:${label}] failed`, e instanceof Error ? e.name : "unknown");
+      logError(`[deferred:${label}] failed`, e);
     }
   };
   try {

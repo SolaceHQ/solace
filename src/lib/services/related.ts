@@ -28,6 +28,7 @@ import {
 import { reconstructTransaction } from "./transaction";
 import { decodeFunctionResult, encodeFunctionData, parseAbi } from "viem";
 import { archiveStateSource } from "@/lib/chain/providers/resolve";
+import { logError } from "@/lib/server/logError";
 
 const allowanceAbi = parseAbi(["function allowance(address owner, address spender) view returns (uint256)"]);
 
@@ -172,7 +173,7 @@ export async function relatedTransactions(network: NetworkId, hash: Hex): Promis
     try {
       await fn();
     } catch (e) {
-      if (!isDataSourceError(e)) console.warn(`[related] ${what}: ${e instanceof Error ? e.name : "error"}`);
+      if (!isDataSourceError(e)) logError(`[related] ${what}:`, e, "warn");
       const reason = isDataSourceError(e) ? e.message : "the data returned was not in the expected shape.";
       limitations.push(`Could not finish checking ${what}: ${reason} Related transactions of that kind may be missing.`);
     }

@@ -14,7 +14,8 @@ import { newId, randomToken, sha256 } from "@/lib/security/crypto";
  *  - Recovery code (opt-in backup): 140 random bits, shown once, single use. Creating a new one
  *    invalidates the previous one.
  *  - Only SHA-256 hashes are stored. Consumption is one conditional UPDATE, so a link or code can attach
- *    at most one browser even under concurrent use.
+ *    at most one browser even under concurrent use. It runs in one transaction with the new session's
+ *    INSERT: if the session cannot be created, the link or code stays unused and can be tried again.
  *  - Revoking a browser makes its cookie useless at once. If it was the workspace's first browser, the
  *    legacy `workspaces.token_hash` is replaced by the hash of a discarded random value, so even code
  *    from before sessions (a rollback) can no longer recognise it.
@@ -138,25 +139,37 @@ export async function peekTransfer(kind: TransferKind, secret: string): Promise<
   return r?.workspace_id ?? null;
 }
 
+/** Test hook: make redemption fail after the link or code is marked used, to prove the whole redemption rolls back. */
+let failAfterConsume = false;
+export function failRedemptionAfterConsumeForTests(on: boolean) {
+  failAfterConsume = on;
+}
+
 /**
- * Use a link or code: consumed atomically, then a new session (with a new token) is created for this
- * browser. Returns the workspace id and the new cookie token, or null if the link or code is unknown,
- * used, expired, or its workspace is gone.
+ * Use a link or code: it is marked used and a new session (with a new token) is created for this
+ * browser, in one transaction. Either both happen or neither does, so a failure while creating the
+ * session never burns a single-use code (a recovery code may be the only way back into a workspace).
+ * Concurrent redemptions of the same link or code: the conditional UPDATE matches for one of them only
+ * (the others wait for its row lock, then see `used_at` set), so at most one session is ever created.
+ * Returns the workspace id and the new cookie token, or null if the link or code is unknown, used,
+ * expired, or its workspace is gone.
  */
 export async function consumeTransfer(kind: TransferKind, secret: string, label: string): Promise<{ workspaceId: string; token: string; sessionId: string } | null> {
   if (!wellFormed(kind, secret)) return null;
-  const d = await db();
   const sessionId = newId("wss");
-  const [r] = await d.query<{ workspace_id: string }>(
-    `UPDATE workspace_transfers t SET used_at = now(), used_by = $3
-       FROM workspaces w
-      WHERE t.token_hash = $1 AND t.kind = $2 AND t.used_at IS NULL AND (t.expires_at IS NULL OR t.expires_at > now())
-        AND w.id = t.workspace_id AND w.expires_at > now()
-      RETURNING t.workspace_id`,
-    [hashFor(kind, secret), kind, sessionId],
-  );
-  if (!r) return null;
   const token = randomToken();
-  await d.query("INSERT INTO workspace_sessions (id, workspace_id, token_hash, via, label) VALUES ($1, $2, $3, $4, $5)", [sessionId, r.workspace_id, sha256(token), kind === "link" ? "transfer" : "recovery", label]);
-  return { workspaceId: r.workspace_id, token, sessionId };
+  return (await db()).transaction(async (tx) => {
+    const [r] = await tx.query<{ workspace_id: string }>(
+      `UPDATE workspace_transfers t SET used_at = now(), used_by = $3
+         FROM workspaces w
+        WHERE t.token_hash = $1 AND t.kind = $2 AND t.used_at IS NULL AND (t.expires_at IS NULL OR t.expires_at > now())
+          AND w.id = t.workspace_id AND w.expires_at > now()
+        RETURNING t.workspace_id`,
+      [hashFor(kind, secret), kind, sessionId],
+    );
+    if (!r) return null;
+    if (failAfterConsume) throw new Error("injected redemption fault after consume");
+    await tx.query("INSERT INTO workspace_sessions (id, workspace_id, token_hash, via, label) VALUES ($1, $2, $3, $4, $5)", [sessionId, r.workspace_id, sha256(token), kind === "link" ? "transfer" : "recovery", label]);
+    return { workspaceId: r.workspace_id, token, sessionId };
+  });
 }

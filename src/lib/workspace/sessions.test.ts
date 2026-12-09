@@ -114,6 +114,77 @@ describe("transfer links", () => {
   });
 });
 
+describe("redemption is atomic", () => {
+  const sessionCount = async (wsId: string) => Number((await (await db()).query<{ n: string | number }>("SELECT count(*) AS n FROM workspace_sessions WHERE workspace_id = $1", [wsId]))[0].n);
+  const setup = async () => {
+    browser();
+    const ws = await ensureWorkspace();
+    const sid = (await currentWorkspace())!.sessionId;
+    return { ws, code: await sessions.createRecoveryCode(ws.id, sid), link: (await sessions.createTransferLink(ws.id, sid)).token };
+  };
+  afterEach(() => sessions.failRedemptionAfterConsumeForTests(false));
+
+  it("a successful redemption marks the code used and creates exactly one session with a new token", async () => {
+    const { ws, code } = await setup();
+    const before = await sessionCount(ws.id);
+    const used = (await sessions.consumeTransfer("code", code, "B"))!;
+    expect(used).toMatchObject({ workspaceId: ws.id });
+    expect(await sessionCount(ws.id)).toBe(before + 1);
+    expect(await resolveToken(await db(), used.token)).toMatchObject({ id: ws.id, session_id: used.sessionId });
+    const [t] = await (await db()).query<{ used_at: unknown; used_by: string }>("SELECT used_at, used_by FROM workspace_transfers WHERE kind = 'code'");
+    expect(t.used_at).not.toBeNull();
+    expect(t.used_by).toBe(used.sessionId);
+    expect(await sessions.consumeTransfer("code", code, "C")).toBeNull();
+    expect(await sessionCount(ws.id)).toBe(before + 1);
+  });
+
+  it.each(["code", "link"] as const)("a %s whose session cannot be created stays unused, and works on the next try", async (kind) => {
+    const { ws, code, link } = await setup();
+    const secret = kind === "code" ? code : link;
+    const before = await sessionCount(ws.id);
+    sessions.failRedemptionAfterConsumeForTests(true);
+    await expect(sessions.consumeTransfer(kind, secret, "B")).rejects.toThrow("injected");
+    expect(await sessionCount(ws.id)).toBe(before);
+    expect(await sessions.peekTransfer(kind, secret)).toBe(ws.id); // not burned
+    sessions.failRedemptionAfterConsumeForTests(false);
+    expect(await sessions.consumeTransfer(kind, secret, "B")).toMatchObject({ workspaceId: ws.id });
+    expect(await sessionCount(ws.id)).toBe(before + 1);
+  });
+
+  it("a failing session INSERT in the database rolls back the code's consumption", async () => {
+    const { ws, code } = await setup();
+    const d = await db();
+    const before = await sessionCount(ws.id);
+    await d.query("CREATE FUNCTION refuse_session() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'session insert refused'; END $$");
+    await d.query("CREATE TRIGGER refuse_session BEFORE INSERT ON workspace_sessions FOR EACH ROW EXECUTE FUNCTION refuse_session()");
+    await expect(sessions.consumeTransfer("code", code, "B")).rejects.toThrow("session insert refused");
+    expect(await sessions.peekTransfer("code", code)).toBe(ws.id);
+    await d.query("DROP TRIGGER refuse_session ON workspace_sessions");
+    await d.query("DROP FUNCTION refuse_session()");
+    expect(await sessionCount(ws.id)).toBe(before);
+    expect(await sessions.consumeTransfer("code", code, "B")).toMatchObject({ workspaceId: ws.id });
+  });
+
+  it("a failed attach through the recover page leaves the browser unattached and the code usable", async () => {
+    const { ws, code } = await setup();
+    browser("198.51.100.20");
+    sessions.failRedemptionAfterConsumeForTests(true);
+    await expect(actions.attachBrowserAction({}, form({ kind: "code", secret: code }))).rejects.toThrow("injected");
+    expect(jar.has(WORKSPACE_COOKIE)).toBe(false);
+    sessions.failRedemptionAfterConsumeForTests(false);
+    await expect(actions.attachBrowserAction({}, form({ kind: "code", secret: code }))).rejects.toMatchObject({ to: "/app?attached=1" });
+    expect((await currentWorkspace())?.id).toBe(ws.id);
+  });
+
+  it("concurrent redemptions of one recovery code create one session", async () => {
+    const { ws, code } = await setup();
+    const before = await sessionCount(ws.id);
+    const results = await Promise.all(Array.from({ length: 8 }, (_, i) => sessions.consumeTransfer("code", code, `B${i}`)));
+    expect(results.filter(Boolean)).toHaveLength(1);
+    expect(await sessionCount(ws.id)).toBe(before + 1);
+  });
+});
+
 describe("recovery codes", () => {
   it("are 140-bit codes shown once, accepted however they are typed, single use, and replaced by a new code", async () => {
     browser();
